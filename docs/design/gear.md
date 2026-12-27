@@ -138,6 +138,22 @@ reads that the profile's player watches badly (a corner bar, a timer).
 `--out` writes the final list, `--gear-out` the scenario with the chosen
 gear, both refused inside examples/ (advice, never an example).
 
+**Which piece to farm** (gearparts.ts, round 147). The loop ends with a
+whole loadout, and one piece of it may do all it does: beside Kay (casual)
+Arcane's two new pieces gave +2.0% ± 0.3, one of them alone the same, and
+Typhoeus's two +2.4%, each alone a loss. So it ends with the new gear taken
+apart: every operator's changes together, then each changed piece alone,
+against the given gear with the final list on both sides, on the 128
+seeds from 3001, with the ±. Below the table stand the same as cases
+of a `.forms` file (`build: Typhoeus.gear.0.id=…`, docs/design/rules.md
+"Many lists in one file"), for `efsim rules --forms` or a team's page.
+
+Beside a gear search's result stands, per operator, the smallest gain its
+seeds could have told from the noise (gearrules.ts `leastSeen`): twice
+the largest standard error among the loadouts that weren't clearly
+behind. "No change" says only that nothing above it was there among those
+compared; `--seeds` lowers it.
+
 Since round 104 the ascent is a race (gearrace.ts): every loadout plays 6
 seeds, then those that may still be the best twice as many, up to 128,
 until the best is beyond its noise. It is taken only when it holds on

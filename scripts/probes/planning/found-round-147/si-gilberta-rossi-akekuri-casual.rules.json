@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/variants/si-gilberta-rossi-akekuri.rules.json for the casual player, luck 2. On examples/variants/si-gilberta-rossi-akekuri, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 78,908, +4.04% ± 0.54 on the list it began with; complexity 48 to 49. The example checks pass. Not on a page yet.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"ultimate": "Si"}]}, "do": [{"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"not": {"combo": "Rossi"}}, {"vulnerable": {"atLeast": 1}}]}, "do": [{"operator": "Rossi", "cast": "battle"}, {"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

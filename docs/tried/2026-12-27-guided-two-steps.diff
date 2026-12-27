@@ -1,0 +1,520 @@
+guided two steps (2026-12-27, round 147): the guided search ends with a round of lists that are two changes away or more.
+
+Base: 2a87fa03941a7e25b7241a37a723f82018d88b90
+
+What it does: `apartEdits` (ruleedits.ts) makes a rule's last press a rule of its own, on its own icon, bare or while a
+visible state of the press before lasts. `ultimatePairs` (compoundedits.ts) pairs the changes of what two ultimates wait
+for. After a wide round that keeps nothing one more round plays these, 200 to 400 lists on 2, 6 and 16 seeds, and goes on
+from the best three with one change more, up to three times (`stepsOn`): each is judged against the current list
+by the bar of any edit, so a step may lose as long as the end pays.
+
+Measured: whole searches (scripts/probes/planning/guided-ab.ts) against e3d5b194, on 96 fresh seeds of both starts.
+- The two cases it was made for, three lucks each: Perlica's old fast list ends +0.7 to +0.8% higher (± 0.25) every
+  time, by `T-song-L-at-once` itself, three changes. Kay's never: the search leaves out Arcane's combo rule or reorders first, and
+  from there the split is +0.50% ± 0.35 for 8 points. CPU 1,423 to 2,421 s.
+- Lists of other teams, 40 searches (24: eight lists, three lucks; 16 more lists once, asked for when the 24
+  gave +0.08 ± 0.06%, with the bar set before they were played: twice the error over all 40, a third more CPU):
+  +0.11 ± 0.07%, worth +0.14 ± 0.08%. 37 end the same to the last press, three better, none worse: Ink Melt +1.31 ± 0.32, Ink
+  Melt with Akekuri +2.41 ± 0.37 for 5 points, Estella +0.53 ± 0.26 and 10 points plainer. CPU 6,097 to 7,546 s (+24%).
+
+Why dropped: under twice its error, for a quarter more CPU of every search. The three gains are real (the first and the last
++0.92 ± 0.22 and +0.45 ± 0.15 on 256 other seeds), but another
+luck gives as much for its time (the better of two: +0.4% for twice the CPU).
+What would make it work: a cheaper round (most of its CPU is the steps on from three lists), or as something asked for once a
+list is finished, beside another luck.
+
+diff --git a/packages/cli/src/guided.ts b/packages/cli/src/guided.ts
+index 86980e42..3b9020bc 100644
+--- a/packages/cli/src/guided.ts
++++ b/packages/cli/src/guided.ts
+@@ -6,7 +6,8 @@
+ // kept when its worth clears the bar (judgeEdit): its gain and COMPLEXITY_PRICE for each point of complexity it saves, or
+ // less that for each it adds. The same bar holds for the list as a whole against the input list (GuidedResult.verify). A round that
+ // keeps nothing is followed by one that reads other fights; the second in a row ends the search. Where the search walks
+-// (GuidedOptions.walk) that second one tries every list a step away too (nearbyEdits), on seeds of its own.
++// (GuidedOptions.walk) that second one tries every list a step away too (nearbyEdits), on seeds of its own, and a third
++// follows with two changes at once and the steps on from the best of those (engine compoundedits.ts).
+ //
+ // The objective (docs/design/rules.md "The objective across starts", 2026-11-22): with a second start of the fight
+ // (the team's zero-energy companion), every list is played on both starts and scored per seed by the mean of the
+@@ -53,6 +54,8 @@ import {
+   commonPairs,
+   plainerBy,
+   startsObjective,
++  stepsOn,
++  ultimatePairs,
+   EngineError,
+   checkProblems,
+   guardEdits,
+@@ -67,7 +70,7 @@ import {
+   type TimelineScenario,
+ } from "@efsim/engine";
+ import { num, table } from "./format.ts";
+-import { DROP_Z, dropped, playOptionsOf, playSettings, type PlayOptions, type PlaySettings } from "./diagnose.ts";
++import { DROP_Z, beyondNoise, dropped, playOptionsOf, playSettings, type PlayOptions, type PlaySettings } from "./diagnose.ts";
+ import { describeRuleList, foundText, writeRuleList, type ScenarioVariant } from "./rules.ts";
+ import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, cutsOf, exampleChecks, type ListRun } from "./ruleruns.ts";
+ import { codeProvenance } from "./provenance.ts";
+@@ -95,6 +98,10 @@ export const luckSeeds = (luck = 0) => 100_000 * luck;
+ /** What a wide round's lists are screened on: all on the first seeds, then the most promising few on more. */
+ const PICKED_SEEDS = 16;
+ const WALK_SCREEN = [{ seeds: 2, most: Infinity }, { seeds: 6, most: 150 }, { seeds: PICKED_SEEDS, most: 36 }] as const;
++/** The same of a round of two steps at once, for the lists with two changes and for the steps on from the best of them. */
++const TWO_STEP_SCREEN = [{ seeds: 2, most: Infinity }, { seeds: 6, most: 40 }, { seeds: PICKED_SEEDS, most: 12 }] as const;
++/** Of a rule with an ultimate so many changes of what it waits for are paired with another's; from so many lists with two changes it goes on, so many steps at most. */
++const [PAIRED, GONE_ON_FROM, STEPS_ON] = [6, 3, 3];
+ 
+ /**
+  * How a list is scored over the fight's starts (docs/design/rules.md "The objective across starts"): `mean` (the
+@@ -188,7 +195,7 @@ type Played = readonly (readonly ListRun[])[];
+ /** An edit of the current list. */
+ interface Edit {
+   readonly text: string;
+-  readonly kind: ListEdit["kind"] | "rollout" | "merge" | "guard" | "near";
++  readonly kind: ListEdit["kind"] | "rollout" | "merge" | "guard" | "near" | "two steps";
+   readonly list: RuleList;
+ }
+ 
+@@ -225,6 +232,8 @@ export interface GuidedRound {
+   readonly tried: readonly Tried[];
+   /** Of a wide round, how many lists it began with. */
+   readonly wide?: number;
++  /** The same of a round of two steps at once (GuidedOptions.walk), the last before a search ends. */
++  readonly twoSteps?: number;
+   readonly kept: Tried | null;
+   /** Candidates that passed too but weren't chosen (another was worth more). */
+   readonly alternatives: readonly Tried[];
+@@ -437,7 +446,10 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
+   let curRuns: Played = play(cur, C);
+   const start = o.from?.start ?? { list: input, dps: objectiveOf(curRuns), perStart: meanPerStart(curRuns), learn: learnability(input) };
+   const tried = new Set<string>([input, ...rounds.flatMap((rd) => rd.tried.map(({ list }) => list))].map((list) => JSON.stringify(list)));
+-  let stuck = rounds.at(-1)?.kept === null;
++  /** The rounds in a row that kept nothing. */
++  let stuck = rounds.at(-1)?.kept === null ? 1 : 0;
++  /** What a wide round played on its first seeds, and its fights' samples. */
++  let stepsAway: { readonly tried: readonly Tried[]; readonly samples: ReturnType<typeof rolloutEdits>["samples"] } | null = null;
+   /** The first of the seeds the current rounds play. */
+   let seed = own;
+   /** What a wide round found and didn't keep, as edits of the list it had: tried again on the lists after it. */
+@@ -483,18 +495,19 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
+   const given = o.from?.given ?? cur;
+   const last = o.from && !o.walk ? 0 : (o.rounds ?? (o.walk ? 30 : 12));
+   for (let round = (rounds.at(-1)?.round ?? 0) + 1; round <= last; round++) {
+-    const isWide = stuck && o.walk === true;
++    const isWide = stuck === 1 && o.walk === true;
++    const isTwoSteps = stuck === 2;
+     if (isWide || near?.round === round - 1) {
+       seed = seed === own ? luckSeeds(o.luck) + WALK_SEED : seed + HUNDRED;
+       curRuns = play(cur, C, seed);
+       alsoBase = null;
+     }
+     /** The seeds an edit is picked on. */
+-    const picked = isWide ? PICKED_SEEDS : S;
++    const picked = isWide || isTwoSteps ? PICKED_SEEDS : S;
+     let curDps = objectiveOf(curRuns);
+     const cands: Candidate[] = [];
+-    /** Adds an edit whose list nobody has tried and the core can play. */
+-    const add = (c: Edit, to: Candidate[] = cands): void => {
++    /** Adds an edit whose list nobody has tried and the core can play; `again`: one that was tried too. */
++    const add = (c: Edit, to: Candidate[] = cands, again = false): void => {
+       let list: ResolvedRuleList;
+       try {
+         list = resolveRuleList(data, team, c.list);
+@@ -503,22 +516,32 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
+         throw e;
+       }
+       const k = JSON.stringify(list);
+-      if (tried.has(k)) return;
++      if (tried.has(k) && !again) return;
+       tried.add(k);
+       if (playable(list)) to.push({ text: c.text, kind: c.kind, list });
+       else leftOut.add(k);
+     };
+-    listEdits(data, cur).forEach((edit) => add(edit));
+-    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, luckSeeds(o.luck) + FIRST_SEED + FIGHTS * (round - 1), price);
+-    o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
+-    e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
+-    for (const { list, text } of near?.edits ?? []) {
+-      const both = mergeEdits((near as NonNullable<typeof near>).of, cur, list);
+-      if (both) add({ list: both, kind: "near", text: `${text} (of round ${near?.round}'s list)` });
++    if (isTwoSteps) {
++      const edits = listEdits(data, cur);
++      edits.filter(({ kind }) => kind === "apart").forEach((edit) => add(edit, cands, true));
++      // The wide round had left out what the round before it had tried, whatever takes something away among it.
++      ultimatePairs(cur, [...(stepsAway?.tried ?? []), ...edits], PAIRED).forEach((edit) => add({ ...edit, kind: "two steps" }));
++    } else {
++      listEdits(data, cur).forEach((edit) => add(edit));
++      const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, luckSeeds(o.luck) + FIRST_SEED + FIGHTS * (round - 1), price);
++      o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
++      e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
++      for (const { list, text } of near?.edits ?? []) {
++        const both = mergeEdits((near as NonNullable<typeof near>).of, cur, list);
++        if (both) add({ list: both, kind: "near", text: `${text} (of round ${near?.round}'s list)` });
++      }
++      if (isWide) {
++        nearbyEdits(data, team, cur, seenCues, e.samples).forEach((edit) => add({ ...edit, kind: "near" }));
++        stepsAway = { tried: [], samples: e.samples };
++      }
+     }
+-    if (isWide) nearbyEdits(data, team, cur, seenCues, e.samples).forEach((edit) => add({ ...edit, kind: "near" }));
+-    const wide = isWide ? cands.length : 0;
+-    o.progress?.(`round ${round}: ${cands.length} candidates × ${isWide ? `${WALK_SCREEN[0].seeds} seeds, the best on more` : `${S} seeds`}${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
++    let begun = cands.length;
++    o.progress?.(`round ${round}: ${cands.length} candidates × ${isWide || isTwoSteps ? `${WALK_SCREEN[0].seeds} seeds, the best on more` : `${S} seeds`}${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
+     /** More seeds of a list, after those it has. */
+     const playOn = (list: ResolvedRuleList, have: Played, to: number): Played => {
+       const from = (have[0] as readonly ListRun[]).length;
+@@ -546,12 +569,43 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
+         const first = screenedAs(c, play(c.list, isWide ? picked : F, seed));
+         return !isWide && F < S && !dropped(promise(first.screen, first.credit)) ? screenedAs(c, playOn(c.list, first.runs as Played, S)) : first;
+       });
+-    const screenWide = (cs: readonly Candidate[]): Tried[] =>
+-      WALK_SCREEN.reduce<readonly Tried[]>((left, { seeds, most }) => {
+-        const few = [...left].sort((a, b) => promised(b) - promised(a)).slice(0, most);
+-        return few.map((t) => screenedAs(t, t.runs ? playOn(t.list, t.runs, seeds) : play(t.list, seeds, seed)));
++    /** The best first; `all`: gets those of the first stage, each with its first seeds. */
++    const screenInStages = (cs: readonly Candidate[], stages: typeof WALK_SCREEN | typeof TWO_STEP_SCREEN, by: (t: Tried) => number, all?: (ts: readonly Tried[]) => void): Tried[] => {
++      const first = (ts: readonly Tried[]) => [...ts].sort((a, b) => by(b) - by(a));
++      return stages.reduce<readonly Tried[]>((left, { seeds, most }, i) => {
++        const played = first(left.slice(0, most).map((t) => screenedAs(t, t.runs ? playOn(t.list, t.runs, seeds) : play(t.list, seeds, seed))));
++        if (i === 0) all?.(played);
++        return played;
+       }, cs.map((c): Tried => ({ ...c, learn: learnability(c.list), credit: 0, screen: { gain: 0, se: Infinity }, screened: 0 }))) as Tried[];
+-    const triedRound: Tried[] = isWide ? screenWide(cands) : screen(cands);
++    };
++    const worthOf = (t: Tried) => t.screen.gain + t.credit;
++    /**
++     * The lists with two changes, and the steps on from the best few of them, each judged against the current list as any
++     * edit: by what they are worth, for all of them ask about as much of a player. On from one of those again as long as it
++     * deals more beyond the noise.
++     */
++    const screenTwoSteps = (): Tried[] => {
++      const both = screenInStages(cands, TWO_STEP_SCREEN, promised);
++      // Two that play the same are one to go on from.
++      const bases = both.filter((t, i) => !dropped(promise(t.screen, t.credit)) && both.findIndex((x) => x.screen.gain === t.screen.gain) === i).slice(0, GONE_ON_FROM);
++      const further = bases.flatMap((base) => {
++        const out: Tried[] = [];
++        let from = base;
++        for (let step = 1; step <= STEPS_ON && (step === 1 || (from.screen.gain > 0 && beyondNoise(from.screen))); step++) {
++          const on: Candidate[] = [];
++          stepsOn(data, team, cur, from.list, seenCues, stepsAway?.samples ?? []).forEach((edit) => add({ list: edit.list, text: `${from.text}; then ${edit.text}`, kind: "two steps" }, on));
++          begun += on.length;
++          o.progress?.(`round ${round}: ${on.length} steps on from "${from.text}", ${pm(from.screen)}${creditWords(from.credit)} (${elapsed()})`);
++          const next = screenInStages(on, TWO_STEP_SCREEN, worthOf);
++          out.push(...next);
++          if (next[0] === undefined || worthOf(next[0]) <= worthOf(from)) break;
++          from = next[0];
++        }
++        return out;
++      });
++      return [...both, ...further];
++    };
++    const triedRound: Tried[] = isTwoSteps ? screenTwoSteps() : isWide ? screenInStages(cands, WALK_SCREEN, promised, (all) => (stepsAway = { tried: all, samples: stepsAway?.samples ?? [] })) : screen(cands);
+     if (isWide) near = { of: cur, round, edits: triedRound.filter((t) => promised(t) > 0) };
+     // Two edits of a kind that change different rules, together: two that add may each gain too little for their points alone.
+     const merges = best(triedRound, price).flatMap((good) => {
+@@ -621,15 +675,15 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
+       }
+       if (kept) break;
+     }
+-    rounds.push({ round, first: seed, ...(isWide && { wide }), base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
++    rounds.push({ round, first: seed, ...(isWide && { wide: begun }), ...(isTwoSteps && { twoSteps: begun }), base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
+     if (!kept) {
+       o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})`);
+-      // Once more with what other fights speak for, then stop.
+-      if (stuck) break;
+-      stuck = true;
++      // Once more with what other fights speak for, where it walks with two steps at once too, then stop.
++      if (stuck === (o.walk ? 2 : 1)) break;
++      stuck++;
+       continue;
+     }
+-    stuck = false;
++    stuck = 0;
+     o.progress?.(`round ${round}: kept "${kept.text}" ${signed((kept.judged as EditJudgement).gain)} ± ${((kept.judged as EditJudgement).se * 100).toFixed(2)}${kept.perStart ? ` (${kept.perStart.map(pm).join(" / ")} by start)` : ""} (${elapsed()})`);
+     cur = kept.list;
+     curRuns = kept.runs as Played;
+@@ -798,8 +852,9 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
+       lines.push("", `The input list fails the example checks on ${r.screenChecks.input} of ${r.screenChecks.runs} runs, so the search starts from it with its cuts guarded, whatever that costs (${pm(k.judged as EditJudgement)} over ${(k.judged as EditJudgement).seeds} seeds${k.perStart ? `; by start ${byStart(r, k.perStart.map(pm))}` : ""}). ${k.text}; ${learnWords(k.learn)}.`);
+       continue;
+     }
+-    const [first, screened] = [rd.first, rd.wide === undefined ? r.screenSeeds : PICKED_SEEDS];
+-    const how = rd.wide === undefined ? `${rd.tried.length} edits tried on seeds ${first}–${first + screened - 1}` : `the ${rd.tried.length} best of all ${rd.wide} lists a step away, after ${WALK_SCREEN.map(({ seeds }) => seeds).join(", then ")} seeds from ${first}`;
++    const many = rd.wide ?? rd.twoSteps;
++    const [first, screened] = [rd.first, many === undefined ? r.screenSeeds : PICKED_SEEDS];
++    const how = many === undefined ? `${rd.tried.length} edits tried on seeds ${first}–${first + screened - 1}` : `the ${rd.tried.length} best of ${rd.wide === undefined ? `${many} lists two steps away or more` : `all ${many} lists a step away`}, after ${WALK_SCREEN.map(({ seeds }) => seeds).join(", then ")} seeds from ${first}`;
+     lines.push("", `Round ${rd.round} (base ${n0(rd.base)}): ${how}${rd.tried.some((t) => t.judged) ? `, the best played on ${first}–${first + r.confirmSeeds - 1}` : ""}:`);
+     const sorted = [...rd.tried].sort((a, b) => b.screen.gain + b.credit - a.screen.gain - a.credit);
+     lines.push(
+diff --git a/packages/engine/src/index.ts b/packages/engine/src/index.ts
+index fca52116..416a363c 100644
+--- a/packages/engine/src/index.ts
++++ b/packages/engine/src/index.ts
+@@ -16,3 +16,4 @@ export * from "./planning/noticing.ts";
+ export * from "./planning/ruleedits.ts";
+ 
+ export * from "./planning/ruleproposals.ts";
++export * from "./planning/compoundedits.ts";
+diff --git a/packages/engine/src/planning/compoundedits.ts b/packages/engine/src/planning/compoundedits.ts
+new file mode 100644
+index 00000000..a4f3edfb
+--- /dev/null
++++ b/packages/engine/src/planning/compoundedits.ts
+@@ -0,0 +1,52 @@
++// Changes of two things at once that may each lose alone, and the steps on from such a list (docs/design/rules.md "Two
++// steps at once").
++
++import type { GameData } from "../core.ts";
++import { partsOf, stepsOf, type PolicyCue, type PolicyRule, type RuleList } from "./policy.ts";
++import { mergeEdits, plainerBy, plainerEdits } from "./ruleedits.ts";
++import { nearbyEdits, type DeviationSample } from "./ruleproposals.ts";
++
++type Edit = { readonly list: RuleList; readonly text: string };
++
++const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
++
++/** The one rule an edit changed in its place; null where it changed anything else. */
++function changedRule(base: RuleList, { rules, ...rest }: RuleList): number | null {
++  const { rules: before, ...was } = base;
++  if (rules.length !== before.length || !same(rest, was)) return null;
++  const changed = rules.flatMap((rule, i) => (same(rule, before[i]) ? [] : [i]));
++  return changed.length === 1 ? (changed[0] as number) : null;
++}
++
++/**
++ * Two rules with an ultimate that each wait for something else or for less, neither asking for more than before. `edits`: the
++ * lists a step away, the most promising first; each rule is in it with its first `most` and with all that only take a condition away.
++ */
++export function ultimatePairs(base: RuleList, edits: readonly Edit[], most: number): Edit[] {
++  const pools = base.rules.map((rule, i) => {
++    if (!stepsOf(rule).some(({ cast }) => cast === "ultimate")) return [];
++    const its = edits.filter(({ list }) => changedRule(base, list) === i && same(list.rules[i]?.do, rule.do) && plainerBy(base, list, 1) >= 0);
++    const waitsForLess = ({ list }: Edit) => partsOf((list.rules[i] as PolicyRule).when).length < partsOf(rule.when).length;
++    return its.filter((edit, k) => k < most || waitsForLess(edit));
++  });
++  return pools.flatMap((pool, i) =>
++    pool.flatMap((a) =>
++      pools.slice(i + 1).flat().flatMap((b) => {
++        const list = mergeEdits(base, a.list, b.list);
++        return list ? [{ list, text: `${a.text}; and ${b.text}` }] : [];
++      }),
++    ),
++  );
++}
++
++/**
++ * What is tried on `from`, itself an edit of `base`: every other condition or press for the rules it changed, and whatever
++ * takes something away anywhere. `samples` are of `base`'s fights.
++ */
++export function stepsOn(data: GameData, team: readonly string[], base: RuleList, from: RuleList, cues: readonly PolicyCue[], samples: readonly DeviationSample[]): Edit[] {
++  const changed = from.rules.flatMap((rule, i) => (base.rules.some((was) => same(was, rule)) ? [] : [i]));
++  // Which moments a changed rule would press at isn't known: any condition that comes and goes may hold it back.
++  const anywhere = changed.flatMap((rule) => samples.map((sample) => ({ ...sample, rule })));
++  const near = nearbyEdits(data, team, from, cues, anywhere).filter(({ list }) => changed.some((i) => changedRule(from, list) === i));
++  return [...plainerEdits(data, from), ...near];
++}
+diff --git a/packages/engine/src/planning/ruleedits.ts b/packages/engine/src/planning/ruleedits.ts
+index eb13e44a..22845314 100644
+--- a/packages/engine/src/planning/ruleedits.ts
++++ b/packages/engine/src/planning/ruleedits.ts
+@@ -3,11 +3,11 @@
+ // edits a list's own fights speak for are ruleproposals.ts'.
+ 
+ import { EngineError, type GameData } from "../core.ts";
+-import { allOf, describeCue, describeStep, learnability, partsOf, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
++import { allOf, describeCue, describeStep, learnability, partsOf, stepsOf, visibleBuffs, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
+ 
+ export interface ListEdit {
+   readonly list: RuleList;
+-  readonly kind: "shows" | "spare-sp" | "setup" | "move-set" | "plainer" | "together";
++  readonly kind: "shows" | "spare-sp" | "setup" | "move-set" | "plainer" | "together" | "apart";
+   /** The edit in plain words. */
+   readonly text: string;
+ }
+@@ -23,6 +23,7 @@ export const listEdits = (data: GameData, list: RuleList): ListEdit[] => [
+   ...setMoveEdits(data, list).slice(0, MOST_MOVES),
+   ...plainerEdits(data, list),
+   ...togetherEdits(data, list),
++  ...apartEdits(data, list),
+ ];
+ 
+ const without = <T>(xs: readonly T[], i: number): T[] => xs.filter((_, j) => j !== i);
+@@ -83,6 +84,32 @@ function togetherEdits(data: GameData, list: RuleList): ListEdit[] {
+   );
+ }
+ 
++/**
++ * Each rule of several presses in two: its last press a rule of its own right after it, on its own icon, for a battle skill
++ * on whatever the rule waits for besides its presses' icons; as it is, or only while a state lasts that the game shows on the
++ * one who pressed before.
++ */
++function apartEdits(data: GameData, list: RuleList): ListEdit[] {
++  return list.rules.flatMap((rule, i) => {
++    const steps = stepsOf(rule);
++    const [before, last] = steps.slice(-2);
++    if (before === undefined || last === undefined) return [];
++    const isIcon = (cue: PolicyCue) => steps.some(({ operator, cast }) => ("ultimate" in cue && cast === "ultimate" && cue.ultimate === operator) || ("combo" in cue && cast === "combo" && cue.combo === operator));
++    const own: PolicyCue[] = last.cast === "ultimate" ? [{ ultimate: last.operator }] : last.cast === "combo" ? [{ combo: last.operator }] : partsOf(rule.when).filter((cue) => !isIcon(cue));
++    const left = steps.slice(0, -1);
++    const first: PolicyRule = { ...rule, do: left.length === 1 ? (left[0] as PolicyStep) : left };
++    const states = visibleBuffs(data, before.operator).map((buff): PolicyCue => ({ buff: { operator: before.operator, buff } }));
++    return [[], ...states.map((state) => [state])].flatMap((state): ListEdit[] => {
++      const when = [...own, ...state.filter((cue) => !own.some((x) => same(x, cue)))];
++      if (when.length === 0) return [];
++      const { set } = rule;
++      const then: PolicyRule = { when: allOf(when), do: last, ...(set === undefined ? {} : { set }) };
++      const words = `Rule ${i + 1} (${steps.map((step) => describeStep(data, step)).join(", then ")}) taken apart: ${describeStep(data, last)} a rule of its own, when ${describeCue(data, then.when)}`;
++      return [{ list: { ...list, rules: [...list.rules.slice(0, i), first, then, ...list.rules.slice(i + 1)] }, kind: "apart", text: words }];
++    });
++  });
++}
++
+ /** A press of a button that changes, only while it shows the skill the press is meant for: its first, or for the n-th press of the same button in a sequence its n-th (Si's battle skill, then Initial Stroke). */
+ function showsEdits(data: GameData, list: RuleList): ListEdit[] {
+   return list.rules.flatMap((rule, i) => {
+diff --git a/tests/compoundedits.test.ts b/tests/compoundedits.test.ts
+new file mode 100644
+index 00000000..98b687de
+--- /dev/null
++++ b/tests/compoundedits.test.ts
+@@ -0,0 +1,59 @@
++// Changes of two things at once and the steps on from them (engine compoundedits.ts; docs/design/rules.md "Two steps at once").
++import { describe, expect, it } from "vitest";
++import { loadGameData } from "@efsim/data";
++import { stepsOn, ultimatePairs, type DeviationSample, type PolicyCue, type PolicyRule, type RuleList } from "@efsim/engine";
++
++const data = loadGameData();
++const [LIINO, TYPHOEUS] = ["chr_0035_liino", "chr_0034_typhoea"] as const;
++const [staggered, electric, heat] = [{ staggered: true }, { infliction: { element: "electric" } }, { infliction: { element: "heat" } }] as const;
++const ultimate = (operator: string, ...asked: PolicyCue[]): PolicyRule => ({ when: asked.length ? { all: [{ ultimate: operator }, ...asked] } : { ultimate: operator }, do: { operator, cast: "ultimate" } });
++const combo: PolicyRule = { when: { all: [{ combo: LIINO }, staggered] }, do: { operator: LIINO, cast: "combo" } };
++const base: RuleList = { opener: [], rules: [ultimate(LIINO, staggered), combo, ultimate(TYPHOEUS, staggered)] };
++const put = (at: number, rule: PolicyRule, of = base): RuleList => ({ ...of, rules: of.rules.map((was, i) => (i === at ? rule : was)) });
++
++describe("two ultimates that wait for something else", () => {
++  const [liinos, typhoeuss] = [[electric, heat], [heat, electric]].map((cues, i) => cues.map((cue) => ultimate([LIINO, TYPHOEUS][i] as string, cue))) as [PolicyRule[], PolicyRule[]];
++  const edits = [...liinos.map((rule) => put(0, rule)), ...typhoeuss.map((rule) => put(2, rule)), put(0, ultimate(LIINO)), put(2, ultimate(TYPHOEUS))].map((list, i) => ({ list, text: String(i) }));
++  const pairs = (more: readonly RuleList[], most: number) => ultimatePairs(base, [...edits, ...more.map((list) => ({ list, text: "" }))], most).map(({ list }) => list.rules);
++
++  it("are the most promising changes of each, and whatever only takes a condition away, with each other", () => {
++    const [hers, his] = [[liinos[0], ultimate(LIINO)], [typhoeuss[0], ultimate(TYPHOEUS)]] as [PolicyRule[], PolicyRule[]];
++    expect(pairs([], 1)).toEqual(hers.flatMap((a) => his.map((b) => [a, combo, b])));
++    expect(pairs([], 2)).toHaveLength(9);
++  });
++
++  it("are none that asks for more, presses something else, or changes another rule too or a combo's", () => {
++    const more = [
++      put(2, ultimate(TYPHOEUS, staggered, heat)),
++      put(2, { ...ultimate(TYPHOEUS), do: [{ operator: TYPHOEUS, cast: "ultimate" }, { operator: LIINO, cast: "combo" }] }),
++      put(1, { ...combo, when: { combo: LIINO } }),
++      put(1, { ...combo, when: { combo: LIINO } }, put(0, ultimate(LIINO))),
++      { ...put(0, ultimate(LIINO)), opener: [{ operator: LIINO, cast: "battle" }] } satisfies RuleList,
++      { ...base, rules: [ultimate(LIINO), combo] },
++    ];
++    expect(pairs(more, 9)).toEqual(pairs([], 9));
++  });
++});
++
++describe("a step on from a list with changes", () => {
++  const cues: PolicyCue[] = [electric, heat];
++  /** The infliction comes and goes, and is there at each press of the rules the list had. */
++  const samples: DeviationSample[] = [0, 1, 2].map((rule) => ({ fight: "f", frame: rule, rule, cues: [true, false], gain: 0 })).concat([{ fight: "f", frame: 9, rule: null as unknown as number, cues: [false, false], gain: 0 }]);
++  const from = put(0, ultimate(LIINO));
++  const lists = stepsOn(data, [LIINO, TYPHOEUS], base, from, cues, samples).map(({ list }) => list);
++  const has = (list: RuleList) => lists.some((other) => JSON.stringify(other) === JSON.stringify(list));
++
++  it("changes a changed rule by one more sign or press, whatever held at the presses of the one it was", () => {
++    expect(has(put(0, ultimate(LIINO, electric)))).toBe(true);
++    expect(has(put(0, { ...ultimate(LIINO), do: [{ operator: LIINO, cast: "ultimate" }, { operator: TYPHOEUS, cast: "ultimate" }] }))).toBe(true);
++    // Never there: it changes nothing.
++    expect(has(put(0, ultimate(LIINO, heat)))).toBe(false);
++  });
++
++  it("changes any other rule only by taking something away", () => {
++    expect(has({ ...from, rules: [from.rules[0] as PolicyRule, { ...combo, when: { combo: LIINO } }, base.rules[2] as PolicyRule] })).toBe(true);
++    expect(has({ ...from, rules: [from.rules[0] as PolicyRule, combo] })).toBe(true);
++    expect(has(put(2, ultimate(TYPHOEUS, staggered, electric), from))).toBe(false);
++    expect(lists.some((list) => list.opener.length > 0)).toBe(false);
++  });
++});
+diff --git a/tests/rule-searches.test.ts b/tests/rule-searches.test.ts
+index 2085f52a..1683f2ed 100644
+--- a/tests/rule-searches.test.ts
++++ b/tests/rule-searches.test.ts
+@@ -258,7 +258,7 @@ describe("what the guided search keeps", () => {
+       expect(g.rounds[2]?.kept?.text).toMatch(/ \(of round 2's list\)$/);
+       // Each time it is stuck, other seeds; the last time nothing is a step away.
+       expect(g.rounds.filter(({ wide }) => wide !== undefined).map(({ first, kept }) => [first, kept !== null])).toEqual([[11001, true], [11201, false]]);
+-      expect(g.rounds.at(-1)?.wide).toBeDefined();
++      expect(g.rounds.at(-1)).toMatchObject({ first: 11301, twoSteps: 2, kept: null });
+       for (const [{ dps }, dealt] of [[g.start, 100], [g.final, 115]] as const) expect(dps).toEqual(Array.from({ length: 32 }, () => expect.closeTo(dealt, 9) as number));
+     });
+ 
+@@ -278,11 +278,36 @@ describe("what the guided search keeps", () => {
+     it("is none that only the seeds it was picked on speak for", () => {
+       dealing((list, seed) => lucky(seed) + (opens(list) ? (seed % 100 <= 16 ? 0.1 : -0.02) : 0));
+       const g = guidedSearch(data, given, ultimateAlone, walk);
+-      expect(g.rounds.map(({ kept }) => kept)).toEqual([null, null]);
++      expect(g.rounds.map(({ kept }) => kept)).toEqual([null, null, null]);
+       expect(formatGuided(data, g, "t", "in")).toMatch(/\nRound 2 \(base 150\): the \d+ best of all \d+ lists a step away, after 2, then 6, then 16 seeds from 11001, the best played on 11001–11032:\n/);
+     });
+   });
+ 
++  describe("where it takes two steps at once", () => {
++    const walk: GuidedOptions = { ...few, confirmSeeds: 32, maxSeeds: 32, ladder: 0, walk: true };
++    const [electric, song] = [{ infliction: { element: "electric" } }, { buff: { operator: LIINO, buff: "cosmovoice_amp" } }];
++    const both = resolveRuleList(data, TEAM, { opener: [], rules: [LIINO, TYPHOEUS].map((operator) => ({ when: { all: [{ ultimate: operator }, electric] }, do: { operator, cast: "ultimate" as const } })) });
++    const asks = (list: RuleList, rule: number, cue: object) => JSON.stringify(list.rules[rule]?.when ?? null).includes(JSON.stringify(cue));
++    /** Every cue comes and goes in the fights, at the presses too. */
++    const changing = () => vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, __, cues, fights) => Array.from({ length: fights }, () => [0, 1].flatMap((rule) => [0, 1].map((k) => ({ frame: 200 * (2 * rule + k), rule, cues: cues.map(() => k === 0), hold: 1, gain: 0 })))) as unknown as ReturnType<SearchRuns["rollouts"]>);
++    const shape = (list: RuleList) => list.rules.length === 2 && list.rules.every((rule) => [rule.do].flat().length === 1) && list.opener.length === 0;
++
++    it("finds two changes that each lose alone, and one more that they need", () => {
++      const deals = (list: RuleList) => {
++        if (!shape(list)) return -0.2;
++        const [hers, his, sung] = [!asks(list, 0, electric), !asks(list, 1, electric), asks(list, 1, song)];
++        return hers && his ? (sung ? 0.05 : -0.002) : hers || his || sung ? -0.03 : asks(list, 0, electric) && asks(list, 1, electric) ? 0 : -0.05;
++      };
++      dealing(deals);
++      changing();
++      const g = guidedSearch(data, given, both, walk);
++      const { kept } = g.rounds.find(({ twoSteps }) => twoSteps !== undefined) as (typeof g.rounds)[number];
++      expect(kept?.kind).toBe("two steps");
++      expect(deals(g.final.list)).toBe(0.05);
++      expect(formatGuided(data, g, "t", "in")).toMatch(/\nRound 3 \(base 100\): the \d+ best of \d+ lists two steps away or more, after 2, then 6, then 16 seeds from 11101/);
++    });
++  });
++
+   it("is judged on other fights with other luck, each of its own, and confirmed on the same", () => {
+     /** The first of the seeds of each time it plays or tries something, with a kept edit in a wide round and in the one after. */
+     const firsts = (luck?: number) => {
+diff --git a/tests/ruleedits.test.ts b/tests/ruleedits.test.ts
+index 1886a0b1..3e751b8a 100644
+--- a/tests/ruleedits.test.ts
++++ b/tests/ruleedits.test.ts
+@@ -45,6 +45,25 @@ describe("what a search tries of any list", () => {
+     expect(tried("together", { ...list, rules: [hers, { ...sis, set: "s" }], sets: [{ name: "s", when: staggered }] })).toEqual([]);
+     expect(tried("together", { ...list, rules: [hers, { ...hers, when: staggered }] })).toEqual([]);
+   });
++
++  it("takes a movement apart: its last press a rule of its own on its own icon, always or while a state the press before shows lasts", () => {
++    const LIINO = "chr_0035_liino";
++    const [song, staggered] = [{ buff: { operator: LIINO, buff: "cosmovoice_amp" } }, { staggered: true }];
++    const [hers, sis] = [{ operator: LIINO, cast: "ultimate" }, { operator: SI, cast: "ultimate" }] as const;
++    const [combo] = list.rules.slice(2) as [PolicyRule];
++    const movement: PolicyRule = { when: { all: [{ ultimate: LIINO }, staggered] }, do: [hers, sis], set: "s" };
++    const sets = [{ name: "s", when: { staggered: true } }];
++    const apart = tried("apart", { ...list, rules: [{ ...combo, do: hers }, movement, combo], sets }).map((edit) => edit.list.rules);
++    const [first, ...others] = apart;
++    expect(first).toEqual([{ ...combo, do: hers }, { ...movement, do: hers }, { when: { ultimate: SI }, do: sis, set: "s" }, combo]);
++    expect(others.map((rules) => rules[2]?.when)).toContainEqual({ all: [{ ultimate: SI }, song] });
++    // A battle skill has no icon: it waits for what the movement did besides its presses' icons, and where that is nothing for the state.
++    const battle = { operator: SI, cast: "battle" } as const;
++    const whens = (when: PolicyRule["when"]) => tried("apart", { ...list, rules: [{ when, do: [{ operator: LIINO, cast: "ultimate" }, battle] }] }).map((edit) => edit.list.rules[1]?.when);
++    expect(whens({ all: [{ ultimate: LIINO }, staggered] })).toEqual(expect.arrayContaining([staggered, { all: [staggered, song] }]));
++    expect(whens({ ultimate: LIINO })).toContainEqual(song);
++    expect(whens({ ultimate: LIINO }).every((when) => when !== undefined && "buff" in when)).toBe(true);
++  });
+ });
+ 
+ describe("the edits that make a list plainer", () => {

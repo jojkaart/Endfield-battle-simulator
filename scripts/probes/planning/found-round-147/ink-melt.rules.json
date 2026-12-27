@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/ink-melt.rules.json for the precise player (0.3 s), luck 1; by the search with two steps at once, which was taken out again (docs/tried/2026-12-27-guided-two-steps.diff). On examples/ink-melt, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 68,598, +0.99% ± 0.24 on the list it began with; complexity 52 to 51. The example checks pass. Not on a page yet.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Wulfgard"}, {"combo": "Si"}]}, "do": {"operator": "Wulfgard", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Laevatain", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Wulfgard"}, "do": {"operator": "Wulfgard", "cast": "combo"}},
+    {"when": {"all": [{"not": {"status": "combustion"}}, {"infliction": {"element": "heat"}}, {"sp": {"below": 150}}]}, "do": {"operator": "Laevatain", "cast": "battle"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}}
+  ]
+}

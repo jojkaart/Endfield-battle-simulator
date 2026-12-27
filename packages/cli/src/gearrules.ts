@@ -5,7 +5,7 @@
 // when its gain is beyond the seeds' spread of the difference (docs/design/rules.md "Rule-based rotations", gear on rules).
 
 import { activeGearSets, Attr, attrLabel, computeStats, resolveRuleList, Target, type AttrType, type Build, type GameData, type GearData, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { beyondNoise, diagnose, findings, formatDiagnosis, gearProbes, mvText, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
+import { beyondNoise, diagnose, dropped, findings, formatDiagnosis, gearProbes, LEAST_GAIN, mvText, NOISE_Z, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
 import { modePair } from "./edge.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { freshSeeds, race, screen } from "./gearrace.ts";
@@ -178,6 +178,8 @@ export interface RuleGearRow {
   readonly se: number;
   /** Seeds it's over (more for a noisy gain). */
   readonly seeds: number;
+  /** Clearly behind the current loadout or the best of them on those seeds. */
+  readonly behind: boolean;
   readonly predicted?: number;
   /** Set when the loadout flips the operator's mode (two attributes decide it: Arcane's Intellect / Will). */
   readonly modeFlip?: string;
@@ -383,16 +385,17 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
         const word = (n: number) => attrLabel(n as AttrType);
         return m !== undefined && m !== curMode ? `flips the mode: ${word(m)} over ${word(m === pair?.a ? pair.b : (pair?.a ?? 0))}` : undefined;
       };
-      const rowOf = (r: (typeof list2)[number], base: readonly number[], d: readonly number[]): RuleGearRow => {
+      const rowOf = (r: (typeof list2)[number], base: readonly number[], d: readonly number[], best: readonly number[]): RuleGearRow => {
         const f = flip(r.gear);
-        return { gear: r.gear, sources: r.sources, dps: d.reduce((a, b) => a + b, 0) / d.length, ...paired(base, d), seeds: d.length, ...(r.predicted !== undefined ? { predicted: r.predicted } : {}), ...(f ? { modeFlip: f } : {}) };
+        return { gear: r.gear, sources: r.sources, dps: d.reduce((a, b) => a + b, 0) / d.length, ...paired(base, d), seeds: d.length, behind: [base, best].some((than) => dropped(paired(than, d))), ...(r.predicted !== undefined ? { predicted: r.predicted } : {}), ...(f ? { modeFlip: f } : {}) };
       };
       const { rows: raced, taken, refused } = race(
         teams.length,
         { seeds, maxSeeds, starts: starts.length, refused: new Set(teams.map((_, j) => j).filter((j) => refusals.has(refusal(team, teams[j] as Build[])))), ...(o.progress ? { progress: o.progress } : {}) },
         (j, n, first, start) => score(teams[j] as Build[], n, first, start),
       );
-      tables.set(op, list2.map((r, j) => rowOf(r, ...([team, teams[j] as Build[]].map((worn) => score(worn, raced[j]?.seeds)) as [number[], number[]]))).sort((a, b) => b.gain - a.gain));
+      const leader = teams[raced.reduce((best, row, j) => (row.gain > (raced[best]?.gain ?? 0) ? j : best), 0)] as Build[];
+      tables.set(op, list2.map((r, j) => rowOf(r, ...([team, teams[j] as Build[], leader].map((worn) => score(worn, raced[j]?.seeds)) as [number[], number[], number[]]))).sort((a, b) => b.gain - a.gain));
       const chosenBy = (j: number) => ({ gain: raced[j]?.gain ?? 0, se: raced[j]?.se ?? 0 });
       for (const { loadout: j, seeds: n, gain, se, also } of refused) {
         const { gear } = list2[j] as (typeof list2)[number];
@@ -442,6 +445,32 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   };
 }
 
+/**
+ * Per operator the smallest gain the seeds of its last pass could have told from the noise (beyondNoise): of the loadouts
+ * that weren't clearly behind, the bar of the noisiest. 0 where all but the one kept were; Infinity where there was no other.
+ */
+export function leastSeen({ tables, team }: Pick<RuleGearResult, "tables" | "team">): Map<string, number> {
+  return new Map([...tables].map(([operator, rows]) => {
+    const kept = key(team.find((build) => build.operator === operator)?.gear.map(({ id }) => id) ?? []);
+    const others = rows.filter(({ gear }) => key(gear) !== kept);
+    const open = others.filter(({ behind }) => !behind);
+    return [operator, others.length === 0 ? Infinity : open.length === 0 ? 0 : Math.max(LEAST_GAIN, ...open.map(({ se }) => NOISE_Z * se))];
+  }));
+}
+
+/** leastSeen in words, after what an ascent changed. */
+export function unseenWords(data: GameData, r: Pick<RuleGearResult, "tables" | "team">): string {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const least = [...leastSeen(r)];
+  const some = least.filter(([, gain]) => gain > 0 && gain < Infinity);
+  const those = (value: number) => least.filter(([, gain]) => gain === value).map(([op]) => name(op)).join(", ");
+  return [
+    ...(some.length > 0 ? [`The smallest gain the seeds could have told from the noise: ${some.map(([op, gain]) => `${name(op)} ${(100 * gain).toFixed(1)}%`).join(", ")}; a better loadout of those compared may have been missed below that.`] : []),
+    ...(those(0) ? [`Every other one compared was clearly behind: ${those(0)}.`] : []),
+    ...(those(Infinity) ? [`Nothing else was tried: ${those(Infinity)}.`] : []),
+  ].join(" ");
+}
+
 const signed = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
 
 /** Per operator: each slot's best pieces by their lines, and the set builds as screened (own / teammates, the set effect's estimate). */
@@ -481,6 +510,7 @@ export function formatRuleGear(data: GameData, r: RuleGearResult, title: string)
   if (r.confirmAlso) lines.push(`On ${r.also} (the second start), the same fresh seeds: ${mvText(r.confirmAlso)}${beyondNoise(r.confirmAlso) ? (r.confirmAlso.gain > 0 ? "" : ": worse from this start") : " (within the noise)"}.`);
   lines.push("", r.changes.length ? "Changes taken:" : "No change beyond the noise: the scenario's gear stays.");
   for (const c of r.changes) lines.push(`- ${name(c.operator)}: ${describeGear(data, c.from)} → ${describeGear(data, c.to)} (${mvText(c)}${c.also ? `; ${mvText(c.also)} on ${r.also}` : ""}; ${c.sources.join("; ")})`);
+  lines.push(unseenWords(data, r));
   if (r.rejected.length) lines.push("", `Gains not taken: not beyond the noise on the deciding seeds${r.also ? `, or worse on ${r.also} by more than one standard error` : ""}:`, ...r.rejected.map((c) => `- ${name(c.operator)}: ${describeGear(data, c.to)} (${mvText(c.chosenBy)}; there ${mvText(c)}${c.also ? `, ${mvText(c.also)} on the second start` : ""})`));
   if (r.assumptions) {
     lines.push("", r.assumptions.length ? "The chosen gear under the kits' open assumptions (each other reading of an in-game test; fresh seeds, paired):" : "The kits' open assumptions: none for this team (or no change to check).");

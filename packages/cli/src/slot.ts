@@ -25,7 +25,7 @@ import { num } from "./format.ts";
 import { COMPARE_SEED, keptList, luckSeeds, objectiveOf } from "./guided.ts";
 import { codeProvenance } from "./provenance.ts";
 import { SearchRuns, exampleChecks, type Fight } from "./ruleruns.ts";
-import { buildProblem, readRules, ruleListText, rulesTable, teamOperator } from "./rules.ts";
+import { buildProblem, readRules, rulesTable, teamOperator, writeRuleList } from "./rules.ts";
 import { SECOND_START, bestStart, plainLists, searchFrom, startDps, type Start } from "./searchstarts.ts";
 import { readScenario, scenarioDoc } from "./simulate.ts";
 
@@ -314,7 +314,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     }
     const { fights, list: start, words } = best;
     const search = searchFrom(data, fights, start, { ...play, walk: pass === "walk", ...(luck !== undefined && { luck }) });
-    writeFileSync(path, ruleListText(data, keptList(search), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
+    writeRuleList(data, path, keptList(search), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`);
     const searched: Searched = { code, controlled: fights[0]?.controlled, start, words, given: search.given, seconds: (performance.now() - at) / 1000 };
     // Whole or not there: a run stopped in the middle of it searches again.
     writeFileSync(`${recordOf(path)}.part`, JSON.stringify(searched));
@@ -363,7 +363,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   const ranked = [incumbent, ...rest.sort((a, b) => mean(b.dps) - mean(a.dps))];
   for (const { row, fights, list } of ranked) {
     const what = `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, beside ${others.map(nameOf).join(", ")}`;
-    writeFileSync(join(out, `${row.file}.rules.json`), ruleListText(data, list, `${what}; for the ${player?.name ?? "tight"} player.`));
+    writeRuleList(data, join(out, `${row.file}.rules.json`), list, `${what}; for the ${player?.name ?? "tight"} player.`);
     fights.forEach((fight, i) => {
       const doc = scenarioDoc(fight, [], fight.options.crit, fight.durationFrames, `${what}${i === 0 ? "" : `; ${SECOND_START}`}.`);
       writeFileSync(join(out, `${row.file}${i === 0 ? "" : "-zero"}.scenario.json`), JSON.stringify(doc, null, 2) + "\n");

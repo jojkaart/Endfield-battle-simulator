@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/si-mimino-rossi-akekuri.rules.json for the precise player (0.3 s), luck 0. On examples/si-mimino-rossi-akekuri, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 89,347, +1.08% ± 0.21 on the list it began with; complexity 50 to 41. The example checks pass. Not on a page yet.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
+    {"when": {"staggered": false}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Akekuri"}, "do": [{"operator": "Akekuri", "cast": "combo"}, {"operator": "Mimino", "cast": "battle"}]},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}

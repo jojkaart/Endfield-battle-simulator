@@ -17,6 +17,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Why it helps:** the roadmap's gear loop under today's player is read by this line.
 - **From:** docs/friction-done/2026-12-26-backlog-after-round-133.md point 5 (the smallest gain)
 
+Closed by round 147 A: per operator beside every gear search's result (gearrules.ts `leastSeen`).
+
 ## 2. The roster doesn't say which builds the owner named
 
 - **What happened:** Arcane's build in examples/roster.json was a wrong copy, and behind it a page's row said −2.8% where
@@ -64,6 +66,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Needs:** packages/cli/src/rules.ts, packages/cli/src/guided.ts, tests/rules-cli.test.ts
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-26-round-135-silent-numbers.md point 6 (the schema path and the "Found by" sentence)
+
+Closed by round 147 A, f49f2479: the schema path is the written file's, and one "Found by" sentence stands (rules.ts `writeRuleList`).
 
 ## Points again since round 138's decision
 

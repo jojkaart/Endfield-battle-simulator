@@ -32,6 +32,9 @@ Two points, by what they cost.
 - **Weight:** 4
 - **Why it helps:** it comes before the other fast lists are searched again (roadmap step 7); by hand it takes someone who
   knows the team. The risk is time: pairs lengthen each walk.
+- **Closed by round 147 A**: built, measured and taken out. It reaches `T-song-L-at-once` with every luck, `split` with none, and
+  gives +0.11 ± 0.07% over 40 searches from other teams' lists for 24% more CPU
+  ([diff](../tried/2026-12-27-guided-two-steps.diff)).
 
 ## 2. The gear loop ends with a whole loadout, and "which piece should I farm?" is work by hand
 
@@ -50,6 +53,8 @@ Two points, by what they cost.
 - **Weight:** 2
 - **Why it helps:** Estella's team and Ink Melt get the same question next (roadmap step 6). About 12 cases of 128 seeds, one
   to two minutes.
+
+Closed by round 147 A: `gear-loop` ends with the loadout taken apart, a table and `.forms` cases (packages/cli/src/gearparts.ts).
 
 ## What worked well
 

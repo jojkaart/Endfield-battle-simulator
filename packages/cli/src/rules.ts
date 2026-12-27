@@ -1,8 +1,8 @@
 // efsim rules: play a rule-based rotation (engine policy.ts) over a long fight and report its DPS, spread,
 // robustness to the reaction delay, which rules fired and how learnable it is.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import {
@@ -120,9 +120,10 @@ const oneLine = (v: unknown): string =>
  * A rules list as the examples write it (round 60, the round-57-teams report point 2: the searches' `--out` wrote
  * operator ids, a `do` array for every rule and one line per JSON token, and each example was translated by hand):
  * operators by name, a bare `do` for one press, the opener on one line, one rule (and one set) per line. `description`
- * replaces the list's own. It reads back (readRuleList, resolveRuleList) to the same list.
+ * replaces the list's own; `file`: where it is to stand, by which its schema is found. It reads back (readRuleList,
+ * resolveRuleList) to the same list.
  */
-export function ruleListText(data: GameData, list: RuleList, description = list.description): string {
+export function ruleListText(data: GameData, list: RuleList, description = list.description, file = join(ROOT, "examples", "x.rules.json")): string {
   const named = (v: unknown): unknown => {
     if (typeof v === "string") return data.operators[v]?.name ?? v;
     if (Array.isArray(v)) return v.map(named);
@@ -134,7 +135,7 @@ export function ruleListText(data: GameData, list: RuleList, description = list.
     return oneLine(named({ when: r.when, do: steps.length === 1 ? steps[0] : steps, ...(r.note !== undefined ? { note: r.note } : {}), ...(r.set !== undefined ? { set: r.set } : {}) }));
   };
   const fields = [
-    `  "$schema": "../schemas/rules.schema.json"`,
+    `  "$schema": ${JSON.stringify(relative(dirname(resolve(file)), join(ROOT, "schemas", "rules.schema.json")).split(sep).join("/"))}`,
     ...(description !== undefined ? [`  "description": ${JSON.stringify(description)}`] : []),
     ...(list.filler !== undefined ? [`  "filler": ${JSON.stringify(list.filler)}`] : []),
     // The sets before the opener, on one line while they fit, as the examples write them.
@@ -144,6 +145,15 @@ export function ruleListText(data: GameData, list: RuleList, description = list.
   ];
   return `{\n${fields.join(",\n")}\n}\n`;
 }
+
+/** A rules list in the examples' form as a file; `description` as ruleListText's. */
+export function writeRuleList(data: GameData, file: string, list: RuleList, description = list.description): void {
+  writeFileSync(file, ruleListText(data, list, description, file));
+}
+
+/** A list's description with how a search found it, "Found by efsim …", in the place of an earlier search's. */
+export const foundText = (description: string | undefined, found: string): string =>
+  [(description ?? "").replace(/\s*Found by efsim (?:rules --guided|gear-loop) .*?\.(?=\s+[A-Z]|$)/gs, "").trim(), found].filter(Boolean).join(" ");
 
 export interface RulesOptions {
   /** Fight length in seconds (default 300). */

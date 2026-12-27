@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/variants/ink-melt-liino-precise.rules.json for the precise player (0.3 s), luck 0. On examples/variants/ink-melt-liino, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 82,080, +1.54% ± 0.20 on the list it began with; complexity 61, as before. The example checks pass. Not on a page yet.",
+  "opener": [],
+  "rules": [
+    {"when": {"not": {"combo": "Liino"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"sp": {"atLeast": 150}}]}, "do": [{"operator": "Liino", "cast": "battle"}, {"operator": "Liino", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "battle"}]},
+    {"when": {"all": [{"status": "corrosion"}, {"not": {"combo": "Laevatain"}}, {"not": {"status": "electrification"}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}, {"not": {"combo": "Laevatain"}}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "combo"}]},
+    {"when": {"combo": "Ardelia"}, "do": [{"operator": "Ardelia", "cast": "combo"}, {"operator": "Ardelia", "cast": "ultimate"}]},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 150}}, {"not": {"combo": "Si"}}]}, "do": [{"operator": "Laevatain", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]}
+  ]
+}

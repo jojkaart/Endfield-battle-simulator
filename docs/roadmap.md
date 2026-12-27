@@ -38,15 +38,15 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    searched for the casual player
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
 6. **The fast lists searched again**, each with more than one luck: a page's can be 10% short
-   ([round 141](design/rules.md#how-much-of-it-is-luck-round-141)). First Akekuri's in Wulfgard's
-   slot, where a list 11% better is found, then the others once the search finds what it missed in
-   round 144; what that is and what else it misses: [details](roadmap-details.md#the-searches).
+   ([round 141](design/rules.md#how-much-of-it-is-luck-round-141)). Nine better lists are found and
+   wait for their examples and pages, up to 11% better (Akekuri's in Wulfgard's slot, the
+   Endministrator's team): [details](roadmap-details.md#the-searches).
    The Rossi teams' needn't be for the crits of statuses, a rule since round 142 (+0.16%).
 7. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
-8. **The friction backlog**: [5 small points](friction/2026-12-26-backlog-after-round-140.md), and
-   four about how the old engine replays a log, which stays.
+8. **The friction backlog**: its small points are done; [four](friction/2026-12-26-backlog-after-round-140.md)
+   about how the old engine replays a log are left, and the reports since.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the
 longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).
