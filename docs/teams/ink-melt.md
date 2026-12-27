@@ -1,11 +1,12 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at ac6d6bc0; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=8891d28de6 builds=cd3b9df80d player=40b92d04b7 kits=8564fcebd9 core=9b821c9bc0 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 9b606fdf with uncommitted changes; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=448f7a9dba builds=55374d4d30 player=40b92d04b7 kits=7c65a6f553 core=62018dcb15 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
-**In short** (round 126, 2026-12-25): one new list for every player,
-[10 rules](#what-to-play), found with one ultimate at a time. It deals
+**In short** (round 151, 2026-12-27): one list for every player,
+[10 rules](#what-to-play), searched again in this round and still the one to play. It deals
 58,679<!--list casual--> DPS over 300 s to a casual player and 67,865<!--list tight--> to
-one who reacts to everything in 0.3 s. It is also far
-plainer: complexity 52<!--list complexity-->, before 86<!--list-old complexity-->.
+one who reacts to everything in 0.3 s. **More comes from
+[who stands in Wulfgard's place](#is-wulfgard-replaceable-2026-12-25)**: Arcane, Liino and Akekuri
+all deal more.
 
 EndfieldHub's top-rated team (2026-11-05 list), simulated under the
 assumptions of the owner's first team
@@ -104,7 +105,8 @@ at 0.1 s, 67,140<!--list 0.2--> at 0.2 s, 66,398<!--list 0.45--> at 0.45 s, 65,5
 
 *How it was found.* Four searches (about 11,000 lists) from the list before, from a
 plain form by hand and from the best of those, for the casual player and at
-reactions of 0.2 to 0.5 s; some 40 by hand.
+reactions of 0.2 to 0.5 s; some 40 by hand. Six more in round 151, on the rule that a combo can't be
+pressed on some frames of its operator's own skills: nothing worth another sign to watch.
 
 **Star of Tomorrow suits Wulfgard better** than Rational Farewell: +3.8% ± 0.4<!--list.star-of-tomorrow/list casual--> casual
 and +2.0% ± 0.3<!--list.star-of-tomorrow/list tight--> at 0.3 s with this very list, both weapons at 9/9/9 (128 seeds). The
@@ -136,20 +138,20 @@ SP: 12.5<!--list casual SP--> a second (casual), 12.6<!--list tight SP--> (fast)
 ## Is Wulfgard replaceable? (2026-12-25)
 
 **Yes: with Arcane, Liino or Akekuri in his slot the team deals more**, for a casual player as
-for a fast one, and Arcane and Liino do about the same. Arcane's lists are `efsim slot`'s (2026-12-26, "Everyone else"
-below); the others' were searched in round 126, one ultimate at a time, and Liino's fast one once more after round 129.
-DPS over 300 s, both starts, 512 seeds from 400001, against Wulfgard's list above:
+for a fast one, and at 0.3 s the three do about the same. All lists, Wulfgard's too, were searched
+again in round 151 (2026-12-27). DPS over 300 s, both starts, 512 seeds from 400001, against Wulfgard's
+list above:
 
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
-| **Arcane** (P0, WILL) | **67,830<!--arcane casual-->** (+15.6% ± 0.2<!--arcane/list casual-->) | 70,688<!--arcane logs--> (+14.6% ± 0.2<!--arcane/list logs-->) | **81,706<!--arcane-fast tight-->** (+20.4% ± 0.2<!--arcane-fast/list tight-->) |
-| **Liino** (P0) | **66,111<!--liino casual-->** (+12.7% ± 0.3<!--liino/list casual-->) | 68,948<!--liino logs--> (+11.8% ± 0.2<!--liino/list logs-->) | **80,983<!--liino-fast tight-->** (+19.3% ± 0.2<!--liino-fast/list tight-->) |
-| Akekuri (P5) | 64,355<!--akekuri casual--> (+9.7% ± 0.2<!--akekuri/list casual-->) | 66,866<!--akekuri logs--> (+8.4% ± 0.2<!--akekuri/list logs-->) | 74,112<!--akekuri-fast tight--> (+9.2% ± 0.2<!--akekuri-fast/list tight-->); [a list 11% better](../../scripts/probes/planning/found-round-141/ink-melt-akekuri-precise.rules.json) is known |
+| **Arcane** (P0, WILL) | **67,830<!--arcane casual-->** (+15.6% ± 0.2<!--arcane/list casual-->) | 70,688<!--arcane logs--> (+14.6% ± 0.2<!--arcane/list logs-->) | **80,866<!--arcane-fast tight-->** (+19.2% ± 0.2<!--arcane-fast/list tight-->) |
+| **Liino** (P0) | **66,111<!--liino casual-->** (+12.7% ± 0.3<!--liino/list casual-->) | 68,948<!--liino logs--> (+11.8% ± 0.2<!--liino/list logs-->) | **82,154<!--liino-fast tight-->** (+21.1% ± 0.2<!--liino-fast/list tight-->) |
+| Akekuri (P5) | 64,355<!--akekuri casual--> (+9.7% ± 0.2<!--akekuri/list casual-->) | 66,866<!--akekuri logs--> (+8.4% ± 0.2<!--akekuri/list logs-->) | 82,312<!--akekuri-fast tight--> (+21.3% ± 0.2<!--akekuri-fast/list tight-->) |
 | Wulfgard (P5) | 58,679<!--list casual--> | 61,669<!--list logs--> | 67,865<!--list tight--> |
 
-**At 0.3 s the three are about level**: with the list round 141 found, not on this page yet,
-Akekuri is as far ahead of Wulfgard as Arcane and Liino. A gap between two of them means
-something from about 5% for a casual player and 10% at 0.3 s
+**At 0.3 s the three are level**: Akekuri's fast list is new, more than a tenth better than the one before.
+For a casual player Arcane is a little ahead of Akekuri, by about as much as can be told. A gap between two
+of them means something from about 5% for a casual player and 10% at 0.3 s
 ([why](../design/rules.md#how-much-of-it-is-luck-round-141)).
 
 Each has a list for the casual player (played as in the logs too) and one for fast
@@ -188,29 +190,52 @@ attacks:
 8. From 150 SP with a Heat infliction on the enemy: Laevatain's battle skill, then her
    combo if it is lit.
 
-The fast one (10 rules) presses Liino's battle skill unless her own combo is lit, holds
-Liino's ultimate for 150 SP, and starts Si's and Laevatain's ultimates only while
-Laevatain's combo isn't lit (and presses it right behind them if it lights up). Ardelia's
-battle skill waits while Laevatain's combo is lit or the enemy has Electrification,
-Ardelia's ultimate goes right behind her combo, and Liino's combo comes after all the
-others. Laevatain's battle skill goes at 150 SP while neither Si's nor Ardelia's combo is
-lit, whatever is on the enemy, with no rule of its own at 250 SP.
+The fast one (10 rules) presses Liino's battle skill unless Liino's own combo is lit, and
+holds Liino's ultimate for 150 SP: then Liino's battle skill (if the button shows it), the
+ultimate, Laevatain's battle skill, one after the other. Si's and Laevatain's ultimates start,
+both ready, only while Laevatain's combo isn't lit, with that combo right behind them if it lights up.
+Ardelia's battle skill waits while Laevatain's combo is lit or the enemy has Electrification,
+and Ardelia's ultimate goes right behind Ardelia's combo. Laevatain's battle skill goes at 150 SP
+while Si's combo isn't lit, whatever is on the enemy, with Laevatain's combo behind it.
+
+**Arcane's fast list** (new, 10 rules, much plainer than the one before for 1% less) has no pairs to
+keep in mind: every ultimate when it is ready, Arcane's once a Heat infliction is on the enemy. Si's battle
+skill whenever the button offers it, before anything else; Ardelia's on Corrosion; Laevatain's combo only
+below 100 SP; Laevatain's battle skill at every 100 SP that are left.
 
 **Why Liino, who boosts Nature and Electric.** That part does little here. Her ATK
 buffs have no element: her weapon's (Bedazzling Night Debut: each heal raises the
 healed operator's ATK, stacked and nearly always up; checked by damage on
 the logs, [open problems](../open-problems.md), "Liino: her one-sided
 landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.4% ± 0.0<!--liino.jet/liino casual-->
-(casual) and −9.4% ± 0.0<!--liino-fast.jet/liino-fast tight--> (at 0.3 s), with Valiant −13.0% ± 0.1<!--liino.valiant/liino casual--> and −13.3% ± 0.0<!--liino-fast.valiant/liino-fast tight-->,
+(casual) and −9.2% ± 0.0<!--liino-fast.jet/liino-fast tight--> (at 0.3 s), with Valiant −13.0% ± 0.1<!--liino.valiant/liino casual--> and −13.3% ± 0.0<!--liino-fast.valiant/liino-fast tight-->,
 the lists unchanged. No development log has Laevatain and
 Liino in one team, so nothing real confirms this pairing yet. On an enemy with more Heat
 Resistance her lead grows a little (from 9% at 0 to 13% at 50, measured with other lists).
 
-**Akekuri's Heat Infliction adds little.** The owner expected her to fit, as her battle
-skill applies Heat Infliction and Laevatain feeds on it. A casual player never presses it.
-At 0.3 s one press pays, right before her ultimate with Laevatain's battle skill behind
-the two (−4.8% ± 0.3<!--akekuri-fast.no-akekuri-battle/akekuri-fast tight--> without it); pressed often it lost 8 to 50% (27 places tried
-in the list before round 126). Laevatain's Heat stacks matter, but she fills them herself: a press of
+**Akekuri's fast list** (new, 11 rules). Start with **Laevatain's ultimate**. Then the first that applies;
+else Laevatain's basic attacks:
+
+1. Laevatain's ultimate is ready and Laevatain's combo isn't lit: press it, then Akekuri's combo if
+   it is lit.
+2. Si's ultimate when it is ready.
+3. The enemy has Corrosion and SP is below 250: Ardelia's battle skill.
+4. Akekuri's ultimate is ready and the enemy's Stagger bar is below 85%: press it.
+5. Laevatain's combo. Si's.
+6. Ardelia's combo is lit and Ardelia's ultimate is ready: the combo, the ultimate, Laevatain's battle
+   skill, one movement. Else Ardelia's combo alone.
+7. Akekuri's combo.
+8. Si's battle skill when the button offers it, below 250 SP.
+9. The enemy isn't burning (no Combustion): Laevatain's battle skill.
+
+What it has that the one before hadn't: **Ardelia's ultimate** (−11.2% ± 0.2<!--akekuri-fast.no-ardelia-ult/akekuri-fast tight--> without rule 6's first
+half), and Akekuri's **not when the enemy is about to be Staggered** (−6.4% ± 0.3<!--akekuri-fast.each-ready/akekuri-fast tight--> as soon as it is
+ready): the Stagger lights Akekuri's combo, and that would end the ultimate early.
+
+**Akekuri's Heat Infliction adds nothing.** The owner expected her to fit, as her battle
+skill applies Heat Infliction and Laevatain feeds on it. Neither list presses it: at 0.3 s
+it costs −7.9% ± 0.3<!--akekuri-fast.akekuri-battle/akekuri-fast tight--> right before her ultimate and −7.5% ± 0.3<!--akekuri-fast.akekuri-battle-200/akekuri-fast tight--> at 200 SP (in the
+list before round 126, pressed often, 8 to 50%). Laevatain's Heat stacks matter, but she fills them herself: a press of
 Akekuri's costs the same 100 SP as one of hers for the same one stack, and deals
 about 20,000 against about 50,000. What Akekuri does give: team ATK (her weapon,
 her ultimate), Frontiers' damage bonus and SP.

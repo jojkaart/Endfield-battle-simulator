@@ -105,6 +105,15 @@ file: examples/variants/ink-melt-akekuri.rules.json
 file: examples/variants/ink-melt-akekuri-precise.rules.json
 
 @seeds 128 from 31001
-# akekuri-fast.no-akekuri-battle
+# akekuri-fast.akekuri-battle
 = akekuri-fast
-2 Akekuri.b Akekuri.u Laevatain.b: u:Akekuri > Akekuri.u Laevatain.b
+4 Akekuri.u: u:Akekuri & stg<85 > Akekuri.b Akekuri.u
+# akekuri-fast.akekuri-battle-200
+= akekuri-fast
++11 Laevatain.b: sp>=200 & !c:Akekuri > Akekuri.b
+# akekuri-fast.each-ready
+= akekuri-fast
+4 Akekuri.u: u:Akekuri > Akekuri.u
+# akekuri-fast.no-ardelia-ult
+= akekuri-fast
+-7 Ardelia.c Ardelia.u Laevatain.b
