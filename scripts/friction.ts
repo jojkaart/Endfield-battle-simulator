@@ -1077,15 +1077,16 @@ export function pointWeight(p: Point): number {
 
 /**
  * What closed a point: the paragraph under it that starts "Closed by" (docs/friction/README.md step 4), or null. One that
- * leaves something open ("but for", "in part", "still open") closes nothing: the point is counted until it is done.
+ * leaves something open ("but for", "in part", "still open") closes nothing: the point is counted until it is done, or
+ * until the line says "the rest is declined". In bold as well, as the points' other lines begin.
  */
 export function closedBy(p: Point): string | null {
-  const at = p.body.findIndex((l) => /^(?:- )?Closed by /.test(l));
+  const at = p.body.findIndex((l) => /^(?:- )?(?:\*\*)?Closed by /.test(l) || /^(?:- )?\*\*Closed by\*\* /.test(l));
   if (at < 0) return null;
   const rest = p.body.slice(at);
   const end = rest.findIndex((l, i) => i > 0 && (l.trim() === "" || l.startsWith("- ")));
-  const text = rest.slice(0, end < 0 ? undefined : end).map((l) => l.trim()).join(" ").replace(/^- /, "");
-  return /\b(?:but for|in part|still open)\b/.test(text) ? null : text;
+  const text = rest.slice(0, end < 0 ? undefined : end).map((l) => l.trim()).join(" ").replace(/^- /, "").replace(/^\*\*(.*?)\*\*/, "$1");
+  return /\b(?:but for|in part|still open)\b/.test(text) && !/\bthe rest is declined\b/i.test(text) ? null : text;
 }
 
 /** The mark a weighed point carries in size's lists: "" for 1, " (×n)" otherwise. */
