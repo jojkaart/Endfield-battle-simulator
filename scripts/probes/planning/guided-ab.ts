@@ -9,6 +9,7 @@
 // Usage: node scripts/probes/planning/guided-ab.ts --out <file.jsonl> --cases <name part>,… [--label tree]
 //          [--player tight|casual] [--rounds n] [--lists <folder>] [--first 40001] [--luck 0,1,2] [--from-nothing]
 //        node scripts/probes/planning/guided-ab.ts --read <file.jsonl> [<file.jsonl>…]
+//        node scripts/probes/planning/guided-ab.ts --before <file.jsonl> [<file.jsonl>…]
 //        node scripts/probes/planning/guided-ab.ts --spread <file.jsonl> [<file.jsonl>…]
 //        node scripts/probes/planning/guided-ab.ts --found <file.jsonl> [<file.jsonl>…] [--write <folder>] [--first 180001]
 //        node scripts/probes/planning/guided-ab.ts --list
@@ -22,6 +23,9 @@
 //   --luck    a search for each of these numbers, each on seeds of its own (GuidedOptions.luck; 0: the ones it always has)
 //   --from-nothing  the team's search without a list, as efsim rules --guided makes it; the case is named so
 //   --read    each label's searches against the first label's, of the same luck
+//   --before  each search against itself without the stage it ends with: one side to search, where a change only adds rounds
+//             after the last of the search as it was and marks them (guided.ts GuidedRound.trial). A search or two at the base
+//             show whether nothing before them differs.
 //   --spread  per list, player and label how far apart the lucks end, the quick search each walk goes on from as well
 //   --found   each other list the rows end with against today's of its team and that one's -stronger, by the rows' player on
 //             200 seeds a start that chose nothing, with the example checks (a minute a team, no lock); --write puts those
@@ -37,7 +41,7 @@ import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
 import { COMPLEXITY_PRICE, learnability, pairedGain, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { playOptionsOf, playSettings } from "../../../packages/cli/src/diagnose.ts";
-import { guidedOutList, guidedSearch, type GuidedOptions } from "../../../packages/cli/src/guided.ts";
+import { guidedOutList, guidedSearch, type GuidedOptions, type GuidedResult } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { table } from "../../../packages/cli/src/format.ts";
 import { SearchRuns, exampleChecks } from "../../../packages/cli/src/ruleruns.ts";
@@ -116,6 +120,8 @@ interface Row extends End {
   readonly luck?: number;
   /** Of a walk from a list: the quick search it goes on from. */
   readonly quick?: End;
+  /** The search without the rounds of a stage under trial, where it had any. */
+  readonly before?: End & { readonly kept: readonly string[] };
   readonly fights: number;
   readonly kept: readonly string[];
   /** As `final`, of the list it began with. */
@@ -129,6 +135,18 @@ const dpsOf = (runs: SearchRuns, starts: readonly TimelineScenario[], list: Reso
 
 const cpuSeconds = () => process.cpuUsage().user / 1e6 + process.cpuUsage().system / 1e6;
 
+const keptIn = (result: GuidedResult): string[] => result.rounds.flatMap(({ kept }) => (kept ? [`${kept.kind}: ${kept.text}`] : []));
+
+/** What a search said, and its CPU seconds then. */
+export type Said = readonly (readonly [line: string, cpu: number])[];
+
+/** The CPU seconds a search had taken when it came to a round: of several searches in a row, the last one that has it. */
+export function cpuBefore(said: Said, round: number): number {
+  const of = (i: number) => said[i]?.[0].startsWith(`round ${round}:`) === true;
+  const at = said.findLastIndex((_, i) => of(i) && !of(i - 1));
+  return said[at - 1]?.[1] ?? 0;
+}
+
 interface Search {
   readonly player: string;
   readonly side: string;
@@ -141,20 +159,24 @@ interface Search {
 function search(data: GameData, one: Case, { player: playerName, side, rounds, fromNothing, first }: Search, luck: number): Row {
   const player = readPlayer(playerName);
   const [scenario, zero] = [readScenario(`${one.scenario}.scenario.json`), readScenario(`${one.scenario}-zero.scenario.json`)];
-  const before = cpuSeconds();
-  const options: GuidedOptions = { checkSeeds: 0, verifySeeds: 0, also: { scenario: zero, label: "zero" }, luck, ...(player && { player }), ...(rounds !== undefined && { rounds }) };
+  const began = cpuSeconds();
+  const said: [string, number][] = [];
+  const options: GuidedOptions = { progress: (line) => said.push([line, cpuSeconds() - began]), checkSeeds: 0, verifySeeds: 0, also: { scenario: zero, label: "zero" }, luck, ...(player && { player }), ...(rounds !== undefined && { rounds }) };
   const walk = rounds === undefined;
   const nothing = () => simpleStarts(data, new SearchRuns(data, playSettings(data, scenario, playOptionsOf(options)).settings), [scenario, zero], luck);
   // The walk alone would end the same: it costs one more quick round to know both ends.
   const quick = fromNothing ? undefined : guidedSearch(data, scenario, listOf(data, one, scenario.team), options);
-  const quickCpu = cpuSeconds() - before;
+  const quickCpu = cpuSeconds() - began;
   const result = !quick ? searchFromEach(data, scenario, nothing(), { ...options, walk }).g : walk ? guidedSearch(data, scenario, quick.start.list, { ...options, walk, from: quick }) : quick;
-  const cpu = cpuSeconds() - before;
+  const cpu = cpuSeconds() - began;
   const runs = new SearchRuns(data, result.settings);
   const dps = (list: ResolvedRuleList) => dpsOf(runs, [scenario, zero], list, FRESH_SEEDS, first);
   const list = guidedOutList(result);
-  const kept = result.rounds.flatMap((round) => (round.kept ? [`${round.kept.kind}: ${round.kept.text}`] : []));
   const earlier = quick && walk && guidedOutList(quick);
+  const trial = result.rounds.findIndex((round) => round.trial);
+  // From those rounds without a walk it plays none, and ends as it would have there.
+  const before = trial < 0 ? undefined : guidedSearch(data, scenario, result.start.list, { ...options, walk: false, from: { ...result, rounds: result.rounds.slice(0, trial) } });
+  const beforeList = before && guidedOutList(before);
   return {
     case: `${one.name}${fromNothing ? " from nothing" : ""}`,
     player: playerName,
@@ -162,13 +184,21 @@ function search(data: GameData, one: Case, { player: playerName, side, rounds, f
     luck,
     cpu,
     fights: result.runs,
-    kept,
+    kept: keptIn(result),
     input: dps(result.start.list),
     final: dps(list),
     given: result.start.list,
     list,
     ...(earlier && { quick: { cpu: quickCpu, final: dps(earlier), list: earlier } }),
+    ...(before && beforeList && { before: { cpu: cpuBefore(said, result.rounds[trial]?.round ?? 0), final: dps(beforeList), list: beforeList, kept: keptIn(before) } }),
   };
+}
+
+/** Each search as a side of its own without the stage under trial, before the rows themselves. */
+export function withBefore(rows: readonly Row[]): Row[] {
+  if (rows.every(({ before }) => before === undefined)) throw new Error("no search here has a stage marked as on trial (guided.ts GuidedRound.trial)");
+  if (new Set(rows.map(({ side }) => side)).size > 1) throw new Error("--before takes one side's rows");
+  return [...rows.map((row): Row => ({ ...row, ...row.before, side: "before" })), ...rows];
 }
 
 const percent = ({ gain, se }: { readonly gain: number; readonly se: number }) => `${(100 * gain).toFixed(2)} ± ${(100 * se).toFixed(2)}`;
@@ -287,17 +317,18 @@ function foundLines(data: GameData, rows: readonly FoundRow[], cases: readonly C
 
 function main(): void {
   const text = (value: string) => ({ type: "string", default: value }) as const;
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, read: { type: "string" }, spread: { type: "string" }, found: { type: "string" }, write: { type: "string" }, luck: text("0"), "from-nothing": { type: "boolean", default: false }, list: { type: "boolean" }, cases: text(""), lists: { type: "string" }, player: text("tight"), label: text("tree"), rounds: { type: "string" }, first: { type: "string" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, read: { type: "string" }, before: { type: "string" }, spread: { type: "string" }, found: { type: "string" }, write: { type: "string" }, luck: text("0"), "from-nothing": { type: "boolean", default: false }, list: { type: "boolean" }, cases: text(""), lists: { type: "string" }, player: text("tight"), label: text("tree"), rounds: { type: "string" }, first: { type: "string" } } });
   const print = (line: string) => process.stdout.write(`${line}\n`);
   if (values.list) return allCases().forEach(({ name }) => print(name));
   const rowsOf = (first: string) => [first, ...positionals].flatMap((file) => readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Row));
   if (values.read !== undefined) return tableLines(rowsOf(values.read)).forEach(print);
+  if (values.before !== undefined) return tableLines(withBefore(rowsOf(values.before))).forEach(print);
   if (values.spread !== undefined) return spreadLines(rowsOf(values.spread)).forEach(print);
   if (values.found !== undefined) {
     if (values.write !== undefined) mkdirSync(values.write, { recursive: true });
     return foundLines(loadGameData(), rowsOf(values.found), allCases(values.lists), Number(values.first ?? FOUND_FIRST), values.write).forEach(print);
   }
-  if (values.out === undefined) throw new Error("guided-ab: --out <file.jsonl> for the rows, or --read, --spread or --found");
+  if (values.out === undefined) throw new Error("guided-ab: --out <file.jsonl> for the rows, or --read, --before, --spread or --found");
   const named = allCases(values.lists).filter(({ name }) => values.cases.split(",").some((part) => (part.startsWith("=") ? name === part.slice(1) : name.includes(part))));
   const data = loadGameData();
   const how: Search = { player: values.player, side: values.label, fromNothing: values["from-nothing"], first: Number(values.first ?? 40001), ...(values.rounds !== undefined && { rounds: Number(values.rounds) }) };
