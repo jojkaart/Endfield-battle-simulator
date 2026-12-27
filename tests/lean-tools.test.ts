@@ -12,7 +12,7 @@ import { USUAL_PLAYER, builtCore } from "@efsim/lean";
 import { dropOldest } from "../packages/lean/src/build.ts";
 import { brokenAt, failedTests, heldBy, runsOf } from "../scripts/lean-break.ts";
 import { playBoth, strike } from "../scripts/lean-kits.ts";
-import { kindOf } from "../scripts/lean-made-up.ts";
+import { kindOf, knownDifference } from "../scripts/lean-made-up.ts";
 import { keyOf, playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
 import { sameFights, type Player } from "../scripts/lean-same.ts";
 import { speedAgainst } from "../scripts/lean-speed.ts";
@@ -267,8 +267,21 @@ describe("random fights", () => {
     const fights = { play: play({ 1: "landing 3: x", 2: "landing 4: x", 5: "stacks: 1", 6: "sp: 2" }), show: (seed: number) => shown.push(seed) };
     expect(playSeeds(seeds, fights, (line) => said.push(line))).toBe(false);
     expect(shown).toEqual([1, 2, 5]);
-    expect(said).toContain("seed 6 DIFFERS: sp: 2");
+    expect(said).toContain(`seed 6 DIFFERS, key ${keyOf(["sp: 2"])}: sp: 2`);
     expect(said).toContain("7 fights, seeds 1 to 7: 3 equal, 0 refused, 4 different (again: --seed 1,2,5,6)");
+  });
+
+  it("are told with the known difference they come of in place of being shown, and are no less a failure", () => {
+    const [said, shown]: [string[], number[]] = [[], []];
+    const fights = { play: play({ 1: "landing 3: x", 2: "sp: 2" }), show: (seed: number) => shown.push(seed), known: (seed: number) => (seed === 1 ? "why" : undefined) };
+    expect(playSeeds(seeds, fights, (line) => said.push(line))).toBe(false);
+    expect(shown).toEqual([2]);
+    expect(said[0]).toBe(`seed 1 DIFFERS, key ${keyOf(["landing 3: x"])}, but not without what a known difference needs: why`);
+  });
+
+  it("of made-up kits have the difference without which both engines play alike, two where it takes two", () => {
+    const causes = ([seed, about]: readonly [number, "applying" | "hits"]) => knownDifference(seed, about)?.split("; ").length;
+    expect(([[1523, "applying"], [109, "applying"], [1929, "hits"]] as const).map(causes)).toEqual([1, 2, undefined]);
   });
 
   it("may differ where and as that is meant, and must", () => {
@@ -280,7 +293,7 @@ describe("random fights", () => {
     expect(playSeeds(seeds, { ...fights, meant: { 2: ["why", as], 3: ["gone", as] } }, (line) => said.push(line))).toBe(false);
     expect(said.at(-1)).toBe("equal though meant to differ, a list to shorten: 3");
     expect(playSeeds([2], { ...fights, meant: { 2: ["why", "another"] } }, (line) => said.push(line))).toBe(false);
-    expect(said).toContain(`seed 2 DIFFERS, and not as meant (why): another is ${as} now`);
+    expect(said).toContain(`seed 2 DIFFERS, key ${as}, and not as meant (why, another)`);
   });
 
   it("prove nothing where every one is refused", () => {

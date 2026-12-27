@@ -15,9 +15,9 @@
 //   --kits <name>,…   random --teams: only teams with all of these in them ("Rossi,Long Heritage")
 //   --made-up   random: instead of teams, kits made up at random, and what their hits do to the enemy; the first three that
 //            differ are made as small as they can be, and one that is meant to differ (lean-made-up.ts `MEANT`) is no
-//            failure. --applying: their triggers apply something to the enemy too. --paths: instead of that, jumps, stops,
-//            triggers, cooldowns, combo windows and chains. --control: or whom the player controls and what their attack
-//            button is
+//            failure; one that is equal without what a known difference needs is told with it and its key, not shown.
+//            --applying: their triggers apply something to the enemy too. --paths: instead of that, jumps, stops, triggers,
+//            cooldowns, combo windows and chains. --control: or whom the player controls and what their attack button is
 //   --lists n, --seed n   random: how many fights (default 60), from which seed on (default 1); --seed n,m,…: these alone
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
