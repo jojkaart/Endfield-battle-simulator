@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The Typhoeus team with Ardelia in Kay's slot, for the player with fast reactions, the plain list (docs/teams/typhoeus-arcane-liino-kay.md \"Who fits Kay's slot?\"). Round 153 (2026-12-27). The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Typhoeus", "cast": "battle"}],
+  "rules": [
+    {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": [{"operator": "Liino", "cast": "combo"}, {"operator": "Ardelia", "cast": "battle"}, {"operator": "Arcane", "cast": "ultimate"}]},
+    {"when": {"combo": "Ardelia"}, "do": [{"operator": "Ardelia", "cast": "combo"}, {"operator": "Ardelia", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}, {"infliction": {"below": 2}}]}, "do": [{"operator": "Liino", "cast": "ultimate"}, {"operator": "Typhoeus", "cast": "ultimate"}]},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"infliction": {"element": "nature"}}}, {"any": [{"comboCooldown": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "signs", "below": 1}}]}]}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"infliction": {"element": "nature"}}, "do": {"operator": "Typhoeus", "cast": "battle"}}
+  ]
+}

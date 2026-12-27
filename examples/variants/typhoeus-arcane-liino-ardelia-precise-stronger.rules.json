@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The Typhoeus team with Ardelia in Kay's slot, for the player with fast reactions, the list that asks more (docs/teams/typhoeus-arcane-liino-kay.md \"Who fits Kay's slot?\"). Round 153 (2026-12-27). The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Liino", "cast": "battle"}],
+  "rules": [
+    {"when": {"all": [{"status": "corrosion"}, {"buff": {"operator": "Liino", "buff": "vocalist_stance"}}, {"stagger": {"atLeast": 50}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"all": [{"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 4}}, {"not": {"combo": "Arcane"}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 4}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Arcane"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}]}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"not": {"combo": "Arcane"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"all": [{"ultimate": "Ardelia"}, {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}]}, "do": {"operator": "Ardelia", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 300}}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}

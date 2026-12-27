@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The Typhoeus team with Si in Liino's slot, for the player with fast reactions, the plain list (docs/teams/typhoeus-arcane-liino-kay.md \"Who fits Liino's slot?\"). Round 153 (2026-12-27). The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"not": {"infliction": {"element": "nature"}}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}]}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"ultimate": "Typhoeus"}]}, "do": [{"operator": "Arcane", "cast": "ultimate", "shows": "Ultimate sequence 2 (Gloompurge Arcana)"}, {"operator": "Typhoeus", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Kay"}, {"ultimate": "Kay"}]}, "do": [{"operator": "Kay", "cast": "combo"}, {"operator": "Kay", "cast": "ultimate"}]},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"stacks": {"operator": "Kay", "stack": "weapons", "atLeast": 1}}, "do": {"operator": "Typhoeus", "cast": "battle"}}
+  ]
+}
