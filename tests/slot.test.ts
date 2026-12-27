@@ -4,13 +4,13 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData, operatorId } from "@efsim/data";
 import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile, type PolicyCue, type PolicyRule, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import slotCommand from "../packages/cli/src/commands/slot.ts";
-import { COMPARE_SEED, guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
-import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
+import * as guided from "../packages/cli/src/guided.ts";
+import * as ruleruns from "../packages/cli/src/ruleruns.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { readPlayer } from "../packages/cli/src/player.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
@@ -18,23 +18,14 @@ import { readScenario } from "../packages/cli/src/simulate.ts";
 import { carried, inSlot, marginFor, notConfirmed, readRoster, slotTable, verdictLines, type Owned, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
-// The next test file runs in the same worker with the same modules (vitest.config.ts: isolate false), guided.ts holding
-// this file's exampleChecks: each stands for the real one, and does again once this file is through.
-/* eslint-disable no-restricted-properties -- mockReset below, not restoreAllMocks, gives a vi.fn(real) its real one back */
-vi.mock("../packages/cli/src/guided.ts", async (original) => {
-  const real = await original<{ guidedSearch: typeof guidedSearch }>();
-  return { ...real, guidedSearch: vi.fn(real.guidedSearch) };
-});
-vi.mock("../packages/cli/src/ruleruns.ts", async (original) => {
-  const real = await original<{ exampleChecks: typeof exampleChecks }>();
-  return { ...real, exampleChecks: vi.fn(real.exampleChecks) };
-});
-/* eslint-enable no-restricted-properties */
-afterAll(() => {
-  vi.mocked(guidedSearch).mockReset();
-  vi.mocked(exampleChecks).mockReset();
-});
-const { exampleChecks: theChecks } = await vi.importActual<{ exampleChecks: typeof exampleChecks }>("../packages/cli/src/ruleruns.ts");
+// guidedSearch and exampleChecks are stood in for on their modules (vi.spyOn, restored after each test), never by vi.mock:
+// the files of a worker share the modules (vitest.config.ts: isolate false), and one an earlier file loaded no mock
+// replaces, so the real searches ran.
+const { COMPARE_SEED, keptList } = guided;
+const { SearchRuns, exampleChecks: theChecks } = ruleruns;
+type SearchRuns = ruleruns.SearchRuns;
+type ListRun = ruleruns.ListRun;
+type GuidedResult = guided.GuidedResult;
 
 // Built here, where no time limit of a test counts it.
 builtCore();
@@ -266,10 +257,10 @@ describe("the run", () => {
     seconds: 5,
   };
   /** Each search's team, the list it began with and how it was asked. */
-  let begun: { team: string; list: string; controlled: string | undefined; options: Parameters<typeof guidedSearch>[3] }[] = [];
+  let begun: { team: string; list: string; controlled: string | undefined; options: Parameters<typeof guided.guidedSearch>[3] }[] = [];
   /** What a search finds, from its start, its team and which search of the team's it is; nothing said, its start. */
   const search = (finds: (list: RuleList, team: string[], nth: number) => RuleList = (list) => list, confirmed = true, guards = (list: RuleList) => list) =>
-    vi.mocked(guidedSearch).mockImplementation((_data, fight, list, options) => {
+    vi.spyOn(guided, "guidedSearch").mockImplementation((_data, fight, list, options) => {
       const team = fight.team.map(({ operator }) => operator);
       const given = resolveRuleList(data, team, guards(list));
       begun.push({ team: team.join(), list: JSON.stringify(list.rules), controlled: fight.controlled, options });
@@ -291,7 +282,7 @@ describe("the run", () => {
   const isWeak = (list: RuleList) => JSON.stringify(list.rules).includes('{"sp":{"atLeast":300}}');
   /** The example checks, fights of 300 s, find a cut where this says so. */
   const checks = (fails: (list: RuleList, second: boolean, player: PlayerProfile | undefined) => boolean) =>
-    vi.mocked(exampleChecks).mockImplementation((_data, _given, second, list, player) => (fails(list, second !== undefined, player) ? [[{} as CutUltimate]] : [[]]));
+    vi.spyOn(ruleruns, "exampleChecks").mockImplementation((_data, _given, second, list, player) => (fails(list, second !== undefined, player) ? [[{} as CutUltimate]] : [[]]));
   /** What a seed deals beside a team with whoever is named, in their teams' thousands; the empty slot 0.8. */
   const deals = (share: Readonly<Record<string, number>>) =>
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {
@@ -375,7 +366,7 @@ describe("the run", () => {
   });
 
   it("a list that passes the example checks is played before one that deals more and doesn't", () => {
-    vi.mocked(exampleChecks).mockImplementation(theChecks);
+    vi.spyOn(ruleruns, "exampleChecks").mockImplementation(theChecks);
     search((_list, team, nth) => forTeam(nth === 1 ? weak : fixedRules("akekuri-unguarded"), team));
     inFolder((out) => {
       slotTable(data, { ...question, candidates: [], list: fixedRules("akekuri-unguarded") }, out);
@@ -471,6 +462,7 @@ describe("the run", () => {
     };
     expect(firsts()).toEqual({ luck: [undefined], played: new Set([1, COMPARE_SEED, 9001]) });
     vi.restoreAllMocks();
+    checks(() => false);
     expect(firsts(2)).toEqual({ luck: [2], played: new Set([200_001, 200_000 + COMPARE_SEED, 9001]) });
   });
 
