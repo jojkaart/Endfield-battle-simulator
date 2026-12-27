@@ -38,6 +38,12 @@ Two points, by what they cost me.
   stream of their own (the seed and the option's name), so that kits without the option stay as they are and `MEANT`
   keeps its seeds. Put the two faults back with `lean.ts break` to see that they are found: `if !on_crit.is_empty()` made `if true` in
   triggers.rs, `cast: None` in afflict.rs `burst`. Not tried; each seed that then differs has to be judged.
+- **Closed by** worktree-agent-a0743e2db211a9f6a (round 150): scripts/lean-made-up-options.ts adds 23 options of triggers and their
+  actions, the ones kits use and nothing drew, to the hits', applying and paths' fights. Each has a stream of its own and is in one
+  fight of ten, so a new one leaves the other nine as they are. Both faults are found now, each by two seeds the slow
+  suite plays (92 and 195; 46 and 103), and by none before. The seeds 1 to 2000 were judged by what had to be taken
+  out of a differing fight's kits for the two engines to be equal; three differences are written down and not judged
+  (docs/design/lean-core.md "Meant differences").
 - **Weight:** 2
 - **Files:** scripts/lean-made-up.ts, tests/lean-made-up-fights.test.ts
 - **Why it helps:** the made-up kits are what finds rules no example team has. Here they found the wrong order of the crit
