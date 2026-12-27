@@ -67,3 +67,9 @@ worktree-agent-a862de1f9facaab07, merged at 3a8caf1d. Three points, the most cos
 - `team-pages`' printout after a fill: which numbers moved, which rows changed places, which gaps are too small to rank. Every
   sentence I had to rewrite was in it.
 - `with-lock --each --lanes 3` for the searches, and `slot` going on where it was stopped.
+
+## Outcome (round 155)
+
+- 1 (A long job that ended well reads as STOPPED): done (be5a772e): `wait` answers by another job's done line where the file's writer ended with it, but not where a recorded run died after it; `slot` and `rules --guided` end with a done line on stderr; run records are written beside and renamed. `gear-loop` runs under with-lock, which prints one, so it has none of its own.
+- 2 (`efsim rules` takes `--seed` and `@seeds` without a word, and plays seeds 1001 on): done (aa639c7a): `rules` has no `--seed` any more, so the parser refuses it and names `--first-seed`; a file's `@seeds` are said not to be the table's. Beyond the report: an option a command never read ends the run with 1, where it was a line on stderr and 0.
+- 3 (Searching a list again with other lucks needs a probe and scripts of one's own): done (a54d1521): `rules --guided --luck 0,1,2`, a whole search each, for a quick one from a finished list mostly finds nothing; `<ref>:<path>` for every command that takes a rules file.

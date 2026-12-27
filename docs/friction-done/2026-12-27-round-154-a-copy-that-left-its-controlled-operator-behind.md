@@ -62,3 +62,9 @@ worktree-agent-a86207f67f14c085a, merged at c0cb9afa. Three points, the most cos
 - `efsim slot --lists` and its taking up where it stopped; every operator's scenario and list kept in `--out`, ready for a search of its own.
 - `gear-loop`'s last table, each piece alone, with the `build:` lines for a page's `.forms`: the farming tables are those lines.
 - `team-pages`' printout after a fill, once more: every sentence to read again was in it.
+
+## Outcome (round 155)
+
+- 1 (Nothing asks who should be controlled, nor whether a piece pays in the page's other teams): done (ca379ce8): `slot` says it of the given list before its first search, and of the rows not behind at its end, as a line and not a table; `gear-loop --in <scenario>:<rules>` (`--also` is its second start). Asked again of Estella's team in fights of 60 s, the first line names Si, +7.9%.
+- 2 (In a `.forms` file `= <case>` leaves the case's controlled operator and gear behind, without a word): done (1e82d048): refused, not noted, since the note would stand in the printout that was read past; another `@scenario` stays allowed: a list in another team is what `=` is for.
+- 3 (`with-lock --each` has room for one slot sweep, and its message names the wrong time): done (9f2bcbf8): the time that decided, how many lines one lane has time for, `efsim slot --with` with a history of its own, a sentence in rules.md. `slot`'s own "at most n min left" is as it was.

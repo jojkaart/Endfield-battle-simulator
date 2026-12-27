@@ -4,9 +4,38 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 514 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 515 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 155: a tool refuses what it would have ignored
+
+**Goal:** the eight points of the friction reports of rounds 151, 152 and 154. Most of them are one fault: a tool ignores
+what it was given, or says the wrong thing about how it ended, and its answer is read as the one asked for. No number changes.
+
+**Done:**
+
+- **Refused where it was ignored:** an option a script doesn't have (in the one function every script calls at its start), a
+  command after `at-commit <ref>`, `efsim rules --seed`, a `.forms` case that copies a list and leaves that case's controlled
+  operator, empty slot or build behind. An `efsim` option that nothing read now ends the run with 1, not 0.
+- **How a job ended:** `runstate.ts wait` knows one that ended under another name (`premerge --only`); `efsim slot` and `rules
+  --guided` end with a done line; `with-lock --each` names the time that left no room for a line.
+- **`efsim slot` says where another controlled deals more**, of the given list before its first search: on Estella's team Si, by
+  7.9% in fights of 60 s, what round 154 found by chance after six sweeps. **`gear-loop --in <scenario>:<rules>`** takes the new gear apart in another
+  team too.
+- **`rules --guided --luck 0,1,2`**: a finished list searched again with other luck, in one command; and
+  `<ref>:<path>` for every rules file.
+
+**Decisions:**
+
+- The `.forms` copy is refused, though the report asked for a note: 14 wrong numbers had got past a printout. None of today's 275
+  cases is refused. A case on another `@scenario` may still copy a list; that is what copying is for.
+- Several lucks each search to the end. The quick searches that several lists get find nothing from a finished one, whose
+  better version is a walk away.
+- Who should be controlled is a line, by the same margin as the rows, and changes nothing by itself: the question stays the asker's.
+
+[The summary](friction-done/2026-12-27-round-155.md), [the new backlog](friction/2026-12-27-backlog-after-round-155.md):
+nothing open.
 
 ## 2026-12-27: Round 154: Estella's slots, who to control, and what to farm for Estella and Ink Melt
 
@@ -134,7 +163,7 @@ round 140. No number changes: no kit, engine rule, rule list or search.
   which command shows what a changed kit mark moves in the placement, and what to check before a log argues for an
   exception.
 
-[The summary](friction-done/2026-12-27-round-152.md), [the new backlog](friction/2026-12-27-backlog-after-round-152.md):
+[The summary](friction-done/2026-12-27-round-152.md), [the new backlog](friction-done/2026-12-27-backlog-after-round-152.md):
 nothing open.
 
 ## 2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays
@@ -345,28 +374,3 @@ alone. In `same`, a new field with a value is counted, no difference: the parts 
 - The scenario of Si's team still calls Mimino's pieces, plain and not T1, "not confirmed".
 
 **Left.** The owner's word on those three.
-
-## 2026-12-26: Round 146: combos pressed without an icon are the log's dating
-
-**Goal:** the logs press combos when our rules say their icon is out. Is a rule wrong, or the press dated wrong? A
-simulation presses only a lit icon, so a wrong rule would cost every team combos.
-
-**Answer:** the dating. No rule changed, no number of a team moves. 100 of 1458 presses have no lit icon:
-
-- 51 have their opener logged just after the press: the log writes both at one moment.
-- 35 come after a trigger that fell inside our cooldown. The cooldown ends where the game's does, a sharp edge, unless a
-  teammate's stop lies around the combo's previous press; then that press was made up to 1.5 s before we place it.
-- 8 come after the icon's 6 s, six of them by at most 0.2 s.
-- 6 have nothing near, on six operators; four known, two unexplained.
-
-The table and what stays possible: [open problems](open-problems.md) "Time gates" 17.
-
-**Done:** scripts/probes/timing/shut-icons.ts lists and groups the presses; cooldown-ends.ts prints the share of triggers
-pressed by their time from our cooldown's end. The game's files say nothing new about the icon: one 6 s setting in native
-code, and nothing that holds its clock.
-
-**Decisions:** no reading and no patch, as data and logs point to no other rule. The lean core shuts these icons
-rightly; for a watched log it needs the icon handed to it, as the old replay opens it.
-
-**Limits:** a grace of a tenth or two at the cooldown's end can't be told from our own error there. Tower 25, fights read
-per target and icons that only an enemy's attack lights are left out.
