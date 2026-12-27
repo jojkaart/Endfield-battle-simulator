@@ -239,6 +239,16 @@ describe("lint:changed's closing lines for what has no pass", () => {
     expect(restLines(false, [], times)).toEqual([]);
   });
 
+  it("asks for the whole suite where scripts call what changed as they start, for both where a slow file is left too", () => {
+    const started = new Map([["printHelp", 129]]);
+    const [line, command, ...more] = restLines(false, ["tests/c.test.ts"], times, started);
+    expect(line).toMatch(/^lint:changed: scripts call what changed as they start: printHelp \(129\)\./);
+    expect(command).toMatch(/^ {2}node scripts\/premerge\.ts --only test {3}\(/);
+    expect(more).toEqual([]);
+    expect(restLines(false, ["tests/slow/a.test.ts"], times, started)[1]).toMatch(/ --only test,logs {3}\(/);
+    expect(restLines(true, [], times, started)).toEqual(restLines(true, [], times));
+  });
+
   it("asks for smoke, then both suites, where the change moves fights: a timing rule, a kit, the lean core", () => {
     // Also where no test it names is left: those it can turn are the ones it doesn't name.
     for (const rest of [[], ["tests/c.test.ts"]]) expect(restLines(true, rest, times).slice(1).map((l) => l.trim().split("   ")[0])).toEqual(["npm run smoke", "node scripts/premerge.ts --only test,logs"]);

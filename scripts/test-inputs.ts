@@ -1050,6 +1050,43 @@ export function callersOf(changed: ReadonlyMap<string, readonly string[]>, graph
   return { names, by, hubs };
 }
 
+/** The functions a module calls when it is loaded: outside every function, class and type of its own. */
+function calledOnLoad(path: string, text: string): ReadonlySet<string> {
+  const called = new Set<string>();
+  const walk = (n: ts.Node): void => {
+    if (ts.isFunctionLike(n) || ts.isClassLike(n)) return;
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) called.add(n.expression.text);
+    n.forEachChild(walk);
+  };
+  walk(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false));
+  return called;
+}
+
+/**
+ * The changed functions that several scripts call as they start, each with how many (round 157, the
+ * round-155-passes-thrown-away report point 2: two tests that only start a script failed on a changed usage.ts printHelp at
+ * premerge): a test that starts one names neither the function nor a caller of it. The probes don't count: they do all their
+ * work so, and hardly a test starts one.
+ */
+export function startedWith(changed: ReadonlyMap<string, readonly string[]>, graph: ImportGraph, textOf: (file: string) => string): ReadonlyMap<string, number> {
+  const scripts = [...graph.tree.blobs.keys()].filter((p) => /^scripts\/[^/]*\.ts$/.test(p));
+  const names = [...changed].filter(([name, files]) => files.some((f) => declarations(f, textOf(f)).get(name)?.fn));
+  const counted = names.map(([name, files]) => {
+    const calling = scripts.filter((s) => {
+      const text = textOf(s);
+      if (!text.includes(name) || files.includes(s)) return false;
+      const locals = [...graph.info(s).bindings].filter(([, b]) => {
+        const from = b.name === name ? graph.resolve(s, b.from) : undefined;
+        return from !== undefined && graph.declaring(from, name).some((f) => files.includes(f));
+      });
+      const called = locals.length > 0 ? calledOnLoad(s, text) : new Set();
+      return locals.some(([local]) => called.has(local));
+    });
+    return [name, calling.length] as const;
+  });
+  return new Map(counted.filter(([, n]) => n > 1));
+}
+
 /** callersOf's words for lint:changed's and --related's lines: each function with its callers, then the hubs. */
 export function callerWords(c: Pick<ReturnType<typeof callersOf>, "by" | "hubs">, max = 6): string {
   const each = [...c.by].map(([n, cs]) => `${n} ← ${cs.join(", ")}`);
@@ -1090,13 +1127,14 @@ export function namedTestsOf(files: readonly string[], since: string, now: (f: s
   const ts = files.filter((f) => f.endsWith(".ts"));
   const byName = changedByName(ts, (f) => textAt(since, f), now);
   const names = [...byName.keys()];
-  if (!names.length) return { names, named: [], common: [], viaCallers: [], callers: { by: new Map(), hubs: [] } };
+  if (!names.length) return { names, named: [], common: [], viaCallers: [], callers: { by: new Map(), hubs: [] }, started: new Map() };
   const graph = new ImportGraph(tree);
   const tests = suiteFiles(tree);
   const { picked, common } = pickNamed(tests, byName, textOf, graph);
   const named = picked.size ? relatedTests(graph, [...picked].sort(), ts) : [];
-  const { tests: via, callers } = callerTests(byName, graph, tests, (f) => (ts.includes(f) ? now(f) : textOf(f)));
-  return { names, named, common, viaCallers: relatedTests(graph, via.filter((t) => !named.includes(t)), ts), callers };
+  const read = (f: string) => (ts.includes(f) ? now(f) : textOf(f));
+  const { tests: via, callers } = callerTests(byName, graph, tests, read);
+  return { names, named, common, viaCallers: relatedTests(graph, via.filter((t) => !named.includes(t)), ts), callers, started: startedWith(byName, graph, read) };
 }
 
 /** The test files naming an exported caller of a changed function (callersOf), a caller more than TOO_COMMON_TESTS name left out (advance: half the suite plays through it). */
@@ -1112,6 +1150,7 @@ export interface NamedTests {
   readonly common: readonly { readonly name: string; readonly files: number }[];
   readonly viaCallers: readonly string[];
   readonly callers: Pick<ReturnType<typeof callersOf>, "by" | "hubs">;
+  readonly started: ReturnType<typeof startedWith>;
 }
 
 /** namedTestsOf's line for its `common` names, or undefined. */
