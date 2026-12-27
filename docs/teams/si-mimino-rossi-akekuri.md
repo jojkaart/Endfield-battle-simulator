@@ -584,7 +584,10 @@ Every operator the owner has, 26 of them, in Mimino's slot with Si, Rossi and Ak
 unchanged, on today's rules: two or more searches each for the casual player and as many for
 the one who sees everything in 0.3 s, then every operator's best list on the same 64 seeds from
 9001, both starts, against Mimino's best. For the five of the
-[section above](#is-mimino-the-best-for-her-slot) its numbers are the surer ones.
+[section above](#is-mimino-the-best-for-her-slot) its numbers are the surer ones. In round 157
+those 10 to 20% behind got two more searches, one of them from the simplest lists there are, to see
+whether a better operator was hidden there: **none was**. (Not Catcher, Snowshine, Avywenna and
+Fluorite: with the lists they have they do little more than an empty place.)
 
 | In the slot | casual | fast (0.3 s) |
 |---|---|---|
@@ -602,14 +605,14 @@ the one who sees everything in 0.3 s, then every operator's best list on the sam
 | Last Rite (P0) | −7.5% ± 0.8 | −12.8% ± 0.3 |
 | Lifeng (P0) | −8.4% ± 0.8 | −15.6% ± 0.3 |
 | Estella (P5) | −9.1% ± 0.9 | −14.1% ± 0.3 |
-| Typhoeus (P0) | −9.8% ± 0.8 | −13.6% ± 0.3 |
+| Typhoeus (P0) | −9.8% ± 0.8 | −13.1% ± 0.3 |
 | Ember (P0) | −10.2% ± 0.9 | −13.8% ± 0.4 |
-| Xaihi (P5) | −10.2% ± 0.7 | −14.9% ± 0.3 |
+| Xaihi (P5) | −10.2% ± 0.7 | −14.6% ± 0.3 |
 | Purrchena (P5) | −11.8% ± 0.9 | −14.2% ± 0.5 |
-| Antal (P5) | −12.7% ± 0.9 | −14.7% ± 0.3 |
-| Arclight (P5) | −13.2% ± 0.8 | −14.6% ± 0.3 |
+| Antal (P5) | −12.7% ± 0.9 | −14.0% ± 0.3 |
+| Arclight (P5) | −13.2% ± 0.8 | −12.6% ± 0.3 |
 | Catcher (P5) | −13.2% ± 0.8 | −16.5% ± 0.3 |
-| Alesh (P5) | −13.4% ± 0.8 | −13.9% ± 0.3 |
+| Alesh (P5) | −13.4% ± 0.8 | −8.9% ± 0.3 |
 | Ardelia (P0) | −13.8% ± 0.9 | −16.0% ± 0.4 |
 | Kay (P0) | −14.1% ± 0.8 | −14.7% ± 0.3 |
 | Snowshine (P5) | −14.6% ± 0.8 | −15.0% ± 0.3 |
@@ -621,7 +624,7 @@ the one who sees everything in 0.3 s, then every operator's best list on the sam
 or 10% (fast) can't be told. Ahead of Mimino for both players: only **Gilberta** surely.
 Arcane is the next best guess. From Pogranichnik down to Liino any of them is as good as
 Mimino, as far as this tells, for a casual player; from the Endministrator down they are worse. For a
-fast player that begins at Last Rite. An empty slot costs 18%: that is all the fourth
+fast player that begins at Last Rite, all but Alesh. An empty slot costs 18%: that is all the fourth
 operator is worth beside these three, Gilberta's apart.
 
 **Laevatain** was last by far in round 86's sweep (−35%), because the simulated player of
