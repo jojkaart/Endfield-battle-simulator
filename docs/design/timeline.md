@@ -473,6 +473,18 @@ When an operator may act again after casting a skill (engine
   finisher (SkillTiming channels' `finisher`, timing.ts afterCantCast,
   engine assumption `finisher-ultimate`). Follow-up casts (CastSkill)
   aren't held.
+- On some frames no combo skill of the operator may start, though it
+  outranks what runs: an `AddTagAction` gives the caster a tag of the
+  game's own query `DisableCastComboSkill` (GameplayTagPredefineTable;
+  SkillTiming channels' `cantCastCombo`, the core's `HeldOff.kinds`,
+  round 149). Three operators have such frames: Rossi's battle skill (215
+  to 248, around her wolves' launch at 230), Zhuang Fangyi's battle skills
+  and the end of her ultimate state (the first 14 to 16), Typhoeus in the
+  air (taking off 0 to 21, her fourth attack 45 to 57 and on, her fifth 0
+  to 20, landing 8 to 18). Anything else may start there. In the logs all
+  six combos after Typhoeus's fifth attack come 30 frames into it or later
+  and are the one on the ground, where 26 of the 36 after her other
+  attacks in the air come in the first 20 frames.
 - A stop moves the action's start by all it takes at once, so its playhead
   falls back and climbs again. Where the action really is, is the playhead
   as much later as the running stops still take (timing.ts `skillFrameAt`,

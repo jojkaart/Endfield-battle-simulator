@@ -44,12 +44,11 @@
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack2" },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack3" },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack4" },
-    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack5" },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_combo_skillfloating" },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack1" },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack2" },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack3" },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack4" },
-    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack5" }
+    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack5", "at": 38.9 }
   ]
 }

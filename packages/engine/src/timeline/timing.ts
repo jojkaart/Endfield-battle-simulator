@@ -391,12 +391,12 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
   });
   const best = options.reduce((a, b) => (b.frame < a.frame ? b : a));
   const kind = kitSkill(ctx, operator, skillId).kind;
-  const through = kind === "ultimate" && engineReading(ctx.scenario, "finisher-ultimate") === "cuts";
-  const channel = [...ct.channels].sort((a, b) => a.from - b.from).filter((c) => c.cantCastSkill && !(through && c.finisher) && pastChannel(state, operator, cur, c, best.frame) > best.frame);
+  const holds = channelHolds(ctx, kind);
+  const channel = [...ct.channels].sort((a, b) => a.from - b.from).filter((c) => holds(c) && pastChannel(state, operator, cur, c, best.frame) > best.frame);
   const last = channel.at(-1);
   const after = afterCantCast(ctx, state, operator, best.frame, kind);
   const windows = ct.windows.some((w) => w.skills.includes(skillId)) ? "" : "; no window of it lists the skill";
-  const own = `${best.words}${windows}${last ? `; then a cantCastSkill channel of ${cur.skill} to its frame ${last.to}${last.finisher ? " (a finisher's disable-cast)" : ""}` : ""}`;
+  const own = `${best.words}${windows}${last ? `; then ${last.cantCastSkill ? "a cantCastSkill channel" : "the frames without a combo skill"} of ${cur.skill} to its frame ${last.to}${last.finisher ? " (a finisher's disable-cast)" : ""}` : ""}`;
   // A later start than the running action allows (`until`, earliestStart's): one of startFrom's other gates.
   if (until === undefined || until <= after) return { frame: after, words: own };
   const then = advance(ctx, state, Math.max(state.frame, until - 1));
@@ -533,17 +533,23 @@ function pastChannel(st: TimelineState, operator: string, cur: Acting, channel: 
 }
 
 /**
- * The first frame at or after `frame` outside the operator's current skill's cantCastSkill channels that hold a cast of
- * this kind. A finisher's disable-cast buff doesn't hold an ultimate (engine assumption finisher-ultimate, `cuts`): the
- * ultimate cuts the finisher, its hits still to come with it.
+ * Which channels of an operator's action hold a cast of this kind: a cantCastSkill one any, but a finisher's
+ * disable-cast buff no ultimate (engine assumption finisher-ultimate, `cuts`: the ultimate cuts the finisher, its hits
+ * still to come with it), and a cantCastCombo one a combo skill alone.
  */
+function channelHolds(ctx: TimelineContext, kind: SkillType | undefined): (c: SkillTiming["channels"][number]) => boolean {
+  const through = kind === "ultimate" && engineReading(ctx.scenario, "finisher-ultimate") === "cuts";
+  return (c) => (c.cantCastSkill && !(through && c.finisher)) || (c.cantCastCombo === true && kind === "combo");
+}
+
+/** The first frame at or after `frame` outside the channels of the operator's current skill that hold a cast of this kind. */
 export function afterCantCast(ctx: TimelineContext, state: TimelineState, operator: string, frame: number, kind?: SkillType): number {
   const cur = state.acting[operator];
   if (!cur || cur.auto) return frame;
-  const through = kind === "ultimate" && engineReading(ctx.scenario, "finisher-ultimate") === "cuts";
+  const holds = channelHolds(ctx, kind);
   let f = frame;
   for (const c of [...timingOf(ctx, cur.skill).channels].sort((a, b) => a.from - b.from)) {
-    if (c.cantCastSkill && !(through && c.finisher)) f = pastChannel(state, operator, cur, c, f);
+    if (holds(c)) f = pastChannel(state, operator, cur, c, f);
   }
   return f;
 }
@@ -800,7 +806,7 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
   if ("error" in gate) return gate;
   if (mappedAt(gate.frame) !== mapped) return { error: `${action.skill}: what the basic-attack input maps to changes at frame ${gate.frame}` };
   frame = gate.frame;
-  // A channel that forbids casting (cantCastSkill, a finisher's disable-cast buff) holds every cast of its operator, whatever its priority.
+  // A channel that forbids casting holds the casts of its operator it is for (channelHolds), whatever their priority.
   frame = afterCantCast(ctx, state, action.operator, frame, costs.kind);
   if (frame > limit) return { frame };
   // A finisher only on a Staggered enemy, once per stagger, and only while the attack input isn't an enhanced basic attack.

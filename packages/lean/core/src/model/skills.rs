@@ -26,7 +26,7 @@ pub struct Skill {
     pub priority: i32,
     /// Frames on which it goes over into some skills.
     pub goes_over: Vec<GoesOver>,
-    /// Frames that hold off every skill.
+    /// Frames that hold off skills of some kinds, whatever their priority.
     pub held_off: Vec<HeldOff>,
     /// What a cast puts on cooldown, itself and what shares it, with the frames from the cast to the cooldown's end.
     pub cooldowns: Vec<(SkillId, Frame)>,
@@ -87,7 +87,7 @@ pub struct GoesOver {
 pub struct HeldOff {
     pub from: Frame,
     pub until: Frame,
-    pub but_ultimates: bool,
+    pub kinds: Vec<SkillKind>,
 }
 
 #[derive(Deserialize)]

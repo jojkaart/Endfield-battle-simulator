@@ -1,6 +1,6 @@
 // What only a press asks about: what a skill waits for, the frames on which another cuts it short, and which skills an
 // operator's buttons can show.
-import { SKILL_BUTTONS, priorityOf, timingOf, type KitSkill, type SkillTiming } from "@efsim/engine";
+import { SKILL_BUTTONS, SKILL_TYPES, priorityOf, timingOf, type KitSkill, type SkillTiming } from "@efsim/engine";
 import type { Condition, Expressions, Reader } from "./expressions.ts";
 import { FINISHER } from "./hits.ts";
 import type { Owned, Team } from "./team.ts";
@@ -58,7 +58,10 @@ export function interruptions(team: Team, operator: number, timing: SkillTiming,
     team.gaps.lackIf(from < timing.exclusiveFrames && into.length < all.length, where, "a conditional window into a skill that is no next step");
     return { from, until: to, skills: into, asNextStep: condition !== null };
   });
-  const heldOff = timing.channels.flatMap(({ from, to, finisher, cantCastSkill }) => (cantCastSkill ? [{ from, until: to, butUltimates: finisher === true }] : []));
+  const heldOff = timing.channels.flatMap(({ from, to, finisher, cantCastSkill, cantCastCombo }) => {
+    const kinds = SKILL_TYPES.filter((kind) => (cantCastSkill && !(finisher && kind === "ultimate")) || (cantCastCombo && kind === "combo"));
+    return kinds.length > 0 ? [{ from, until: to, kinds }] : [];
+  });
   const marks = (timing.interruptibleFrom ?? []).filter((mark) => mark < timing.exclusiveFrames);
   return { priority: Math.min(priorityOf(timing), TOP_PRIORITY), goesOver, heldOff, exclusive: [...marks, timing.exclusiveFrames] };
 }

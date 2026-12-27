@@ -89,9 +89,11 @@ export interface SkillTiming {
   /**
    * ChannelingCastingAction: the caster can't cast skills / can't be swapped out, from `from` to `to`. `finisher`: the
    * channel is a finisher's disable-cast buff (buff_common_power_attack_disable_cast_skill), which an ultimate goes
-   * through, cutting the finisher (engine assumption finisher-ultimate).
+   * through, cutting the finisher (engine assumption finisher-ultimate). `cantCastCombo`: an AddTagAction with a tag of
+   * the game's query DisableCastComboSkill, on whose frames the caster can't cast a combo skill (round 149: Rossi's
+   * battle skill, its frames 215 to 248, around her wolves' launch at 230).
    */
-  readonly channels: readonly { readonly from: number; readonly to: number; readonly cantCastSkill: boolean; readonly cantSwitch: boolean; readonly finisher?: true }[];
+  readonly channels: readonly { readonly from: number; readonly to: number; readonly cantCastSkill: boolean; readonly cantSwitch: boolean; readonly finisher?: true; readonly cantCastCombo?: true }[];
   /** skillSpecification: 1 basic attack, 3 battle skill, 4 combo, 5 ultimate, 6 plunging, 8 finisher. */
   readonly specification: number;
   /** dontInterruptCombo: casting it keeps the basic-attack chain's next step. */

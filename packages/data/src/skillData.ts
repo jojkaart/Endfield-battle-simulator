@@ -46,6 +46,30 @@ export interface SkillDilation {
   readonly compiled: string;
 }
 
+/** The tags of a query of the game's GameplayTagPredefineTable, by version: what one of them on an operator means there. */
+const queryTags = versionCache<string, ReadonlySet<number>>();
+function tagsOfQuery(query: string): ReadonlySet<number> {
+  let tags = queryTags.get().get(query);
+  if (!tags) {
+    const file = "Json/GameplayConfig/GameplayTagPredefineTable.json";
+    const ctx: Ctx = { source: "rmxlinux", path: file };
+    const queries = get(obj(parseJsonExact(readFileSync(join(sourceDir("rmxlinux"), file), "utf8")), ctx), "predefinedQuery", ctx, obj);
+    const where = at(at(ctx, "predefinedQuery"), query);
+    tags = new Set(get(obj(queries[query], where), "tags", where, arr).map((t, i) => get(obj(t, at(where, i)), "tagId", at(where, i), int)));
+    queryTags.get().set(query, tags);
+  }
+  return tags;
+}
+
+/** Whether an action gives the skill's owner (targetSource 1 or 4), on its frames, a tag under which no combo skill can be cast. */
+function forbidsCombos(o: Record<string, unknown>): boolean {
+  if (typeof o["$type"] !== "string" || !o["$type"].includes("AddTagAction+Data")) return false;
+  const owner = (o["tagOwner"] as { targetSource?: unknown } | undefined)?.targetSource;
+  if (owner !== 1 && owner !== 4) return false;
+  const forbidding = tagsOfQuery("DisableCastComboSkill");
+  return ((o["tags"] ?? []) as { tagId?: unknown }[]).some((t) => typeof t.tagId === "number" && forbidding.has(t.tagId));
+}
+
 /** What readSkillFile makes of a time-dilation action (SkillDilation.compiled), by the rules it compiles with. */
 function dilationOutcome(o: Record<string, unknown>, ultimate: boolean, intervalFrames: number): string {
   if (o["isEnable"] === false) return "dropped: switched off (isEnable false)";
@@ -255,7 +279,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
   const windows: { from: number; to: number; skills: string[]; conditional?: true }[] = [];
   // ComboCacheAction mappings of the basic-attack input (cmdType 0): what the next attack input becomes.
   const inputMap = new Set<string>();
-  const channels: { from: number; to: number; cantCastSkill: boolean; cantSwitch: boolean; finisher?: true }[] = [];
+  const channels: { from: number; to: number; cantCastSkill: boolean; cantSwitch: boolean; finisher?: true; cantCastCombo?: true }[] = [];
   const slowdowns: { from: number; scales: number[]; priority?: number; n: number }[] = [];
   const resets: { at: number; priority: number }[] = [];
   const shows: number[] = [];
@@ -304,6 +328,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     if (o["isEnable"] !== false && type.includes("CreateBuffAction") && o["autoFinishByAction"] === true && ((o["buffs"] ?? []) as { buffId?: unknown }[]).some((b) => b.buffId === "buff_common_power_attack_disable_cast_skill")) {
       channels.push({ from, to, cantCastSkill: true, cantSwitch: false, finisher: true });
     }
+    if (o["isEnable"] !== false && !conditional && forbidsCombos(o)) channels.push({ from, to, cantCastSkill: false, cantSwitch: false, cantCastCombo: true });
     const under = conditional || (o["isEnable"] !== false && (type.includes("TogglableAction") || type.includes("IfElseAction")));
     for (const v of Object.values(o)) find(v, from, to, under);
   };

@@ -3,7 +3,7 @@
 // (docs/kit-batches/batch-4/chr_0028_wulfa.md, its Kit section) says must act, on the example scenario's team
 // (Rossi P5 with Gilberta) and, for the weapons, their natural wielders' examples.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type CritMode, type GameData, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
+import { advance, apply, createContext, earliestStart, init, type Build, type CritMode, type GameData, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { playRotation } from "./helpers/rotation.ts";
@@ -114,6 +114,23 @@ describe("Rossi's battle skill and talent 1", () => {
     expect(wolves(late, 1)).toBe(0);
     // 15 s later it is still up: four projectiles.
     expect(wolves(play(15 * 30), 1)).toBe(4);
+  });
+
+  // Round 149: the skill's AddTagAction, frames 215 to 248, with a tag of the game's query DisableCastComboSkill. Her own
+  // Lift may light her combo at frame 35: pressed at once it would cut the skill before its wolves leave at 230.
+  it("no combo of hers can be cast on its frames 215 to 248, after the jump; an ultimate can", () => {
+    expect(data.skills[P + "normal_skill"]?.timing?.channels).toEqual([{ from: 215, to: 248, cantCastSkill: false, cantSwitch: false, cantCastCombo: true }]);
+    const ctx = createContext(data, scenario({}, "never", { options: { ...example.options, crit: "never", assume: { ...example.options.assume, "combo-queue": "free" } } }));
+    let s = init(ctx);
+    for (const a of [...opener, r("normal_skill")]) s = apply(ctx, s, a);
+    const cast = castAt(s, "normal_skill", 1);
+    const from = (skill: string, at: number) => {
+      const e = earliestStart(ctx, advance(ctx, s, cast + at), r(skill, cast + at));
+      return "frame" in e ? e.frame - cast : e.error;
+    };
+    // The jump at frame 37 passes 178 frames, the Lift's hit-stop holds 4: frame 248 is 74 frames after the cast.
+    expect([42, 60, 74, 80].map((at) => from("combo_2_skill", at))).toEqual([74, 74, 74, 80]);
+    expect(from("ultimate_skill", 60)).toBe(60);
   });
 
   it("on a Vulnerable enemy: four Heat projectiles launched at frame 52 (jump 37 → 215, launch 230), 56 after the Lift's hit-stop (4 frames at 35), landing 12 and 13 later; the first gives 10 energy, P1's 10 returned SP and Razor Clawmark", () => {

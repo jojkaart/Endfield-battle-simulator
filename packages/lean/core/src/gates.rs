@@ -57,7 +57,7 @@ fn is_open(fight: &Fight, window: WindowId) -> bool {
 }
 
 /// Whether the operator's running skill lets this one start: near its end, for a skill of a higher priority, or on
-/// frames at which it can go over into this one; never on frames that hold it off, nor in a hit-stop, which only an
+/// frames at which it can go over into this one; never on frames that hold its kind off, nor in a hit-stop, which only an
 /// ultimate cuts short.
 fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
@@ -75,10 +75,8 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
                 && (!way.as_next_step || is_next_step(fight, skill.operator, id))
         })
     };
-    let held_off = running
-        .held_off
-        .iter()
-        .any(|x| x.from <= playing && playing < x.until && !(x.but_ultimates && skill.kind == SkillKind::Ultimate));
+    let held_off =
+        running.held_off.iter().any(|x| x.from <= playing && playing < x.until && x.kinds.contains(&skill.kind));
     let free = skill.priority > running.priority || playing >= acting.free_at(model) || goes_over();
     free && !held_off
 }

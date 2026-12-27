@@ -644,6 +644,18 @@ describe("a cast", () => {
     expect([next(false, "battle"), next(false, "ultimate"), next(true, "ultimate")]).toEqual(["28 a.holds", "28 a.ultimate", "12 a.ultimate"]);
   });
 
+  // Round 149: frames on which the game's tag forbids a combo skill alone (Rossi's battle skill around its wolves' launch).
+  it("holds off a combo on the frames that let none, though it outranks the skill, and nothing else", () => {
+    const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from: 10, to: 28, cantCastSkill: false, cantSwitch: false, cantCastCombo: true }], exclusiveFrames: 15, durationFrames: 40 } };
+    const wait = (at: number): Act => ({ kind: "battle", hits: [{ at }], timing: { exclusiveFrames: 1, durationFrames: 2 } });
+    const skills = { holds, combo: { kind: "combo", comboWindow: false, hits: [] }, ultimate: { kind: "ultimate", energy: 0, hits: [] } } as const;
+    const next = (at: number, cast: "battle" | "combo" | "ultimate", ...how: ["frames"] | []) =>
+      press({ a: { skills }, b: { skills: { wait: wait(at), burst: { kind: "ultimate", energy: 0, hits: [] } } } }, [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", cast]], { durationFrames: 60 }, ...how).at(-1);
+    expect([next(9, "combo"), next(10, "combo"), next(27, "combo"), next(28, "combo")]).toEqual(["9 a.combo", "28 a.combo", "28 a.combo", "28 a.combo"]);
+    expect(next(10, "combo", "frames")).toBe("28 a.combo");
+    expect([next(12, "battle"), next(12, "ultimate")]).toEqual(["15 a.holds", "12 a.ultimate"]);
+  });
+
   // Round 129: a stop moves a running skill's start at once by all it holds. Channel 0–20 in a skill of 120 frames, a
   // teammate's stop of 30.
   it("holds a skill off on a channel's frames as the stop found them: before it, inside it and after it", () => {
