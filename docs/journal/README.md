@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays](2026-12-27-03-round-147-a-the-search-looks-two-steps-ahead-and-gains-too.md)
 - [2026-12-27: Round 150: three friction points on the tools](2026-12-27-01-round-150-three-friction-points-on-the-tools.md)
 - [2026-12-26: CLAUDE.md shortened: the diagnosis views on their own page](2026-12-26-20-claude-md-shortened-the-diagnosis-views-on-their-own-page.md)
 - [2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built](2026-12-26-19-round-148-an-enemy-that-moves-costs-everyone-about-alike-and.md)

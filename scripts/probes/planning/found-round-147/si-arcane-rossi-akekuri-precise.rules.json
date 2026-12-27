@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/variants/si-arcane-rossi-akekuri-precise.rules.json for the precise player (0.3 s), luck 0. On examples/variants/si-arcane-rossi-akekuri, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 94,496, +2.34% ± 0.19 on the list it began with; complexity 34 to 37. The example checks pass. Not on a page yet.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"stagger": {"atLeast": 50}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}

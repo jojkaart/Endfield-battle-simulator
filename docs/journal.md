@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 509 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 510 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays
+
+**Goal:** the guided search should find the two kinds of change round 144 made by hand, and
+`gear-loop` should name the piece to farm; two small points of the friction backlog beside them.
+
+**Two steps at once, built and taken out.** After its wide round the search played one more: movements taken
+apart into two rules, pairs of changes to two ultimates' conditions, and further steps on from the best three.
+
+- It reaches Perlica's `T-song-L-at-once` with each of three lucks (+0.7 to +0.8%), and showed that this is three
+  changes, not two: the first two together still lose half a percent. It never reaches Kay's `split`:
+  the search first drops or moves another rule, and from there the split is +0.50 ± 0.35% for 8 points of complexity.
+- On other teams' lists: 24 searches gave +0.08 ± 0.06%, two of them real gains on 256 further seeds. That
+  decided nothing, so 16 lists more were searched, with the bar set before: twice the error over all 40, and at most a
+  third more CPU. It came to **+0.11 ± 0.07%** (worth +0.14 ± 0.08) for 24% more CPU (6,097 to 7,546 s). Out it went, with
+  its numbers ([diff](tried/2026-12-27-guided-two-steps.diff)).
+- A second luck gives the same for its time and needs no code
+  ([rules.md](design/rules.md#how-much-of-it-is-luck-round-141)).
+
+**Better lists on the way**, most of them from the search as it is: eight in
+scripts/probes/planning/found-round-147/, 200 fresh seeds each, the Endministrator's team +10.6%, Estella's fast
+list +4.7%, Gilberta's casual one +4.0%. No example or page is changed.
+
+**The gear loop** ends with its loadout taken apart: each operator's change alone and each changed piece alone, paired
+with the given gear on fresh seeds, as a table and as `.forms` cases
+([gear.md](design/gear.md)). For the Kay team, casual, Typhoeus's two pieces give +2.4% together and lose
+one by one; one of Arcane's gives nearly all of theirs.
+
+**"No change beyond the noise"** now says the smallest gain its seeds would have shown. **A list a search writes** has the
+schema path of the folder it goes to and one "Found by …" sentence.
+
+**Problems:** the first version of the pairs never saw the plainer edits, for the round before had already tried
+them and the pool leaves those out; the first whole searches, which reached neither case, led to it. A restart of the
+container ended one batch; the results so far were in their files.
 
 ## 2026-12-27: Round 150: three friction points on the tools
 
@@ -305,26 +339,3 @@ that loses something without it, or it goes. The rule lists play as before,
 every landing, and as fast. The counting that the decision needed is
 [kept as a patch](tried/2026-12-26-core-check-inputs-off.diff), not in the
 code.
-
-## 2026-12-26: Round 145: a stop that stops, and gaps no page should rank
-
-Goal: the three points of round 141's friction report.
-
-- **A stopped job ends with all it started.** The signal went to the direct child alone, `flock` or npx, and what that had
-  started went on without a ticket. scripts/stop-started.ts now finds every process under the stopped one, holds them still
-  until the list is whole, sends SIGTERM to each and waits for their ends; what is left after 5 s is killed. with-lock and
-  every job with a done line (premerge, smoke, snapshots: those that hold the lock over several steps) use it, and the
-  ticket goes only then.
-- **Why that and not a lock held while something runs:** Node doesn't hand the locked file on to what it starts, so under
-  npm or vitest the lock would have been free with half of the job running. And whoever stops a job wants it gone.
-- **Tried** on queue files of their own: `npm run efsim` in a guided search, the same in a copy (`--at`), `npx vitest` while
-  it built the core with cargo (16 processes), smoke, and a shell that ignores SIGTERM (gone after 5.1 s). Each time nothing
-  was left and the locks were free. Two tests hold it; both fail on the code before.
-- **What it can't do:** a with-lock ended by SIGKILL stops nothing, as before. The lock then stays held while its command
-  runs, though its ticket is gone.
-- **`with-lock --each --lanes <n>`** runs at most n of its lines at once.
-- **The team pages' script names the gaps no words should rank**, after a fill and with `--check`: between two teams, within
-  `marginFor`, a table's rows included. Today 21, eight on Ink Melt's page and 13 on Mimino's. It doesn't see a gap between
-  two pages.
-
-Dropped: `flock --no-fork`, the report's own suggestion. It reaches the command itself, and nothing the command started.

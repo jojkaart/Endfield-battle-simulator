@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/variants/si-mimino-rossi-endmin.rules.json for the precise player (0.3 s), luck 0. On examples/variants/si-mimino-rossi-endmin, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 70,232, +10.56% ± 0.21 on the list it began with; complexity 64 to 61. The example checks pass. Not on a page yet.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Endministrator"}, {"staggered": true}]}, "do": {"operator": "Endministrator", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Endministrator", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"combo": "Si"}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Rossi"}, {"vulnerable": {"atLeast": 2}}]}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"buff": {"operator": "Si", "buff": "artful_intent"}}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

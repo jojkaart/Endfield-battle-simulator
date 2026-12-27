@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/variants/si-perlica-rossi-akekuri-precise.rules.json for the precise player (0.3 s), luck 0. On examples/variants/si-perlica-rossi-akekuri, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 92,151, +1.56% ± 0.23 on the list it began with; complexity 49, as before. The example checks pass. Not on a page yet.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"combo": "Perlica"}, {"buff": {"operator": "Si", "buff": "artful_intent"}}]}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"all": [{"stagger": {"below": 85}}, {"sp": {"below": 150}}]}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"not": {"combo": "Perlica"}}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Perlica"}, {"any": [{"sp": {"atLeast": 150}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

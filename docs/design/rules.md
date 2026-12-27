@@ -1212,6 +1212,14 @@ without "nobody", whose gap moves by 0.4%. What follows:
   8 points of complexity), and two changes that lose 0.5 and 4.9% alone and gain 0.7% together
   (Typhoeus's ultimate by the song, Liino's without waiting). Another order of the rules gave
   nothing (scripts/probes/planning/found-round-144/).
+- **Looking for those two kinds of change doesn't pay** (tried in round 147, the
+  [diff](../tried/2026-12-27-guided-two-steps.diff)): a last round that takes movements apart, pairs the
+  changes of two ultimates and goes on from the best of them finds Perlica's (+0.7 to +0.8% with
+  each of three lucks) and never Kay's. Over 40 searches from other teams' lists it gives +0.11 ± 0.07% for 24% more
+  CPU: 37 end the same, three better by 0.5, 1.3 and 2.4%. The better of two lucks gives +0.4% for twice the
+  CPU (24 of those searches), the same for its time, and needs no code: from Estella's finished fast list the three
+  lucks ended 2.3, 2.3 and 4.3% up, from Gilberta's casual one 0, 1.5 and 2.8%. **So a finished list is searched
+  again with several lucks**; the better lists they gave are in scripts/probes/planning/found-round-147/.
 
 **Another luck or more starts?** From nothing at about the same time (`node
 scripts/probes/planning/restarts.ts`, those six questions, three lucks each; short of the

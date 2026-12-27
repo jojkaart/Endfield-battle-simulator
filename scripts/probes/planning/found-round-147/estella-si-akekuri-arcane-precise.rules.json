@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by a guided search in round 147 (2026-12-27) from examples/variants/estella-si-akekuri-arcane-precise.rules.json for the precise player (0.3 s), luck 2; by the search with two steps at once, which was taken out again (docs/tried/2026-12-27-guided-two-steps.diff). On examples/estella-si-akekuri-arcane, 300 s, both starts, 200 seeds from 180001 nothing was chosen on: 54,416, +4.67% ± 0.20 on the list it began with; complexity 56 to 52. The example checks pass. Not on a page yet.",
+  "opener": [{"operator": "Akekuri", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"not": {"combo": "Arcane"}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"combo": "Si"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"combo": "Estella"}, "do": [{"operator": "Estella", "cast": "combo"}, {"operator": "Estella", "cast": "ultimate"}]},
+    {"when": {"all": [{"combo": "Arcane"}, {"sp": {"below": 200}}]}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"comboCooldown": "Si"}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}}
+  ]
+}

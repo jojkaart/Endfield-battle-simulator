@@ -400,3 +400,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-26-walking.diff](2026-12-26-walking.diff): round 148's experiment: the enemy moves, so the controlled
   operator can't attack for a share of the time; 0.6 to 5.3% of a team's DPS for a casual player
   ([moving-enemy.md](../design/moving-enemy.md)).
+- [2026-12-27-guided-two-steps.diff](2026-12-27-guided-two-steps.diff): round 147, a last round of the guided search that takes
+  movements apart and pairs changes of two ultimates that each lose alone: +0.11 ± 0.07% over 40 searches for 24% more CPU
+  ([rules.md](../design/rules.md#how-much-of-it-is-luck-round-141)).

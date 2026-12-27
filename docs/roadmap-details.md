@@ -135,11 +135,17 @@ says how long it takes.
   with it, not 10% behind them; the page only names it). Not
   tried: `efsim slot`'s close rows searched twice (its margin at 0.3 s is the
   widest).
-- **Two kinds of change it can't find** (round 144, 2.5 and 1% on the Typhoeus
-  teams' fast lists): a movement of two presses taken apart into two rules, and two
-  changes that each lose alone
-  ([rules.md](design/rules.md#how-much-of-it-is-luck-round-141)). Then the other
-  teams' fast lists again.
+- **Better lists that wait** in scripts/probes/planning/found-round-147/, each one's
+  description with its numbers against today's example or variant: the Endministrator's team
+  +10.6%, Estella's fast list +4.7% and plainer (better than its `-stronger` too),
+  Gilberta's casual one +4.0% (the same), Arcane with Si and Rossi +2.3%, Perlica there +1.6%,
+  Ink Melt with Liino +1.5% and as it is +1.0%, Mimino's fast list +1.1% and 9 points plainer.
+  Each goes with its page's `.forms`. The lists with Arcane and
+  Perlica in the Endministrator's slot were never searched for the casual player: a
+  search gives them 12 and 10% at once, so that table's rows are too low.
+- Two kinds of change the search doesn't find, and that it doesn't pay to look for:
+  [rules.md](design/rules.md#how-much-of-it-is-luck-round-141). For a team worth
+  the time, by hand: a movement taken apart, two ultimates' conditions changed together.
 - A list judged at more than one reaction: at 0.3 s alone the search finds a
   rhythm ([rules.md](design/rules.md), "It stops early").
 - More plain versions beside the strong lists: 0.4% a point of complexity is
