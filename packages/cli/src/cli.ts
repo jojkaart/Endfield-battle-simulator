@@ -10,6 +10,8 @@ import { COMMANDS } from "./commands/index.ts";
 import { GLOBAL_NOTES, GLOBAL_OPTIONS } from "./commands/shared.ts";
 
 const USAGE = usageText(COMMANDS, GLOBAL_NOTES);
+/** The command under way, if one that says how it ended (Command.long). */
+let longRun: string | undefined;
 
 async function main(argv: string[]): Promise<number> {
   const name = commandName(argv, GLOBAL_OPTIONS);
@@ -68,29 +70,28 @@ async function main(argv: string[]): Promise<number> {
       if (refused) throw new Error(`${refused}\n\n${USAGE}`);
     },
   };
+  if (cmd.long?.(values)) longRun = command;
   const text = await cmd.run(ctx);
   process.stdout.write(text + "\n");
-  // On stderr, after the output: stdout stays the command's own (JSON a pipe reads).
+  // On stderr, after the output: stdout stays the command's own (JSON a pipe reads). What was asked for wasn't done, so the run fails.
   const unread = unreadOptions(tokens, tracked.read, GLOBAL_OPTIONS);
+  if (unread.length === 0) return 0;
+  const [first] = args;
+  const named = subcommandsWith(cmd).includes(first as string) ? `${command} ${first}` : command;
   // A subcommand's: which subcommands take it, from the usage lines (round 30).
   const takers = (n: string) => {
-    const subs = args[0] !== undefined ? subcommandsWith(cmd, n).filter((x) => x !== args[0]) : [];
+    const subs = named === command ? [] : subcommandsWith(cmd, n).filter((x) => x !== first);
     return subs.length ? ` (${subs.slice(0, 6).map((x) => `${command} ${x}`).join(", ")}${subs.length > 6 ? ", …" : ""} take${subs.length === 1 ? "s" : ""} it)` : "";
   };
-  if (unread.length) process.stderr.write(`efsim: ${[command, ...args.slice(0, 1)].join(" ")} never read ${unread.map((n) => `--${n}${takers(n)}`).join(", ")}: not an option of this ${args[0] !== undefined ? "subcommand" : "command"}, so it did nothing; efsim ${command}${args[0] !== undefined ? ` ${args[0]}` : ""} --help lists its own\n`);
-  return 0;
+  process.stderr.write(`efsim: ${named} never read ${unread.map((n) => `--${n}${takers(n)}`).join(", ")}, so what stands above was worked out without it; efsim ${named} --help says what it goes with\n`);
+  return 1;
 }
 
-main(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    if (error instanceof CommandDone) {
-      process.exitCode = error.code;
-      return;
-    }
-    process.stderr.write(`efsim: ${error instanceof Error ? error.message : String(error)}\n`);
-    process.exitCode = 1;
-  },
-);
+main(process.argv.slice(2)).catch((error: unknown) => {
+  if (error instanceof CommandDone) return error.code;
+  process.stderr.write(`efsim: ${error instanceof Error ? error.message : String(error)}\n`);
+  return 1;
+}).then((code) => {
+  process.exitCode = code;
+  if (longRun) process.stderr.write(`EFSIM-DONE ${longRun} ${code === 0 ? "pass" : "fail"}\n`);
+});

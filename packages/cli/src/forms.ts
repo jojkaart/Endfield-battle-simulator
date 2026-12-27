@@ -6,7 +6,6 @@ import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type P
 import { zeroCompanion } from "./companion.ts";
 import { PLAYER_NAMES } from "./player.ts";
 import { buildVariant, checkedRuleList, controlledVariant, readRuleList, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
-import { scenarioFile } from "./simulate.ts";
 import { inSlot } from "./slot.ts";
 
 export interface Seeds {
@@ -174,7 +173,7 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
     take(find(value).list);
     form.copyOf = value;
   } else if (key === "file:") {
-    take(readRuleList(scenarioFile(value)));
+    take(readRuleList(value));
     form.file = value;
   } else if (key === "opener:") form.list = { ...form.list, opener: presses(value) };
   else if (key === "controlled:") form.controlled = value;
@@ -193,6 +192,16 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
     else rules.push(rule(line));
   }
 }
+
+/** What a case sets about the fight beside its list, by what each line sets. */
+const settings = ({ controlled, without, builds }: Form): Map<string, string> =>
+  new Map([...(controlled ? [["controlled:", controlled] as const] : []), ...(without ? [["without:", without] as const] : []), ...builds.map((build) => [`build: ${build.split("=")[0]}`, build.slice(build.indexOf("=") + 1)] as const)]);
+
+/** What of a case one that copies its list doesn't say itself: it would be played against the other in another fight. */
+const leftBehind = (base: Form, copy: Form): string[] => {
+  const own = settings(copy);
+  return [...settings(base)].flatMap(([what, value]) => (own.has(what) ? [] : [what.startsWith("build:") ? `${what}=${value}` : `${what} ${value}`]));
+};
 
 /** The cases of a forms file's text, in its order; paths are the repository's. */
 export function parseForms(text: string): Form[] {
@@ -230,6 +239,8 @@ export function parseForms(text: string): Form[] {
   for (const form of forms) {
     const base = forms.find(({ name }) => name === form.copyOf);
     if (base && plays(base) === plays(form)) throw new Error(`${form.at}: plays what ${base.name} plays`);
+    const left = base ? leftBehind(base, form) : [];
+    if (left.length > 0) throw new Error(`${form.at}: takes ${form.copyOf}'s list alone, not its ${left.join(", ")}: say so here as well, the same or another; for the list without that, copy a case that has only the list`);
   }
   return forms.map((form) => ({ ...form, list: checkedRuleList(form.list, form.at) }));
 }

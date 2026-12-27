@@ -320,7 +320,7 @@ export function runSchedule(order: readonly Ticket[], history: readonly Past[], 
 }
 
 /**
- * A command's job name for the duration history: `efsim <command>` for the CLI, else the script's or program's name;
+ * A command's job name for the duration history: `efsim <command>` for the CLI (`efsim slot --with` apart), else the script's or program's name;
  * vitest by what it runs (round 25: premerge's two steps, ~10 and ~5 min, shared one "vitest" median, so every
  * estimate behind a premerge was off by minutes): `vitest logs` (vitest.logs.config.ts), `vitest related`, `vitest
  * files` (named test files: a re-run, the knock-on tests), else `vitest`.
@@ -328,7 +328,8 @@ export function runSchedule(order: readonly Ticket[], history: readonly Past[], 
 export function jobLabel(command: readonly string[]): string {
   const words = command.filter((w) => !w.startsWith("-") && !["node", "npx", "npm", "run", "exec", "flock"].includes(basename(w)));
   const cli = words.findIndex((w) => /packages\/cli\/src\/main\.ts$/.test(w) || w === "efsim");
-  if (cli >= 0) return `efsim ${words[cli + 1] ?? ""}`.trim();
+  // A slot asked of the few a --with names takes minutes, of the whole roster over an hour.
+  if (cli >= 0) return `efsim ${words[cli + 1] ?? ""}${words[cli + 1] === "slot" && command.some((w) => /^--with(=|$)/.test(w)) ? " --with" : ""}`.trim();
   if (basename(words[0] ?? "") === "vitest") {
     if (command.some((w) => /vitest\.logs\.config\.ts$/.test(w))) return "vitest logs";
     if (words[1] === "related") return "vitest related";

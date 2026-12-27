@@ -135,6 +135,18 @@ describe("a search from each of some lists", () => {
     expect(g.ladder).not.toBeNull();
   });
 
+  // Round 151: 114 searches of finished lists went through a comparison probe and two scratch scripts.
+  it("is a whole one each where that is asked for, and the best one's result is the search's own", () => {
+    pressing();
+    const said: string[] = [];
+    const { file, g, compared } = searchFromEach(data, scenario, [0, 1].map((luck) => ({ file: `luck ${luck}`, list: waiting(190), luck })), { ...options, progress: (line) => said.push(line) }, true);
+    const each = [0, 1].map((luck) => guidedSearch(data, scenario, waiting(190), { ...options, luck }));
+    expect(compared?.rows.map((row) => row.file)).toEqual(["luck 0", "luck 1"]);
+    const best = each[Number(file.at(-1))];
+    expect([g.rounds, g.final, g.verify]).toEqual([best?.rounds, best?.final, best?.verify]);
+    expect(said.filter((line) => /^round \d+: \d+ candidates/.test(line))).toHaveLength(each.flatMap(({ rounds }) => rounds).length);
+  });
+
   it("from one is one search", () => {
     pressing();
     const said: string[] = [];
@@ -153,6 +165,17 @@ describe("efsim rules --guided without a rules file", () => {
   it("begins with the best simple lists of the team", async () => {
     silent();
     expect(await run("--rounds", "0")).toMatch(/simple list 1[^]*simple list 2[^]*simple list 3[^]*\(from simple list [123]\)/);
+  });
+
+  it("takes another luck, several only from a list", async () => {
+    silent();
+    const example = "HEAD:examples/si-mimino-rossi-akekuri.rules.json";
+    const lucks = await run(example, "--rounds", "0", "--luck", "1,2");
+    expect(lucks).toContain(`${example}, luck 1`);
+    expect(lucks).toContain(`${example}, luck 2`);
+    expect(await run("--rounds", "0", "--luck", "1")).not.toBe(await run("--rounds", "0"));
+    await expect(run("--luck", "1,2")).rejects.toThrow("--luck takes several only with a rules file");
+    await expect(run(example, "--luck", "1,")).rejects.toThrow("--luck must be a whole number");
   });
 
   it("says what the core can't play before it ranks them", async () => {

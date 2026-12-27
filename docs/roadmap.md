@@ -15,8 +15,8 @@ only where it hides such a mechanism.
 
 ## In progress
 
-- **Round 153**: step 3, the Typhoeus teams. **Round 154**: Estella's team (steps 3 and 4) and
-  Ink Melt (step 4).
+- **Round 153**: step 3, the Typhoeus teams.
+- **Round 156**: step 4, Rossi's and Last Rite's gear beside Estella, and the two together.
 
 ## Next steps
 
@@ -29,17 +29,18 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    ([details](roadmap-details.md#dodges-that-work-and-an-enemy-that-moves)).
 2. **Errors that shift one operator's teams alike in every fight**: Laevatain's lock
    after her combo and Twilight's length, a boss rush's starting SP ([details](roadmap-details.md#engine-and-kit-leads)).
-3. **The slots no page ranks yet**: `efsim slot` over the Typhoeus teams' and Estella's team's
-   slots. Mimino's and Wulfgard's are ranked by today's rules for both players. It also finds the team's
+3. **The slots no page ranks yet**: `efsim slot` over the Typhoeus teams' slots. Mimino's, Wulfgard's
+   and the three of Estella's team are ranked by today's rules for both players. It also finds the team's
    own list better starts: Ink Melt's gained 5% so
    ([details](roadmap-details.md#the-team-pages-slots)).
-4. **The gear loop under today's player** for Estella's team and Ink Melt, whose gear was never
-   searched for the casual player
+4. **What the gear loop hasn't looked at**: every page's team has been through it for the casual
+   player; left are Rossi's and Last Rite's gear in the better teams round 154 found beside Estella,
+   foods, and loops from lists that wait for the ultimates
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
 5. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
-6. **The friction backlog**: nothing open, [two points](friction/2026-12-27-backlog-after-round-152.md) parked.
+6. **The friction backlog**: one report open (round 155's, two points), [two points](friction/2026-12-27-backlog-after-round-155.md) parked.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the
 longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).

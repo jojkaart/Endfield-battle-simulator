@@ -1,10 +1,12 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 55d69f6b with uncommitted changes; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=6d5e10b420 builds=62f900de26 player=b4c416fd1a kits=13c3d42c3e core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at ba3cde97; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=81332682ac builds=198aa8b2ac player=b4c416fd1a kits=a82779e314 core=62018dcb15 -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
-**In short** (round 151, 2026-12-27): one rule list for everybody,
+**In short** (round 154, 2026-12-27): one rule list for everybody,
 [below](#what-to-play). It deals 43,971<!--list casual--> DPS over 300 s to
-a casual player and 49,630<!--list tight--> to one who reacts to everything in 0.3 s; for that
-one there is [a second list](#if-you-react-fast), new in this round, with 54,393<!--fast tight-->.
+a casual player, and **47,352<!--list.si casual--> if you control Si instead of Estella** ([why](#who-to-control)). For a player who
+reacts to everything in 0.3 s there is [a second list](#if-you-react-fast), with 54,393<!--fast tight--> (Estella
+controlled). **Rossi in Arcane's place brings over a third more** ([who fits the slots](#who-fits-the-slots)), but then it is hardly
+Estella's team any more. The first piece [to farm](#what-to-farm) is Estella's Grizzled Edge Gauntlets.
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -48,9 +50,7 @@ pressed.
    lights up).
 
 Never pressed: Arcane's battle skill. Nothing to count in the head and no stacks to
-watch. Searched three times more in round 151, with other luck each time, after the rule
-that a combo can't be pressed on some frames of its operator's own skills: nothing better
-was found.
+watch.
 
 *What each part is worth* (one thing changed at a time, both starts, 160 seeds from
 31001, paired against the list):
@@ -89,8 +89,7 @@ What differs from the list for everybody: Estella's ultimate goes behind Estella
 behind Si's ultimate; Akekuri's waits for Si's combo to light up instead of for low SP; and
 Arcane's combo waits while there are 200 SP to spend.
 
-It is +4.4% ± 0.1<!--fast/fast-old tight--> on the fast list of before and +2.1% ± 0.1<!--fast/fast-stronger-old tight--> on that one's
-stronger version (complexity 67<!--fast-stronger-old complexity-->), and replaces both. Nothing waits for the Stagger any more.
+Nothing waits for the Stagger.
 
 ## Numbers
 
@@ -111,11 +110,127 @@ By start, the list for everybody: casual 44,587<!--list casual full--> from full
 | for fast reactions | 54,690<!--fast 0.1--> | 54,659<!--fast 0.2--> | 54,393<!--fast tight--> | 53,420<!--fast 0.45--> | 51,936<!--fast 0.6--> |
 
 *How they were found.* The list for everybody by a search in round 135, the fast one in
-round 147; seven searches in round 151 from them and from the lists before found nothing
+round 147. Seven searches in round 151 and those of round 154, from other operators' lists too, found nothing
 better for either player.
 
 The 60 s timelines in the scenario files (3,306,338<!--estella-si-akekuri-arcane 60s--> full, 2,965,391<!--estella-si-akekuri-arcane-zero 60s--> from
 zero) are written down from runs of earlier lists, not searched.
+
+## Who to control
+
+**Si, if you like either.** The presses stay the same, only the basic attacks between them are Si's.
+Both starts, against Estella controlled:
+
+| Controlled | Casual player | At 0.3 s, the fast list |
+|---|---|---|
+| **Si** | **47,352<!--list.si casual-->** (+7.7% ± 0.2<!--list.si/list casual-->) | 55,656<!--fast.si tight--> (+2.3% ± 0.1<!--fast.si/fast tight-->) |
+| Estella | 43,971<!--list casual--> | 54,393<!--fast tight--> |
+| Akekuri | −3.4% ± 0.5<!--list.akekuri/list casual--> | −8.2% ± 0.2<!--fast.akekuri/fast tight--> |
+| Arcane | −0.7% ± 0.4<!--list.arcane/list casual--> | −3.5% ± 0.2<!--fast.arcane/fast tight--> |
+
+The controlled operator's whole basic chain lands: Si's is worth about 7,400 DPS more in
+your hands, Estella's about 4,600. Both lists were searched again with Si controlled and stayed as
+they are (round 154). Everything else on this page has Estella controlled, as the owner plays her.
+
+## Who fits the slots
+
+Estella stays, it is her team. `efsim slot` tried everybody on the owner's roster in each of the other
+three slots (2026-12-27): two to four searches each, from the lists above and from each other's, 64 seeds,
+both starts, Estella controlled. In brackets, at 0.3 s. A gap says something from 5% for a casual player and
+10% at 0.3 s ([why](../design/rules.md#how-much-of-it-is-luck-round-141)); below that it can't tell.
+
+| Instead of … | Arcane | Akekuri | Si |
+|---|---|---|---|
+| **Rossi** | **+33.7%** (+31.5%) | **+30.0%** (+25.0%) | **+13.5%** (+11.4%) |
+| Last Rite | −0.6% (−4.7%) | **+33.3%** (+17.4%) | −10.3% (−10.5%) |
+| Laevatain | +8.7% (+12.1%) | +16.4% (+21.5%) | −4.5% (−14.6%) |
+| Kay | −23.9% (−18.5%) | +6.6% (−9.6%) | −21.8% (−26.9%) |
+| Alesh | −19.0% (−19.1%) | +1.8% (+2.7%) | −36.5% (−31.7%) |
+| Wulfgard | −11.8% (−15.2%) | −2.3% (−5.1%) | −27.3% (−31.9%) |
+| Liino | −10.9% (−12.6%) | −1.8% (−13.1%) | −24.8% (−35.1%) |
+| Perlica | −9.3% (−7.3%) | −8.4% (−9.7%) | −22.2% (−25.9%) |
+| Gilberta | −14.1% (−15.9%) | −5.7% (−13.2%) | −30.0% (−35.6%) |
+| Da Pan | −7.3% (−13.8%) | −18.4% (−22.3%) | −24.4% (−27.0%) |
+| Mimino | −14.8% (−13.6%) | −18.5% (−26.9%) | −31.8% (−35.4%) |
+| Pogranichnik | −14.7% (−4.8%) | −20.6% (−26.9%) | −29.4% (−29.8%) |
+| nobody | −31.1% (−32.2%) | −28.7% (−31.6%) | −44.6% (−51.7%) |
+
+The others (Chen Qianyu, the Endministrator, Ardelia, Lifeng, Typhoeus, Ember, Purrchena, Catcher, Snowshine,
+Fluorite, Arclight, Xaihi, Avywenna, Antal) are 13 to 32% behind Arcane or Akekuri and 28 to 49% behind Si.
+The rows that are ahead and most of the close ones were searched once more by themselves. That changed only two, both in Akekuri's slot at 0.3 s: Kay is
+level with Akekuri there (−1%), Perlica 6% behind.
+**All of it with Estella controlled.** With Si controlled today's team gains 7.7%, Laevatain's in Arcane's slot 0.5% (each the
+same list as before): of that lead over Arcane 1 to 2% is left for a casual player, which can't be told from level. At 0.3 s it
+stays at about 10%.
+Whoever isn't in one of the owner's teams wears gear chosen for another team or a default, Last Rite and
+Laevatain too: for them the gaps are less sure than for Rossi, whose build is the owner's.
+
+**Rossi beats whoever stands there in every slot.** In Akekuri's, Last Rite does as well, and at 0.3 s Laevatain too. The three
+better teams played again on fresh seeds, 512 from 400001, both starts, Estella controlled:
+
+| Team | Casual | As in the logs | At 0.3 s |
+|---|---|---|---|
+| Estella, Si, Akekuri, **Rossi** | **60,064<!--rossi casual-->** | 63,481<!--rossi logs--> | **72,275<!--rossi-fast tight-->** |
+| Estella, Si, Arcane, **Last Rite** | 57,099<!--lastrite casual--> | 59,306<!--lastrite logs--> | 64,133<!--lastrite-fast tight--> |
+| Estella, Si, Arcane, **Rossi** | 56,613<!--rossi-for-akekuri casual--> | 59,296<!--rossi-for-akekuri logs--> | 67,336<!--rossi-for-akekuri-fast tight--> |
+| Estella, Si, Akekuri, Arcane | 43,971<!--list casual--> | 46,318<!--list logs--> | 54,393<!--fast tight--> |
+
+For a casual player Rossi in Arcane's place is just far enough ahead of the other two to say so; at 0.3 s it can't be told from
+Rossi in Akekuri's. With Si controlled today's team is at 47,352<!--list.si casual-->, so the lead shrinks to about a quarter:
+beside Rossi it is Estella who is better controlled, by 1 to 4% for a casual player and 7 to 11% at 0.3 s (128 seeds).
+
+**What it does to Estella.** The new damage is Rossi's or Last Rite's, not Estella's. With Rossi the SP goes into Rossi's
+battle skill: Estella's is never pressed, so hardly anything freezes solid, and that is what lights Estella's
+combo. What is left of Estella are the basic attacks and the ultimate, with Rossi 10.6%<!--rossi casual Estella credited--> of the
+damage instead of 25.9%<!--list casual Estella credited-->. Whoever wants to play Estella keeps the team above; whoever
+wants the most from Si, Akekuri and Rossi puts [Gilberta or Mimino](si-mimino-rossi-akekuri.md) beside them, not
+Estella: both deal more still.
+
+### With Rossi in Arcane's slot
+
+[The list](../../examples/variants/estella-si-akekuri-rossi.rules.json) for everybody. No opener. The first that
+applies; else Estella's basic attacks:
+
+1. The combos as they light up: Akekuri's (not during Akekuri's ultimate, which it would end), Si's, Rossi's.
+2. Every ultimate when it is ready: Akekuri's, Si's, Estella's, Rossi's.
+3. Si's battle skill when the button offers it.
+4. **At every 100 SP: Rossi's battle skill.**
+
+Without Estella's ultimate it is simpler still and costs about 2%.
+[The fast one](../../examples/variants/estella-si-akekuri-rossi-precise.rules.json) is worth
++11.8% ± 0.1<!--rossi-fast/rossi tight--> to a player who reacts in 0.3 s, for hardly more to watch (complexity
+45<!--rossi-fast complexity--> against 42<!--rossi complexity-->), and −1.8% ± 0.2<!--rossi-fast/rossi casual--> to a casual one. Three things differ:
+
+- **Rossi's and Si's ultimates go together**: when both are ready, Rossi's, then Si's.
+- Akekuri's ultimate waits until SP is below 100.
+- Right behind Si's combo: Rossi's battle skill.
+
+The ultimates come before the combos there.
+
+### With Last Rite in Akekuri's slot
+
+Last Rite in slot 1, so Si's battle skill puts Cryo on the enemy.
+[The list](../../examples/variants/estella-si-lastrite-arcane.rules.json) for everybody:
+
+1. Every ultimate when it is ready: Si's, Arcane's, Last Rite's.
+2. The combos as they light up, and **right after Arcane's: Last Rite's battle skill**.
+3. Si's battle skill when the button offers it.
+4. At every 100 SP: Last Rite's battle skill.
+
+Estella only attacks here. Estella's ultimate when it is ready adds about 1% for a casual player.
+Control Si instead of Estella for +1.6% ± 0.4<!--lastrite.si/lastrite casual--> (casual).
+[The fast one](../../examples/variants/estella-si-lastrite-arcane-precise.rules.json) (+3.1% ± 0.1<!--lastrite-fast/lastrite tight-->
+at 0.3 s, −5.3% ± 0.2<!--lastrite-fast/lastrite casual--> casual) starts with Arcane's ultimate and saves: Last Rite's ultimate
+first; Si's and Last Rite's battle skills only from 200 SP, Estella's at 250; the combos before all of these;
+Arcane's and Si's ultimates when nothing else is due.
+
+### With Rossi in Akekuri's slot
+
+[The list](../../examples/variants/estella-si-rossi-arcane.rules.json) is that of Arcane's slot with Arcane in place of
+Akekuri: every ultimate when it is ready, the combos as they light up, Si's battle skill when the button offers
+it, Rossi's at every 100 SP. [The fast one](../../examples/variants/estella-si-rossi-arcane-precise.rules.json)
+(+6.9% ± 0.2<!--rossi-for-akekuri-fast/rossi-for-akekuri tight--> at 0.3 s) holds Si's ultimate until the enemy's Stagger bar is 85% full
+and Rossi's while there is Cryo on the enemy, and puts Estella's ultimate right behind Si's combo.
 
 ## Who contributes what
 
@@ -137,175 +252,40 @@ way round, about 13%: the SP Estella spends would go to the others.
 
 SP: 14.2<!--list casual SP--> a second (casual), 14.2<!--list tight SP--> (at 0.3 s).
 
-## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)
+## What to farm
 
-*Both gear sections are of November 2026, before the rules of rounds 91 to
-97, with the list of that time; not measured since. Read the gains as
-hints, not as today's numbers. "The owner's" pieces of Akekuri are in both those
-the files had until round 135; the Fiber Gloves T1 recommended here are worn now.*
+`efsim gear-loop` (2026-12-27) looked for better gear from today's, for a casual and for a fast player, with Estella and
+with Si controlled, and searched the list again with what it found. **The lists stay the same with every set below.** Akekuri keeps
+what is worn now: nothing found is worth 1%.
+Gains with every piece fully artificed, both starts, 128 seeds from 400001, against today's gear:
 
-`efsim diagnose` and `efsim gear --rules` (docs/design/rules.md "Diagnosis,
-marginal values, gear on rules"): the rule list above played over 300 s
-on common seeds, so the rules adapt to each loadout (no repaired
-rotation). Arcane kept (her Intellect is tuned just below her Will).
-
-**What's inefficient now (the owner's gear, 8 seeds):**
-
-- Estella's ultimate waits 5.5 s of the 300 (3.2 s behind other presses) and
-  10% of her energy is lost at a full bar; her Ultimate Gain Efficiency
-  isn't worth a gear line (+0.3% ± 0.8 a line, against +5.2% for Arts
-  Intensity and +4.9% for Physical DMG). She is the operator the owner's
-  example describes: the line is better spent on damage.
-- Akekuri's and Arcane's ultimates are the bottleneck the other way: one
-  Ultimate Gain Efficiency line is worth +2.9% ± 0.9 on Akekuri (more
-  than any damage line on her) and +1.3% ± 0.6 on Arcane (as much as her
-  best damage line). Si's efficiency is worth nothing either way (−0.3%
-  ± 0.9).
-- Arcane wastes 36% of her energy at a full bar (her cluster strikes
-  overfill it), but her ultimate still counts: it's what keeps her
-  Susceptibility on Si and Estella. More Intellect on her loses 7%
-  (it flips her to INT mode).
-- Team SP: almost never at the cap (0.6 s) with the current list. The
-  same list without rule 10 (spare SP to Akekuri) sits at the cap 165 s
-  of 300 and loses 2,358 SP: −19% (46,311). That was the cost of letting
-  Artful Intent run without somewhere to put the SP.
-
-**What to change** (each against the gear current then, paired on common
-seeds; the whole set checked on fresh seeds):
-
-| Change | Why | Gain |
-|---|---|---|
-| Estella: Type 50 Yinglung Light Armor → Heavy Armor, Æthertech Light Gloves → Grizzled Edge Gauntlets (Radar ×2 kept) | trades Battle / Combo / Ultimate DMG lines for Arts Intensity +45 and Physical DMG: what she's worth most per line | +3.7% ± 0.1 |
-| Si: Rift Trekker Gloves + Beacon → Type 50 Yinglung Gloves + LYNX Slab (the logs' most common, 15 logs) | her Ultimate Gain Efficiency gloves aren't needed when the rules adapt (they were for the owner's 60 s timeline) | +3.6% ± 0.8 |
-| Akekuri: Frontiers Blight RES Gloves → Frontiers Fiber Gloves T1 | Battle Skill DMG for Ultimate Gain Efficiency: her ultimate is a bottleneck | +1.7% ± 0.8 (24 fresh seeds) |
-| All three | | **+8.0% ± 0.9** (24 fresh seeds: 56,243 → 60,755) |
-
-Estella's Arts Intensity is 0 with the owner's gear; the +45 line scales
-her Shatter, Solidification and Lift hits (23% of her damage in the 60 s
-example), and those effects are checked against the logs (2026-11-16,
-combat-mechanics §3.7: × (1 + AI/100), her own AI as the operator who
-triggers them, exact up to AI 287).
-
-Estella's change is damage-only, so its gain hardly moves between seeds;
-Si's and Akekuri's change when ultimates come, so they need more seeds
-(Akekuri's: +1.7% ± 1.4 at 16 seeds in the ascent, left out there as
-within the noise; +1.7% ± 0.8 on 24 more). The earlier timeline-based
-`efsim gear` found only Estella's logs loadout (+0.7%); played by the
-rules it is −2.5% against the Grizzled Edge loadout (and +1.1% over the
-owner's). The ascent's run: 1,154 runs, 20 min on 3 workers. With all
-three changes the rule list stays: a 60-list rule search found nothing
-better (its best 61,293 against the list's 61,480, 10 seeds).
-
-## Gear recommendation (2026-11-15; the examples keep the owner's gear)
-
-`efsim gear` (docs/design/gear.md "Gear from the logs") on both examples,
-Arcane kept (`--keep`: her build is tuned to Intellect 472.44 just below
-Will 473.50), Akekuri, Si and Estella varied: the loadouts seen at least
-twice in the log fixtures and guide-site loadouts (EndfieldHub, looked up
-by hand, facts only): the operator pages for
-[Si](https://endfieldhub.org/characters/si) (and the [Si build
-guide](https://endfieldhub.org/blog/best-si-build-arknights-endfield)),
-[Akekuri](https://endfieldhub.org/characters/akekuri) and
-[Estella](https://endfieldhub.org/characters/estella), and the
-per-operator variants of [Best Gear Sets by
-Operator](https://endfieldhub.org/database/gear-sets). None of them names
-a build for this team (the Si teams post lists a Si, Estella team without
-gear); Si's page says to take Type 50 Yinglung when a teammate holds
-Eternal Xiranite (here Arcane). Each loadout is scored by replaying the
-owner's rotation with only that operator's gear swapped, coordinate
-ascent until nothing changes.
-
-**Artifice:** the candidates are scored at full artifice; the owner's
-Akekuri, Si and Estella pieces are in the examples at full artifice too
-(their real artifice isn't recorded), so the tables compare gear choice
-only. What artifice adds on top isn't measured here.
-
-**The result: only Estella's gear would change, by 0.6–0.7%.** The
-logs' Type 50 Yinglung Heavy Armor, Gloves T1, Radar + LYNX Slab on
-Estella replays the owner's rotation at **4,019,037** (+0.7%) with full
-energy and **3,283,829** (+0.6%) from zero. Every guide-site loadout
-loses to the owner's, for all three. Tables (the last pass, with
-Estella's new loadout; against the chosen one; "later / dropped": steps
-of the owner's rotation that loadout couldn't play were started later or
-dropped, a lower bound):
-
-Akekuri (no log has her with two of the same loadout):
-
-| Loadout | Source | Full energy | From zero |
-|---|---|---|---|
-| **Frontiers Protection Suit, Blight RES Gloves, Extra O2 Tube; Redeemer Seal** | the owner's | 4,019,037 | 3,283,829 |
-| Frontiers Armor T3, Extra O2 Tube ×2; Eternal Xiranite Gloves | EndfieldHub Akekuri (short or multi-wave fights) | −0.4% | −8.1% (3 dropped) |
-| Frontiers Protection Suit, Extra O2 Tube ×2; Eternal Xiranite Gloves | EndfieldHub Akekuri (middle option) | −0.7% | −8.3% (3 dropped) |
-| Frontiers Protection Suit, Extra O2 Tube; Eternal Xiranite Gloves; Redeemer Seal | EndfieldHub Akekuri (main; no 3-piece set) | −7.9% | −6.1% |
-| Frontiers Armor T1, Fiber Gloves T1, Comm; Type 50 Yinglung Radar T1 | EndfieldHub gear sets (V1) | −8.4% (2 later, 1 dropped) | −11.0% (3 dropped) |
-| Type 50 Yinglung Heavy Armor T1, Gloves, Radar T1; Frontiers Comm | EndfieldHub gear sets (V2) | −12.9% (2 later, 2 dropped) | −13.5% (3 dropped) |
-| Eternal Xiranite Overalls, Hands, Bracing Slab T1; Æthertech Stabilizer | EndfieldHub gear sets (V4) | −15.2% (2 later, 1 dropped) | −15.4% |
-
-Si:
-
-| Loadout | Source | Logs (0/1/2/3 teammates) | Full energy | From zero |
+| Change | Estella controlled, casual | at 0.3 s | Si controlled, casual | at 0.3 s |
 |---|---|---|---|---|
-| **Type 50 Yinglung Soft Armor, Beacon ×2; Rift Trekker Gloves** | the owner's; logs | 4 (0/4/0/0) | 4,019,037 | 3,283,829 |
-| Type 50 Yinglung Soft Armor, Gloves, Beacon; Redeemer Seal | logs | 11 (4/7/0/0) | −0.6% | −0.7% |
-| Type 50 Yinglung Soft Armor, Gloves, Beacon; LYNX Slab (the logs' most common) | logs | 15 (2/11/2/0) | −5.9% (2 later, 5 dropped) | −16.2% (3 later, 2 dropped) |
-| Type 50 Yinglung Soft Armor, Gloves, Beacon ×2 | logs | 3 (0/3/0/0) | −8.1% (2 later, 5 dropped) | −18.2% (3 later, 2 dropped) |
-| Type 50 Yinglung Soft Armor, Beacon ×2; Eternal Xiranite Channeling Gloves (the same lines as Yinglung's Gloves) | EndfieldHub Si page and build guide | | −8.1% (2 later, 5 dropped) | −18.2% (3 later, 2 dropped) |
-| AIC Fieldwork Plate, Hands, Ember; Eternal Xiranite Power Core | EndfieldHub Si page (Laevatain team) | | −12.0% | −15.4% |
-| Eternal Xiranite MOD Armor, Channeling Gloves, Rangefinder ×2 | EndfieldHub Si page (no teammate on Eternal Xiranite) | | −13.9% (2 later, 5 dropped) | −25.0% (3 later, 2 dropped) |
+| **1. Estella: Grizzled Edge Gauntlets** for the Æthertech Light Gloves (one piece) | **+4.0% ± 0.3<!--list.gauntlets/list casual-->** | +5.0% ± 0.2<!--fast.gauntlets/fast tight--> | **+4.1% ± 0.3<!--list.si.gauntlets/list.si casual-->** | +3.6% ± 0.3<!--fast.si.gauntlets/fast.si tight--> |
+| **2. Si: Type 50 Yinglung Hands PPE and LYNX Slab** for the Rift Trekker Gloves and one Beacon, together | +1.8% ± 0.4<!--list.si-pieces/list casual--> | +0.3% ± 0.3<!--fast.si-pieces/fast tight--> | **+4.6% ± 0.5<!--list.si.si-pieces/list.si casual-->** | +2.4% ± 0.3<!--fast.si.si-pieces/fast.si tight--> |
+| **1 and 2, three pieces** | +6.0% ± 0.4<!--list.gauntlets-si-pieces/list casual--> | +4.4% ± 0.3<!--fast.gauntlets-si-pieces/fast tight--> | **+8.1% ± 0.5<!--list.si.gauntlets-si-pieces/list.si casual-->** | +6.9% ± 0.3<!--fast.si.gauntlets-si-pieces/fast.si tight--> |
+| 3. Estella: AIC Fieldwork Assault Armor, Assault Gloves, Assault Push Knife and LYNX Slab (all four, in place of 1) | +5.0% ± 0.4<!--list.estella-aic/list casual--> | +5.7% ± 0.2<!--fast.estella-aic/fast tight--> | +7.6% ± 0.5<!--list.si.estella-aic/list.si casual--> | +6.1% ± 0.3<!--fast.si.estella-aic/fast.si tight--> |
+| 2 and 3, six pieces | +7.4% ± 0.4<!--list.estella-aic-si-pieces/list casual--> | +7.5% ± 0.3<!--fast.estella-aic-si-pieces/fast tight--> | +11.4% ± 0.5<!--list.si.estella-aic-si-pieces/list.si casual--> | +11.3% ± 0.3<!--fast.si.estella-aic-si-pieces/fast.si tight--> |
+| Arcane: Eternal Xiranite Bracing Slab for one Auxiliary Arm | +1.1% ± 0.4<!--list.bracing-slab/list casual--> | −3.8% ± 0.2<!--fast.bracing-slab/fast tight--> | +1.1% ± 0.5<!--list.si.bracing-slab/list.si casual--> | −2.3% ± 0.3<!--fast.si.bracing-slab/fast.si tight--> |
+| Si: the set to farm for [the Rossi teams](si-mimino-rossi-akekuri.md#what-to-farm) (AIC Fieldwork and LYNX Slab) | −7.3% ± 0.4<!--list.si-aic/list casual--> | −10.1% ± 0.3<!--fast.si-aic/fast tight--> | −1.6% ± 0.4<!--list.si.si-aic/list.si casual--> | −5.3% ± 0.3<!--fast.si.si-aic/fast.si tight--> |
 
-Estella:
+- **The gauntlets first**: one piece, the best single one there is, for either player and whoever is controlled. Estella's
+  Yinglung set stays complete. They give Arts Intensity and Physical DMG, which raise the hits that shatter and
+  lift the enemy.
+- **Si's two pay only together.** The Hands PPE alone does nothing much, and the slab alone loses about 5%, because it breaks the
+  Yinglung set. Keep the first in the bag until the other is there.
+  They are the two that Si wears in [Ink Melt](ink-melt.md#what-to-farm) already, and for a player who controls Si they are worth as
+  much as the gauntlets.
+- **Arcane's slab: not for this team.** It is what [Kay's Typhoeus team](typhoeus-arcane-liino-kay.md) wants; here it gives a
+  casual player 1% and costs a fast one more.
+- **The four AIC pieces pay only complete**, but for the gloves; each of the others alone loses 1.5 to 3%. For what they add on
+  the gauntlets, three pieces more, they come last.
+- **Pieces for several teams.** The LYNX Slab for Si is the one the Rossi teams want on Si too; the rest of Si's set for those
+  teams doesn't suit this one. The best single piece of the owner's whole roster stays Rossi's LYNX Slab: with Rossi in
+  Arcane's slot +3.4% ± 0.0<!--rossi.slab/rossi casual-->, in Akekuri's +3.1% ± 0.0<!--rossi-for-akekuri.slab/rossi-for-akekuri casual-->, and about as much in the Gilberta and Mimino
+  teams.
+- **Only for this team.** Once Rossi or Last Rite is in it, Estella's gauntlets bring nothing (−0.3% ± 0.0<!--rossi.gauntlets/rossi casual--> and
+  0.0% ± 0.0<!--lastrite.gauntlets/lastrite casual-->), because Estella's damage is then mostly basic attacks. Decide on the team before farming.
 
-| Loadout | Source | Logs | Full energy | From zero |
-|---|---|---|---|---|
-| **Type 50 Yinglung Heavy Armor, Gloves T1, Radar; LYNX Slab** | logs | 2 (0/0/2/0) | 4,019,037 | 3,283,829 |
-| Type 50 Yinglung Light Armor, Radar ×2; Æthertech Light Gloves | the owner's | | −0.7% | −0.6% |
-| Swordmancer Fiber Armor, TAC Gloves, Micro Filter; Hot Work Power Cartridge | EndfieldHub gear sets (V2) | | −2.7% | −2.1% |
-| Type 50 Yinglung Light Armor, Radar ×2; Swordmancer TAC Gauntlets | EndfieldHub Estella page (any team) | | −4.4% | −4.1% |
-| Eternal Xiranite Armor, Wraps, Auxiliary Arm; Hot Work Power Cartridge | EndfieldHub gear sets (V1) | | −12.9% | −15.2% |
-| Tide Fall Light Armor T1, Deepsink Gloves, Turbid Cutting Torch T1; Hot Work Power Cartridge | EndfieldHub gear sets (V3) | | −15.8% | −15.9% |
-| Type 50 Yinglung Light Armor; Eternal Xiranite Gloves T1, Auxiliary Arm ×2 | EndfieldHub Estella page (Solidification teams) | | −17.7% | −16.6% |
-
-**Searches with other gear** (`--no-macros --skeletons`, guided beams
-12 / 24 / 48, as the owner's examples were found; the owner's gear run
-again as the control and found the examples' rotations exactly):
-
-| Loadouts | Full energy | From zero |
-|---|---|---|
-| The owner's | 3,353,446 / **3,990,122** / 3,990,122 | 2,416,632 / 2,692,055 / **3,263,818** |
-| Estella on the logs' loadout | 3,332,619 / 3,336,389 / 3,394,287 | 2,701,839 / 2,701,839 / 2,979,077 |
-| … and Si on the site's (Channeling Gloves, Beacon ×2) | 3,473,999 / 3,495,605 / 3,591,971 | 2,570,776 / 2,570,776 / 2,629,722 |
-| … and Si on the logs' most common (Gloves, Beacon, LYNX Slab) | 3,599,060 / 3,599,060 / 3,686,748 | 2,505,458 / 2,875,337 / 2,875,337 |
-
-Every rotation found replayed with every loadout set (full energy /
-from zero; "–": Si's second ultimate lacks energy without the Rift
-Trekker Gloves' Ultimate Gain):
-
-| Rotation found with → | the owner's | Estella's | … + Si site's | … + Si logs' |
-|---|---|---|---|---|
-| the owner's gear | 3,990,122 / 3,263,818 | 3,360,158 / 2,943,962 | 3,488,715 / 2,541,142 | 3,463,218 / 2,707,945 |
-| Estella on the logs' loadout | **4,019,037 / 3,283,829** | 3,394,287 / 2,979,077 | 3,507,300 / 2,573,251 | 3,506,418 / 2,739,264 |
-| … + Si on the site's | – / – | – / – | 3,591,971 / 2,629,722 | 3,590,961 / 2,818,909 |
-| … + Si on the logs' most common | – / – | – / – | 3,683,829 / 2,683,173 | 3,686,748 / 2,875,337 |
-
-- **Estella:** the logs' loadout beats the owner's on every rotation
-  (+0.5% to +1.3%): a real if small gain, though no search with it found
-  the owner's rotation (−15% / −9% by the same search: the search is
-  chaotic for this team, a small change in a build sends it elsewhere).
-  The proof is the owner's rotation itself played with it.
-- **Si:** on the owner's rotation her Rift Trekker Gloves win: their
-  Ultimate Gain brings her second ultimate (49.2 s) on time, which the
-  best rotation needs. On the rotations found with other gear, where her
-  ultimates come later anyway, the logs' LYNX Slab loadout is 4.3–5.1%
-  better than the owner's gloves and the site's pick 2.2–2.9% better;
-  but no rotation found for them reaches the owner's (best 3,686,748 /
-  2,875,337). Whether a rotation built for the LYNX Slab loadout can
-  beat 3.99M is open (a wider search, or one seeded with the owner's
-  rotation).
-- **Akekuri:** the owner's Frontiers set wins; the site's Frontiers
-  variants lose 0.4–0.7% with full energy and 8% from zero (three steps
-  dropped: a lower bound).
-- **The sites against the logs:** for Si the site's pick (Channeling
-  Gloves for Yinglung's Gloves, the same stat lines) is below the logs'
-  most common LYNX Slab variant on every rotation (−2.0% to −2.6%
-  where both play); for Estella the logs' loadout beats every site pick
-  (2.1–17.7%); Akekuri has no common log loadout.
+(The two gear sections of November 2026, measured with older lists and rules, are gone; `git show
+337c6e26:docs/teams/estella-si-akekuri-arcane.md` has them.)

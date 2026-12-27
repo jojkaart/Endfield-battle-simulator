@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Estella's team with Last Rite in Akekuri's slot, for a casual player (docs/teams/estella-si-akekuri-arcane.md \"Who fits the slots\"). Round 154 (2026-12-27): the best of efsim slot's lists and one more search. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Last Rite", "cast": "battle"}]},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}

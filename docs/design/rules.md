@@ -1036,7 +1036,7 @@ c:Si|c:Laevatain > Si.c
 |---|---|
 | `# <name>` | starts a case |
 | `file: <x.rules.json>` | its list from a file; `<ref>:<path>`: as it was at a commit |
-| `= <case>` | the list of a case above, and only that: not its scenario, seeds, build or controlled operator |
+| `= <case>` | the list of a case above, and only that; where that case has a `controlled:`, `without:` or `build:`, this one says its own |
 | `opener: <presses>` | the opener; without presses none |
 | `<conditions> > <presses>` | one more rule at the end |
 | `<n> <its presses>: <rule>` | rule n replaced: `7 Si.b: sp>=200 > Si.b` |
@@ -1052,7 +1052,10 @@ A line that means a rule by its number names its presses as well, and is
 refused when another rule stands there: a searched list put into the file
 would otherwise turn an ablation into another experiment under its old
 name. The numbers are the list's as the lines above left it. A case that
-plays what the case it copies plays is refused too.
+plays what the case it copies plays is refused too, and so is one that
+leaves that case's operator, empty slot or build behind without a word: the
+two would be compared in different fights (round 154: a gain came out as a
+loss).
 
 A press is `Si.b`, `Si.c` or `Si.u`, with `Si.b[<name>]` where the button
 has to show a certain skill. Conditions: `c:Si` the combo is lit, `u:Si`
@@ -1105,6 +1108,11 @@ controlled, and the row says who it is.
    where it cut an ultimate short), for a search can sell DPS for a plainer
    list. The table is played on 64 seeds from 9001, on which nothing was
    chosen, through the same `rulesTable` as `efsim rules` on several lists.
+6. On the same seeds the operator as they are and everyone not behind play
+   their list with each other of the team controlled, and a line says where
+   that is better by more than the margin. The given list is asked so before
+   the first search: with Si controlled, not Estella, it dealt 7.7% more, and
+   six sweeps had stood on the weaker choice (round 154).
 
 **What can be told.** The ± of the table is the seeds', and small; what the
 searches happen to find weighs more. So a gap of at most 5% for the casual
@@ -1141,7 +1149,8 @@ complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
 a list 48 points plainer, and her row plays what it began with.
 
 **Its cost** is in its usage (`efsim slot`), and what a run's searches took, by
-row, under its table. The two more searches of a close row are most of it, and
+row, under its table. A sweep over the whole roster took 63 to 91 minutes in round 154: one a call and lane of
+`with-lock --each`. The two more searches of a close row are most of it, and
 worth it: on Ink Melt (tight) Gilberta was 8.9% behind Wulfgard after two and is
 1.5% ahead after four. It takes no lock. Each list found is written as it comes
 to `--out`, and beside it (`.search.json`) what the search began with and its
@@ -1179,8 +1188,8 @@ zero-energy start: neither its complexity nor a `--scenario-variant` counts.
 
 ### How much of it is luck (round 141)
 
-A search plays fixed seeds, so it always ends the same way. `GuidedOptions.luck`
-(no option of a command) moves all the seeds it decides on, and the same question
+A search plays fixed seeds, so it always ends the same way. `--luck <n>`
+moves all the seeds it decides on, and the same question
 searched with several lucks says how far its answer can be trusted. Spread: the
 standard deviation of an end, in % of its DPS on 96 seeds nothing was chosen on:
 
@@ -1219,10 +1228,10 @@ without "nobody", whose gap moves by 0.4%. What follows:
   CPU: 37 end the same, three better by 0.5, 1.3 and 2.4%. The better of two lucks gives +0.4% for twice the
   CPU (24 of those searches), the same for its time, and needs no code: from Estella's finished fast list the three
   lucks ended 2.3, 2.3 and 4.3% up, from Gilberta's casual one 0, 1.5 and 2.8%. **So a finished list is searched
-  again with several lucks**; the better lists they gave are in scripts/probes/planning/found-round-147/,
-  and since round 151 in the examples, where nothing beat them.
+  again with several lucks**: `efsim rules <scenario> <list> --guided --luck 0,1,2 --out <file>`, a whole search
+  each, the best one's list written where it beats the given one.
 - **Another operator's list, played by this team, can start a search where luck doesn't**: Ink Melt's
-  own list was searched nine times from itself and from the finds before (0 to 1.0% at 0.3 s). Akekuri's fast list, which
+  own list was searched six times from itself and from the finds before (0 to 1.0% at 0.3 s). Akekuri's fast list, which
   `efsim slot` had handed on to Wulfgard, began 8% above it for 20 points of complexity more, and
   searches from its plainer forms ended 5% above it for none (round 151).
 

@@ -39,3 +39,8 @@ worktree-agent-ad79d45517384d106, merged at 490d864f. Two small points; the rest
 
 - Points with their cause found and a suggestion that names the function: five of the six took one reading of the code.
 - `commit-hunks --edits`: two points in the same files, each its own commit.
+
+## Outcome (round 155)
+
+- 1 (`at-commit` ignores a command it doesn't take, and nothing in its output reads as an answer): done (077937ff): it is refused, naming `--run`; and any script refuses an option its own text doesn't name, in the one function each calls at its start (usage.ts `printHelp`).
+- 2 (`friction.ts outcomes` leaves a closed point to be filled in by hand): done (82aec97f): as suggested.

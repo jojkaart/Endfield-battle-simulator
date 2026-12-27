@@ -27,6 +27,7 @@ const READERS: Readonly<Record<string, string>> = {
   "tests/policy.test.ts": "that each example list plays, and that a button shows one skill whatever the list",
   "tests/probe-api.test.ts": "that readRules resolves operators, whatever the rules",
   "tests/rules-cli.test.ts": "a report against runs of the same list, and the form example files are written in",
+  "tests/searchstarts.test.ts": "that a list at a commit is read, and searched once for each luck",
   "tests/slot.test.ts": "that each example list is carried over to anybody; what a list says is read from fixed ones",
   "tests/slow/lean-builds.test.ts": CORE,
   "tests/slow/lean-comparison.test.ts": CORE,

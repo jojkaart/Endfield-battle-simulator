@@ -539,6 +539,36 @@ describe("the run", () => {
     });
   });
 
+  // Round 154: six sweeps had been about a team that deals 7.7% more with another of it controlled.
+  it("says before its first search and at the end where another controlled deals more, of nobody who is behind", () => {
+    search();
+    const with3 = { ...question, player: PLAYER_PROFILES.casual, candidates: ["Perlica", "Gilberta", "Liino"].map(id) };
+    const share = { Mimino: 1, Perlica: 1.2, Gilberta: 0.98, Liino: 0.9 };
+    /** With Akekuri controlled so much more is dealt beside these. */
+    const controlledAkekuri = (gains: Readonly<Record<string, number>>) => {
+      deals(share);
+      const play = vi.mocked(SearchRuns.prototype.play).getMockImplementation() as typeof SearchRuns.prototype.play;
+      vi.mocked(SearchRuns.prototype.play).mockImplementation(function (this: SearchRuns, fight, ...rest) {
+        const [gain = 0] = fight.controlled === id("Akekuri") ? fight.team.flatMap(({ operator }) => gains[data.operators[operator]?.name ?? ""] ?? []) : [];
+        return play.call(this, fight, ...rest).map((run) => ({ ...run, dps: run.dps * (1 + gain) }));
+      });
+    };
+    inFolder((out) => {
+      const said: string[] = [];
+      controlledAkekuri({ Mimino: 0.08, Perlica: 0.04, Gilberta: 0.06, Liino: 0.5 });
+      const text = slotTable(data, with3, out, (line) => said.push(line));
+      expect(said[0]).toBe("slot: Another controlled deals more: the given list +8.0% with Akekuri controlled, not Si. For the slot in that fight, ask with a scenario whose \"controlled\" says so.");
+      expect(text).toMatch(/^Another controlled deals more: Mimino \+8\.0% with Akekuri controlled, not Si; Gilberta \+6\.0% with Akekuri controlled, not Si \(no more than 5%: Perlica \+4\.0% with Akekuri controlled, not Si\)\. /m);
+    });
+    inFolder((out) => {
+      const said: string[] = [];
+      controlledAkekuri({ Mimino: 0.04 });
+      const text = slotTable(data, with3, out, (line) => said.push(line));
+      expect(said[0]).toMatch(/^slot: Mimino, a search from/);
+      expect(text).toContain("\nNobody else controlled deals over 5% more with the list of Mimino, Perlica, Gilberta.\n");
+    });
+  });
+
   it("the command refuses who isn't in the team, who isn't there to choose, and a folder of examples; one named twice is one row", () => {
     const run = (values: object) => () => slotCommand.run({ values: { with: [], lists: [], ...values }, args: [join(ROOT, "examples/ink-melt.scenario.json"), join(ROOT, "examples/ink-melt.rules.json")], data: () => data, need: () => undefined } as unknown as Parameters<typeof slotCommand.run>[0]);
     expect(run({})).toThrow(/--slot/);

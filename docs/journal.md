@@ -4,9 +4,74 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 513 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 515 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 155: a tool refuses what it would have ignored
+
+**Goal:** the eight points of the friction reports of rounds 151, 152 and 154. Most of them are one fault: a tool ignores
+what it was given, or says the wrong thing about how it ended, and its answer is read as the one asked for. No number changes.
+
+**Done:**
+
+- **Refused where it was ignored:** an option a script doesn't have (in the one function every script calls at its start), a
+  command after `at-commit <ref>`, `efsim rules --seed`, a `.forms` case that copies a list and leaves that case's controlled
+  operator, empty slot or build behind. An `efsim` option that nothing read now ends the run with 1, not 0.
+- **How a job ended:** `runstate.ts wait` knows one that ended under another name (`premerge --only`); `efsim slot` and `rules
+  --guided` end with a done line; `with-lock --each` names the time that left no room for a line.
+- **`efsim slot` says where another controlled deals more**, of the given list before its first search: on Estella's team Si, by
+  7.9% in fights of 60 s, what round 154 found by chance after six sweeps. **`gear-loop --in <scenario>:<rules>`** takes the new gear apart in another
+  team too.
+- **`rules --guided --luck 0,1,2`**: a finished list searched again with other luck, in one command; and
+  `<ref>:<path>` for every rules file.
+
+**Decisions:**
+
+- The `.forms` copy is refused, though the report asked for a note: 14 wrong numbers had got past a printout. None of today's 275
+  cases is refused. A case on another `@scenario` may still copy a list; that is what copying is for.
+- Several lucks each search to the end. The quick searches that several lists get find nothing from a finished one, whose
+  better version is a walk away.
+- Who should be controlled is a line, by the same margin as the rows, and changes nothing by itself: the question stays the asker's.
+
+[The summary](friction-done/2026-12-27-round-155.md), [the new backlog](friction/2026-12-27-backlog-after-round-155.md):
+nothing open.
+
+## 2026-12-27: Round 154: Estella's slots, who to control, and what to farm for Estella and Ink Melt
+
+**Goal.** Roadmap steps 3 and 4 for two pages: `efsim slot` over the three slots beside Estella, and the gear loop
+under today's casual player for Estella's team and Ink Melt.
+
+**Done** (numbers: [Estella's page](teams/estella-si-akekuri-arcane.md), [Ink Melt's](teams/ink-melt.md)):
+
+- **The slots** (27 operators, both players, the pages' lists handed in; 23 rows searched once more alone). Rossi is ahead in
+  all three (Arcane's +34% casual, +31% at 0.3 s; Akekuri's +30 / +25%; Si's +14 / +11%), Last Rite (+33 / +17%) and
+  Laevatain (+16 / +22%) in Akekuri's, Laevatain in Arcane's (+9 / +12%). The searches alone changed two rows by more than
+  2%: Kay (−9.6 to −0.8%) and Perlica (−9.7 to −6.3%), both in Akekuri's slot at 0.3 s. Three teams have scenarios and lists in
+  examples/variants/ now (estella-si-akekuri-rossi, -rossi-arcane, -lastrite-arcane), judged on 256 seeds nothing was
+  chosen on.
+- **Who to control**: nobody had asked since the page was written. The same list with Si controlled deals 7.7% ± 0.2 more (casual),
+  the fast one 2.3% ± 0.1; both searched again so, nothing better. The example keeps Estella controlled.
+- **The team's own lists stay**: neither the sweeps nor the searches from other operators' lists found a better one.
+- **Gear, Estella's team**: one piece first (Estella's Grizzled Edge Gauntlets, +4%), then two of Si's together, then
+  Estella's AIC set. The lists stay the same with each.
+- **Gear, Ink Melt**: Si's two pieces, the same ones. Laevatain's AIC Fieldwork set is +2.4 / +4.1% beside
+  Wulfgard and −5 to −12% with the three who deal more in his place, so her Hot Work stays, in the roster too.
+- The gear sections of November 2026 are gone from both pages (`git show 337c6e26:docs/teams/…`).
+
+**Decisions.** A piece is advised only after it was played in the page's other teams: that turned Laevatain's set and
+Estella's gauntlets (nothing once Rossi or Last Rite is in the team). Of Rossi's lists, the version without Estella's ultimate
+costs 2.2% for 6 points, just inside the price of 0.4%; the page keeps the ultimate, as "every ultimate when ready" is one habit, and says
+what leaving it out costs. Of Last Rite's, the plainer one is the list (−1.2% for 6 points).
+
+**Problems.** A `.forms` case `= x.si` takes x.si's list only, not its controlled operator (the format says so): 14 gear cases
+came out against the wrong fight and were caught by a direct run beside them. The sweeps took 63 to 91 min each, and
+a `with-lock --each` call (110 min) has room for one, so three calls ended partial.
+
+**Limits, and what is open.** Last Rite's and Laevatain's gear is ours, not the owner's. The sweeps play one controlled operator, Estella:
+with Si controlled Laevatain's +8.7% in Arcane's slot is only 1 to 2% (casual; 128 seeds from 710001, today's lists), +10% at 0.3 s.
+Rossi and Last Rite together, or whoever would then replace Estella, weren't tried. No development log has any of the three new
+teams.
 
 ## 2026-12-27: Round 151: every list behind a team page searched again
 
@@ -98,7 +163,7 @@ round 140. No number changes: no kit, engine rule, rule list or search.
   which command shows what a changed kit mark moves in the placement, and what to check before a log argues for an
   exception.
 
-[The summary](friction-done/2026-12-27-round-152.md), [the new backlog](friction/2026-12-27-backlog-after-round-152.md):
+[The summary](friction-done/2026-12-27-round-152.md), [the new backlog](friction-done/2026-12-27-backlog-after-round-152.md):
 nothing open.
 
 ## 2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays
@@ -309,62 +374,3 @@ alone. In `same`, a new field with a value is counted, no difference: the parts 
 - The scenario of Si's team still calls Mimino's pieces, plain and not T1, "not confirmed".
 
 **Left.** The owner's word on those three.
-
-## 2026-12-26: Round 146: combos pressed without an icon are the log's dating
-
-**Goal:** the logs press combos when our rules say their icon is out. Is a rule wrong, or the press dated wrong? A
-simulation presses only a lit icon, so a wrong rule would cost every team combos.
-
-**Answer:** the dating. No rule changed, no number of a team moves. 100 of 1458 presses have no lit icon:
-
-- 51 have their opener logged just after the press: the log writes both at one moment.
-- 35 come after a trigger that fell inside our cooldown. The cooldown ends where the game's does, a sharp edge, unless a
-  teammate's stop lies around the combo's previous press; then that press was made up to 1.5 s before we place it.
-- 8 come after the icon's 6 s, six of them by at most 0.2 s.
-- 6 have nothing near, on six operators; four known, two unexplained.
-
-The table and what stays possible: [open problems](open-problems.md) "Time gates" 17.
-
-**Done:** scripts/probes/timing/shut-icons.ts lists and groups the presses; cooldown-ends.ts prints the share of triggers
-pressed by their time from our cooldown's end. The game's files say nothing new about the icon: one 6 s setting in native
-code, and nothing that holds its clock.
-
-**Decisions:** no reading and no patch, as data and logs point to no other rule. The lean core shuts these icons
-rightly; for a watched log it needs the icon handed to it, as the old replay opens it.
-
-**Limits:** a grace of a tenth or two at the cooldown's end can't be told from our own error there. Tower 25, fights read
-per target and icons that only an enemy's attack lights are left out.
-
-## 2026-12-26: Round 142: a status's own crit is heard, in both engines
-
-Goal: a Lift's or a reaction's own damage rolls a crit in the game, and the effects "on any crit" of its operator hear it;
-no rule list's fight had that. It could only make Rossi and Chen too weak.
-
-- **Who hears it, by the data** ([engine-rules](engine-rules.md) C4, C11): every status's damage can crit at its
-  operator's Crit Rate, only Combustion's ticks can't. Of the four listeners to a crit (abilityEvent 44) three have no
-  damage mask and hear all of them: Lupine Scarlet's layer, MI Security's ATK and Rossi's `ult_critical_firedamage`, which
-  nothing refers to. Artzy Tyrannical's names battle and combo skills and hears none, nor does Rossi's Seething Blood
-  (event 43, masked). The logs agree where they can: at 51 moments with a Lift Lupine Scarlet gained as
-  many layers as there were crits, every time (scripts/probes/crits/status-crit-layers.ts); MI Security's layers aren't listed.
-- **Built**: a status rolls its crit where rules are played (`distribution`) if a trigger could act on it; the trigger hears it with
-  the others of that status, in the kit's order. A team without such an effect plays every fight as before, to the last draw.
-  In the core the crit is a field of the status's event; as an event of its own it acted in another order.
-- **Why the held-back patch parted on two landings**: its core heard a reaction's crit before the hit's own triggers, the old
-  engine after them, so an extra hit of Rossi's already had the final's bonus. The old order stays: in the logs it only
-  happens at full layers, where nobody can tell.
-- **The teams** (team-ab, 15 lists with Rossi, 256 fights each against round 143): +0.16% ± 0.02 over all, by player
-  tight +0.13, logs +0.15, casual +0.19 (each ± 0.04); no list by more than 0.41. A fight of Rossi's has 26 to 31 crits of
-  statuses beside 610 to 830 of hits: the 16 layers come a little sooner, no more. One cell is a loss beyond twice its
-  error (si-mimino-rossi-akekuri-casual-stronger under the tight player, −0.40% ± 0.17): one of 45, and the same list gains under the
-  other two. No list with Chen exists.
-- **The logs**: no log's verdict moved. The check takes its crits from the log and never rolls, so nothing counts twice.
-  An expected-value run rolls none, `mutedCritTriggers` goes by the team's triggers and named these two already.
-- **Not built**: telling a watched fight on the core which status crits the log shows ([why](design/lean-core-stage5.md)). It
-  rolls them: 82.4% of the hits exact against 82.3% before.
-- **The review** found two faults no kit meets, both fixed with a test: the core put the triggers of every event in the kit's
-  order, a Link's too, whose list goes by who gained it; and it counted an Arts Burst's crit for no cast, where a trigger acts once a cast.
-- **Speed** of the core, against round 144: no slower by count, 31,445 instructions a landing for 31,469
-  (`node scripts/probes/speed/lean-instructions.ts e3d5b194`); by time undecided, on a busy machine
-  (`node scripts/lean.ts speed --against e3d5b194`: a run ×1.011, 0.965 to 1.060, a landing ×1.011, 0.964 to 1.059).
-- A dead end: a second event for the crit in the core, equal on every example team, apart on made-up kits. The kits made at
-  random found it, not the examples.

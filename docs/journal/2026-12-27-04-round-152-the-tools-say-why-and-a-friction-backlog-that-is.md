@@ -23,5 +23,5 @@ round 140. No number changes: no kit, engine rule, rule list or search.
   which command shows what a changed kit mark moves in the placement, and what to check before a log argues for an
   exception.
 
-[The summary](../friction-done/2026-12-27-round-152.md), [the new backlog](../friction/2026-12-27-backlog-after-round-152.md):
+[The summary](../friction-done/2026-12-27-round-152.md), [the new backlog](../friction-done/2026-12-27-backlog-after-round-152.md):
 nothing open.

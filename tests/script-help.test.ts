@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { headerSubcommands, headerUsage, subcommandUsage } from "../scripts/usage.ts";
+import { headerSubcommands, headerUsage, strangeOption, subcommandUsage } from "../scripts/usage.ts";
 
 const DIR = join(import.meta.dirname, "../scripts");
 /** The guard line a new script takes (scripts/scratch-template.ts's), quoted by the messages below. */
@@ -53,6 +53,29 @@ describe("scripts' --help", () => {
     expect(wrong, "a subcommand that doesn't answer --help with its usage: call `printSubcommandHelp(process.argv.slice(2), import.meta.url)` (scripts/usage.ts) at the entry").toEqual([]);
     expect(subcommandUsage(join(DIR, "friction.ts"), "summary")).toMatch(/^\s+node scripts\/friction\.ts summary /);
     expect(subcommandUsage(join(DIR, "friction.ts"), "summary")).not.toContain("friction.ts carry");
+  });
+});
+
+// Round 155: at-commit, and any script that looks for the words it knows, ignored the rest without a word.
+describe("an option a script doesn't have", () => {
+  it("is one its text names neither as --name nor as a parseArgs key, before the --", () => {
+    const text = '// Usage: node x.ts [--from <ref>] [--no-cache]\nparseArgs({ options: { out: { type: "string" }, "in-child": { type: "boolean" } } });';
+    expect(strangeOption(["a", "--from", "b", "--cache", "--no-out", "--in-child", "--out=c", "-n", "--", "--whatever"], text)).toBeUndefined();
+    expect(strangeOption(["a", "--chec"], text)).toBe("--chec");
+    expect(strangeOption(["--from-ref=x"], text)).toBe("--from-ref=x");
+    expect(strangeOption(["--node"], text)).toBe("--node");
+  });
+
+  it("ends a script or a probe before it does anything, and no command behind with-lock's", () => {
+    const run = (...args: string[]) => spawnSync(process.execPath, args, { cwd: join(DIR, ".."), encoding: "utf8" });
+    for (const file of ["scripts/setup-worktree.ts", "scripts/runstate.ts", "scripts/probes/order/flip-rules.ts"]) {
+      const r = run(file, "x", "--no-such-thing");
+      expect([r.status, r.stdout], file).toEqual([2, ""]);
+      expect(r.stderr).toMatch(/ has no option --no-such-thing, so nothing was run; its own: --help\n$/);
+    }
+    // It has one of its own, read before the wait: the command's isn't taken for it.
+    expect(run("scripts/with-lock.ts", "--no-such-thing", "true").stderr).toMatch(/with-lock: unknown option --no-such-thing/);
+    expect(run("scripts/with-lock.ts", "--workers", "x", "node", "--no-such-thing").stderr).toMatch(/--workers takes/);
   });
 });
 

@@ -5,11 +5,11 @@ import { relative, resolve } from "node:path";
 import { command } from "../command.ts";
 import { parseAssume, underAssume } from "../assume.ts";
 import { gearCandidates, type GearCandidatesFile } from "../gear.ts";
-import { formatGearLoop, writeLoopList } from "../gearloop.ts";
+import { formatGearLoop, partsInTeam, refuseTeams, writeLoopList, type OtherTeam } from "../gearloop.ts";
 import { formatStarts, gearLoopFromStarts } from "../gearstarts.ts";
 import { logFixtureFiles } from "@efsim/logs";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
-import { readRuleList } from "../rules.ts";
+import { readRuleList, splitCase, teamCases } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { alsoScenario, keptOperators, writeGearScenario } from "./gear.ts";
 import { opt, ROOT, wholeAtLeast } from "./shared.ts";
@@ -46,6 +46,9 @@ export default command({
                 [--final-seeds k] [--ties n]  Seeds of the end against the start (default 128), runner-ups per operator (default 2)
                 [--keep <operator>]       Don't vary this operator's gear (repeatable)
                 [--also <scenario.json> | none]  The second start (default the zero-energy companion)
+                [--in <scenario.json>:<rules.json>]  Another team (repeatable), in which the new gear is taken apart once
+                                          more, for whoever of it is there: a piece can pay beside one operator and
+                                          cost beside another
                 [--gear-file <file>]      More loadouts to try (gear's --candidates format)
                 [--duration s] [--assume <id>=<reading>]
                 [--out <rules.json>]      Write the final list (never inside examples/)
@@ -66,6 +69,7 @@ export default command({
     ties: { type: "string" },
     keep: { type: "string", multiple: true, default: [] },
     also: { type: "string" },
+    in: { type: "string", multiple: true, default: [] },
     "gear-file": { type: "string" },
     duration: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
@@ -87,9 +91,15 @@ export default command({
     const alsoFile = alsoScenario(values.also, file);
     const extra = values["gear-file"] ? (JSON.parse(readFileSync(values["gear-file"], "utf8")) as GearCandidatesFile) : undefined;
     const candidates = gearCandidates(data(), scenario, { files: logFixtureFiles(ROOT), ...(extra ? { extra } : {}) });
+    const teams = values.in.flatMap((arg) => {
+      const pair = splitCase(arg);
+      if (!pair) throw new Error(`--in ${arg}: <scenario.json>:<rules.json>`);
+      return teamCases([pair], (one) => underAssume(readScenario(one), assume), values.also !== "none") as OtherTeam[];
+    });
+    const play = { ...(player ? { player } : {}), ...opt("seconds", seconds) };
+    refuseTeams(data(), teams, play);
     const starts = await gearLoopFromStarts(data(), scenario, readRuleList(rulesFile), candidates, {
-      ...(player ? { player } : {}),
-      ...opt("seconds", seconds),
+      ...play,
       ...opt("rounds", whole(values.rounds, "rounds", 1)),
       ...opt("waiting", whole(values["waiting-starts"], "waiting-starts", 0)),
       ...opt("finalSeeds", whole(values["final-seeds"], "final-seeds", 2)),
@@ -102,6 +112,7 @@ export default command({
     });
     const r = starts.result;
     let text = [...formatStarts(data(), starts), formatGearLoop(data(), r, `efsim gear-loop ${rulesFile} on ${file}`, { scenario: file, rules: JSON.stringify(r.list) === JSON.stringify(r.startList) ? rulesFile : (out ?? "<the final list: --out writes it>") })].join("\n");
+    for (const other of r.parts.each.length > 0 ? teams : []) text += `\n\n${partsInTeam(data(), r, other, play).join("\n")}`;
     if (out) {
       writeLoopList(data(), r, out, rulesFile);
       text += `\n\nWrote ${out} (the final list).`;

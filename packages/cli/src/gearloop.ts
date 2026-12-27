@@ -15,10 +15,10 @@ import { beyondNoise, mvText, paired, playOptionsOf, playSettings, type PlayOpti
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { gearParts, partForms, partLines, withPart, type PlayedPart } from "./gearparts.ts";
 import { formatShortlists, gearOnRules, unseenWords, type RuleGearOptions, type RuleGearResult, type RuleGearRow } from "./gearrules.ts";
-import { creditWords, guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
+import { creditWords, guidedOutList, guidedSearch, objectiveOf, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
 import { hardCueLines, playerWords } from "./player.ts";
 import { codeProvenance } from "./provenance.ts";
-import { foundText, writeRuleList } from "./rules.ts";
+import { foundText, writeRuleList, type TableRow } from "./rules.ts";
 import { num } from "./format.ts";
 import { SearchRuns } from "./ruleruns.ts";
 
@@ -195,6 +195,33 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const parts = { each: apart.map((part) => ({ ...part, ...paired(worn, objective(play(withPart(scenario.team, part), list))) })), all: apart.length ? paired(worn, objective(b)) : { gain: 0, se: 0 } };
   runs += core.count;
   return { rounds, stop, startTeam: scenario.team, startList, team, list, gain, alternatives, tieSeeds, parts, starts: starts.map((s) => s.label), ...(o.player ? { player: o.player } : {}), reaction: settings.reaction, runs, secondsTaken: (performance.now() - t0) / 1000, code: codeProvenance() };
+}
+
+/** Another team, with a list of its own. */
+export type OtherTeam = Pick<TableRow, "label" | "list" | "scenario" | "alsoScenario">;
+const fightsOf = ({ scenario, alsoScenario }: OtherTeam) => [scenario, ...(alsoScenario ? [alsoScenario] : [])] as TimelineScenario[];
+
+/** Before the loop, whose result a later refusal would lose. */
+export function refuseTeams(data: GameData, teams: readonly OtherTeam[], o: PlayOptions): void {
+  for (const other of teams) {
+    const [fight] = fightsOf(other) as [TimelineScenario];
+    new SearchRuns(data, playSettings(data, fight, playOptionsOf(o)).settings).refuse(fightsOf(other), resolveRuleList(data, fight.team.map(({ operator }) => operator), other.list));
+  }
+}
+
+/** The loop's new gear taken apart once more in another team, for whoever of it is there: a piece's worth is a team's (docs/design/gear.md "Which piece to farm"). */
+export function partsInTeam(data: GameData, { parts: { each }, team, gain: { seeds } }: Pick<GearLoopResult, "parts" | "team" | "gain">, other: OtherTeam, o: PlayOptions): string[] {
+  const fights = fightsOf(other);
+  const [fight] = fights as [TimelineScenario];
+  const newGear = new Map(team.filter(({ operator }) => each.some((part) => part.operator === operator)).map(({ operator, gear }) => [operator, gear]));
+  const after = fight.team.map((build) => ({ ...build, gear: newGear.get(build.operator) ?? build.gear }));
+  const apart = gearParts(data, fight.team, after);
+  if (apart.length === 0) return [`In ${other.label} it changes nothing: nobody there would wear a new piece.`];
+  const list = resolveRuleList(data, fight.team.map(({ operator }) => operator), other.list);
+  const core = new SearchRuns(data, playSettings(data, fight, playOptionsOf(o)).settings);
+  const deals = (builds: readonly Build[]) => objectiveOf(fights.map((one) => core.play({ ...one, team: [...builds] }, list, seeds, FINAL_SEED)));
+  const worn = deals(fight.team);
+  return partLines(data, apart.map((part) => ({ ...part, ...paired(worn, deals(withPart(fight.team, part))) })), paired(worn, deals(after)), seeds, FINAL_SEED, other.label);
 }
 
 const pm = (m: { readonly gain: number; readonly se: number }) => mvText(m);

@@ -67,15 +67,15 @@ export function calcOptions(values: { readonly enemy: string; readonly level: st
   };
 }
 
-/** --seed and --reach-share (simulate, search, rules). */
+/** What any fight takes (simulate, search, rules). */
 export const FIGHT_OPTIONS = optionGroup({
-  seed: { type: "string" },
   "reach-share": { type: "string" },
 });
 
-/** Those, and the attacks at given times and their dodges, which only a rotation has (simulate, search). */
+/** Those, and what only a rotation has (simulate, search): attacks at given times, their dodges, and one seed; a list is played on many (rules --seeds, --first-seed). */
 export const BATTLE_OPTIONS = optionGroup({
   ...FIGHT_OPTIONS,
+  seed: { type: "string" },
   dodge: { type: "string" },
   "attack-every": { type: "string" },
 });

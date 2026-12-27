@@ -50,6 +50,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSyn
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { parseRegistry, type Pins } from "../packages/data/src/versions.ts";
 import { listedNotFetched, readAtCommit, readOnDisk } from "../packages/logs/src/answercache.ts";
 import { editsDiff, isEditsText } from "./edit.ts";
@@ -369,36 +370,44 @@ export function removeAtCommit(dir: string): void {
   git(["worktree", "remove", "--force", resolve(dir)]);
 }
 
-function main(argv: string[]): number {
-  if (argv[0] === "--remove") {
-    const dir = argv[1];
-    if (!dir) throw new Error("--remove takes the directory");
-    removeAtCommit(dir);
-    process.stdout.write(`at-commit: removed ${dir}\n`);
-    return 0;
-  }
-  const ref = argv[0];
-  if (!ref || ref.startsWith("--")) {
-    process.stderr.write("usage: node scripts/at-commit.ts <ref> [--dir <dir>] [--patch <file>]… [--set <file>:<CONST>=<value>]… [--run <script> [-- args…]] | --remove <dir>\n");
+const OPTIONS = { dir: { type: "string" }, patch: { type: "string", multiple: true, default: [] as string[] }, set: { type: "string", multiple: true, default: [] as string[] }, run: { type: "string" }, remove: { type: "string" } } as const;
+
+/** The command line; what it has no use for, such as a command given as with-lock takes one, is refused before a copy is made. */
+export function commandLine(argv: readonly string[]) {
+  const sep = argv.indexOf("--");
+  const args = argv.slice(0, sep < 0 ? undefined : sep);
+  const usage = "node scripts/at-commit.ts <ref> [--dir <dir>] [--patch <file>]… [--set <file>:<CONST>=<value>]… [--run <script> [-- args…]] | --remove <dir>";
+  const all = parseArgs({ args, options: OPTIONS, allowPositionals: true, strict: false });
+  const strange = [...all.positionals.slice(1), ...Object.keys(all.values).flatMap((name) => (name in OPTIONS ? [] : [`--${name}`]))];
+  if (strange.length > 0) throw new Error(`nothing was run: ${strange.join(" ")} is no part of its own; a script is run at the commit by --run <script> -- <its args>\nusage: ${usage}`);
+  const { values, positionals } = parseArgs({ args, options: OPTIONS, allowPositionals: true });
+  const [ref] = positionals;
+  if ((ref === undefined) === (values.remove === undefined)) throw new Error(`usage: ${usage}`);
+  return { ref: ref ?? "", values, scriptArgs: sep < 0 ? [] : argv.slice(sep + 1) };
+}
+
+function main(argv: readonly string[]): number {
+  let given: ReturnType<typeof commandLine>;
+  try {
+    given = commandLine(argv);
+  } catch (error) {
+    process.stderr.write(`at-commit: ${(error as Error).message}\n`);
     return 2;
   }
-  const opt = (name: string) => {
-    const i = argv.indexOf(name);
-    return i >= 0 ? argv[i + 1] : undefined;
-  };
-  const sepAt = argv.indexOf("--");
-  const given = argv.flatMap((a, i) => (a === "--patch" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
-  const sets = argv.flatMap((a, i) => (a === "--set" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
+  const { ref, scriptArgs, values: { patch, set: sets, run: script, remove, dir: into } } = given;
+  if (remove !== undefined) {
+    removeAtCommit(remove);
+    process.stdout.write(`at-commit: removed ${remove}\n`);
+    return 0;
+  }
   // --set: the constants' patch at the commit, after the given diffs (set-constants.ts setsPatchFile).
-  const patches = sets.length ? [...given, setsPatchFile(git(["rev-parse", "--verify", `${ref}^{commit}`]), sets, given)] : given;
+  const patches = sets.length ? [...patch, setsPatchFile(git(["rev-parse", "--verify", `${ref}^{commit}`]), sets, patch)] : patch;
   const short = git(["rev-parse", "--short=9", "--verify", `${ref}^{commit}`]);
-  const dir = resolve(opt("--dir") ?? atDir(short, patches));
+  const dir = resolve(into ?? atDir(short, patches));
   const commit = atCommit(ref, dir, patches);
-  const script = opt("--run");
   if (script !== undefined) {
-    const sep = argv.indexOf("--");
     process.stderr.write(`at-commit: ${script} at ${ref} (${commit.slice(0, 9)}), in ${dir}\n`);
-    return runInTree(dir, script, sep >= 0 ? argv.slice(sep + 1) : []);
+    return runInTree(dir, script, scriptArgs);
   }
   const rel = relative(process.cwd(), dir) || ".";
   process.stdout.write(
@@ -416,6 +425,6 @@ function main(argv: string[]): number {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  if (printHelp(process.argv.slice(2, 3), import.meta.url, { command: true })) process.exit(0);
   process.exitCode = main(process.argv.slice(2));
 }

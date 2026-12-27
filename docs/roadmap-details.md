@@ -90,8 +90,13 @@ the words in quotes.
 `efsim slot` ([rules.md](design/rules.md#who-fits-this-slot-round-125)); its usage
 says how long it takes.
 
-- Which slots: Mimino's in the owner's Si team and Wulfgard's in Ink Melt are ranked
-  (round 151, both players), so the slots of the other pages.
+- Which slots: Mimino's in the owner's Si team, Wulfgard's in Ink Melt (round 151) and the
+  three beside Estella (round 154) are ranked for both players, so the Typhoeus pages' are left.
+- **Two at once**: Rossi and Last Rite both beat whoever they replace beside Estella and Si, each alone;
+  the four together were not tried, nor who then belongs in Estella's place.
+- **A sweep plays one controlled operator, the scenario's.** For Estella's team that hid 7% (casual):
+  Si controlled with the same list. No other page's sweep asked it either; Mimino's page has the
+  table for its own teams. A `--controlled-variant` of the best list takes seconds.
 - **What it can't find by itself**: against the best lists known, Liino in
   Wulfgard's slot (0.3 s) ended 6% short and Gilberta in Mimino's (casual) 8%. So hand it the
   lists there are (`--lists`), as round 151 did. A row that matters and stands within 10% is worth
@@ -107,7 +112,9 @@ says how long it takes.
 `efsim gear-loop` ([gear.md](design/gear.md#the-gear-loop-round-71)) under
 `casual` and `logs`, for the player of round 119:
 
-- Estella's team and Ink Melt, never under `casual`;
+- the stand-ins' gear: Rossi and Last Rite beside Estella wear what they wear elsewhere
+  (Last Rite's is a default, not the owner's), and Liino, Arcane and Akekuri in Ink Melt were looped
+  once each (round 154: nothing worth it);
 - **Arcane in INT mode** beside Perlica: +4% for the casual player, −7% for
   the precise one, no list searched for the latter;
 - the loop with starting lists that wait for the ultimates

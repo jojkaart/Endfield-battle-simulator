@@ -9,8 +9,8 @@ import { loadGameData } from "@efsim/data";
 import { learnability, PLAYER_PROFILES, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
-import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
-import { formatGearLoop, gearLoop, type GearLoopResult, type LoopAlternative } from "../packages/cli/src/gearloop.ts";
+import { diagnose, gearProbes, mvText, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
+import { formatGearLoop, gearLoop, partsInTeam, type GearLoopResult, type LoopAlternative } from "../packages/cli/src/gearloop.ts";
 import { TAKE_SEED } from "../packages/cli/src/gearrace.ts";
 import { formRow, parseForms } from "../packages/cli/src/forms.ts";
 import { gearParts, partForms, withPart, type GearPart, type PieceChange } from "../packages/cli/src/gearparts.ts";
@@ -559,6 +559,24 @@ describe("the gear loop", () => {
     const forms = parseForms(text.slice(text.indexOf("  @scenario"), text.indexOf("The last round's shortlists")));
     const builds = forms.slice(1).map((form) => formRow(data, form, () => worn).scenario.team);
     expect(builds).toEqual(r.parts.each.map(({ changes }) => wears(changes)));
+  });
+
+  // Round 154: a set that pays in one team and costs in three others was found out by hand.
+  it("tells the same changes in another team, with its list, for whoever is there", () => {
+    const hers = (liinos.team.find(({ operator }) => operator === TYPHOEUS) as Build).gear;
+    const changed = liinos.team.map((build) => (build.operator === TYPHOEUS ? { ...build, gear: hers.map((piece, i) => (i === 0 ? { ...healing } : piece)) } : build));
+    const result = { parts: { each: [{ operator: TYPHOEUS, changes: [], gain: 0, se: 0 }], all: { gain: 0, se: 0 } }, team: changed, gain: { seeds: 3 } } as unknown as GearLoopResult;
+    const other = { label: "the other", list: ultimateAlone, scenario: { ...liinos, rotation: [] }, alsoScenario: { ...fromZero.scenario, rotation: [] } };
+    const played = [liinos.team, changed].map((team) => {
+      const [a, b] = [liinos, fromZero.scenario].map((start) => dps({ ...start, team }, ultimateAlone, 3, 3001)) as [number[], number[]];
+      return a.map((x, i) => (x + (b[i] as number)) / 2);
+    }) as [number[], number[]];
+    const text = partsInTeam(data, result, other, short).join("\n");
+    expect(text).toMatch(/^The same in the other, with its own list on both sides:\n/);
+    expect(text).toContain(mvText(paired(...played)));
+    expect(paired(...played).gain).not.toBe(0);
+    const without = { ...liinos, rotation: [], team: liinos.team.filter(({ operator }) => operator !== TYPHOEUS) };
+    expect(partsInTeam(data, result, { label: "another", list: ultimateAlone, scenario: without }, short)).toEqual(["In another it changes nothing: nobody there would wear a new piece."]);
   });
 
   it("puts a piece where one of its part was, or at the end where that place was empty", () => {

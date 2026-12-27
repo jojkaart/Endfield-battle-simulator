@@ -197,13 +197,13 @@ describe("snapshots: the queue-time record (QueuedRun)", () => {
 
   // Round 73 (the round-72-lock-queue report point 3): the run under the lock tried end to end without a ticket. Its
   // record's code is the tree's with one path more, so its first step, the code check, refuses on that path and stops
-  // before any suite; its flags (an unknown one, which a queuing run refuses as usage) are never read. Its run record
+  // before any suite; its flags (one without its folder, which a queuing run refuses as usage) are never read. Its run record
   // goes to a folder of its own (EFSIM_RUNS_DIR), never this worktree's scratch/runs/snapshots.json.
   it("reaches the run under the lock: refused on the record's code, its flags unread", () => {
     const k = codeKey();
     const stale: QueuedRun = { ...run, code: { key: "stale", paths: [...k.paths, ["scripts/not-in-the-tree.ts", "0"]] }, stopIfMainMoved: false };
     const runs = join(dir, "runs");
-    const r = spawnSync(process.execPath, [join(ROOT, "scripts/snapshots.ts"), "--not-a-flag"], {
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/snapshots.ts"), "--from-measure"], {
       cwd: ROOT,
       encoding: "utf8",
       env: { ...process.env, EFSIM_TEST_LOCK_HELD: "1", [QUEUED_ENV]: writeQueuedRun(stale), EFSIM_RUNS_DIR: runs },

@@ -100,6 +100,11 @@ export async function runEach(o: EachOptions): Promise<{ readonly failed: number
   const started = performance.now();
   let longest = 0;
   let left = 0;
+  const expectedOf = (words: readonly string[]) => singleLane(history, jobLabel(words), undefined, o.expected).expected ?? 0;
+  const mine = o.commands.slice(from - 1).map(expectedOf);
+  let sum = 0;
+  const fitting = mine.filter((ms) => (sum += ms) <= budget).length;
+  if (fitting < mine.length) say(`by earlier runs or --expect, one lane has time for ${fitting} of the ${mine.length} line(s) in ${minutes(budget)}`);
   for (const [i, words] of o.commands.entries()) {
     while (running.size >= (o.lanes ?? Infinity)) await wait(o.pollMs ?? 1000);
     if (stopped || left) break;
@@ -107,11 +112,12 @@ export async function runEach(o: EachOptions): Promise<{ readonly failed: number
     const name = `${o.name}-${i + 1}`;
     const log = join(o.outDir, `${name}.log`);
     // Expected as long as its label's runs (with-lock's own estimate), and as this file's longest line so far.
-    const expected = singleLane(history, jobLabel(words), undefined, o.expected).expected ?? 0;
+    const expected = expectedOf(words);
     const fits = () => performance.now() - started + Math.max(longest, expected) <= budget;
     const leave = () => {
       left = total - i;
-      say(`${left > 1 ? `lines ${i + 1}-${total} no longer fit` : `line ${total} no longer fits`} in ${minutes(budget)}${expected ? ` (line ${i + 1} expected ~${minutes(expected)})` : ""}: the same call with \`--from ${i + 1}\` runs them`);
+      const why = longest > expected ? ` (a line of this file took ${minutes(longest)})` : expected ? ` (line ${i + 1} expected ~${minutes(expected)})` : "";
+      say(`${left > 1 ? `lines ${i + 1}-${total} no longer fit` : `line ${total} no longer fits`} in ${minutes(budget)}${why}: the same call with \`--from ${i + 1}\` runs them`);
     };
     if (!fits()) {
       leave();

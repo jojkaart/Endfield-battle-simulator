@@ -19,7 +19,7 @@ export function refScenario(spec: string): { readonly ref: string; readonly path
 }
 
 /**
- * The scenario file a command reads: the file itself, or for `<ref>:<path>` (round 60, the round-57-teams report
+ * The scenario or rules file a command reads: the file itself, or for `<ref>:<path>` (round 60, the round-57-teams report
  * point 6: an earlier version of an example, saved under scratch/, failed with ENOENT on its builds, which resolve
  * against the scenario's folder) the scenario and the build files it names, written from that commit under
  * scratch/at-files/<commit>/ at their own paths, so its builds resolve as they did there. `git` runs in `cwd`.
@@ -29,7 +29,7 @@ export function scenarioFile(spec: string, cwd = process.cwd(), root = ROOT): st
   if (!at) return spec;
   const git = (args: readonly string[]) => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
   const commit = git(["rev-parse", "--verify", "--quiet", `${at.ref}^{commit}`]);
-  if (commit.status !== 0) throw new Error(`${spec}: no such file, and ${at.ref} isn't a commit (<ref>:<path> reads a scenario at a commit)`);
+  if (commit.status !== 0) throw new Error(`${spec}: no such file, and ${at.ref} isn't a commit (<ref>:<path> reads a file at a commit)`);
   const hash = commit.stdout.trim();
   const show = (path: string) => {
     const r = git(["show", `${hash}:${path}`]);

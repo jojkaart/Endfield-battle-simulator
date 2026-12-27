@@ -57,6 +57,8 @@ export interface Command {
    */
   readonly subcommands?: readonly { readonly name: string; readonly options: ParseArgsOptionsConfig }[];
   readonly run: (ctx: CommandContext<Record<string, unknown>>) => string | Promise<string>;
+  /** Whether a call takes minutes without the test lock, whose wrapper would say how it ended: cli.ts ends it with `EFSIM-DONE <name> pass|fail` on stderr. */
+  readonly long?: (values: Record<string, unknown>) => boolean;
 }
 
 /**
@@ -78,6 +80,7 @@ export function command<const O extends ParseArgsOptionsConfig>(c: {
   readonly options: O;
   readonly subcommands?: Command["subcommands"];
   readonly run: (ctx: CommandContext<ValuesOf<O>>) => string | Promise<string>;
+  readonly long?: (values: ValuesOf<O>) => boolean;
 }): Command {
   return c as unknown as Command;
 }
@@ -199,9 +202,9 @@ export function subcommandOptions(c: Pick<Command, "name" | "usage">, sub: strin
   return [...new Set([...text.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1] as string))];
 }
 
-/** The subcommands whose usage blocks mention an option, in usage order. */
-export function subcommandsWith(c: Pick<Command, "name" | "usage">, option: string): string[] {
-  const re = new RegExp(`--${option.replace(/[-]/g, "\\-")}(?![a-z0-9-])`);
+/** The subcommands whose usage blocks mention an option, in usage order; without one, all of them. */
+export function subcommandsWith(c: Pick<Command, "name" | "usage">, option?: string): string[] {
+  const re = option === undefined ? /^/ : new RegExp(`--${option.replace(/[-]/g, "\\-")}(?![a-z0-9-])`);
   return [...new Set(usageBlocks(c.usage, c.name).filter((b) => b.sub !== undefined && re.test(b.text)).map((b) => b.sub as string))];
 }
 

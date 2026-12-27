@@ -1,4 +1,5 @@
 // Rule lists in the short notation (cli forms.ts; docs/design/rules.md "Many lists in one file").
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -83,6 +84,16 @@ describe("a list in the short notation", () => {
     expect(row("build: Si.level=90")).toThrow(/build: Si\.level=90 changes nothing/);
   });
 
+  // Round 154: 14 gear cases `= list.si` played with Estella controlled, and one's gain came out as a loss.
+  it("is refused where the case it copies has another fight and it doesn't say which it means", () => {
+    const copy = (settings: string, ...lines: string[]) => () => parseForms(`${FOUR}# x\n= four\n${settings}\n# y\n= x\n${lines.join("\n")}`);
+    expect(copy("controlled: Si", "-1 Si.c")).toThrow(/^line 9, case y: takes x's list alone, not its controlled: Si: /);
+    expect(copy("without: Si\nbuild: Rossi.weapon.id=a", "-1 Si.c")).toThrow(/not its without: Si, build: Rossi\.weapon\.id=a: /);
+    expect(copy("build: Rossi.level=1", "build: Rossi.potential=1")).toThrow(/not its build: Rossi\.level=1: /);
+    for (const own of ["controlled: Si", "controlled: Rossi"]) expect(copy("controlled: Si", own, "-1 Si.c")).not.toThrow();
+    expect(copy("build: Rossi.level=1", "build: Rossi.level=2")).not.toThrow();
+  });
+
   it("refuses a line it can't read whole, by its number", () => {
     const refused = (line: string) => () => parseForms(`${FOUR}# x\n= four\n${line}`);
     expect(refused("c:Si > Si.c Rossi")).toThrow(/line 8, .*no press is written "Rossi"/);
@@ -131,6 +142,18 @@ describe("a case's fight", () => {
       expect(teamOf("build: Rossi.level=1")[start]?.team.find(({ operator }) => operator === rossi)?.level).toBe(1);
       expect(teamOf("without: Rossi")[start]?.team.map(({ operator }) => operator)).toEqual(given.team.map(({ operator }) => operator).filter((operator) => operator !== rossi));
     }
+  });
+});
+
+// Round 151: `rules … --seed 2900001` played seeds 1001 on, as if it had not been given.
+describe("a seed for efsim rules", () => {
+  it("is refused by the name rotations have for it, and a file's own seeds are said not to be the table's", () => {
+    const rules = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "../packages/cli/src/main.ts"), "rules", ...args], { encoding: "utf8" });
+    const { status, stderr } = rules("a.scenario.json", "a.rules.json", "--seed", "7");
+    expect([status, stderr]).toEqual([1, expect.stringMatching(/rules has no option --seed \(.*did you mean .*--first-seed/)]);
+    const page = (...more: string[]) => rules("--forms", "docs/teams/ink-melt.forms:list,empty-slot", "--seeds", "1", "--duration", "5", ...more).stderr;
+    expect(page()).toMatch(/^rules: the file's @seeds are its team page's/);
+    expect(page("--first-seed", "9")).not.toContain("@seeds");
   });
 });
 
