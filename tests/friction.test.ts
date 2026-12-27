@@ -235,7 +235,15 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
     expect(["done (a1): x", "done (a1) but its count (carried: b.md point 2): x", "done but its count (carried: b.md point 1)", "done (a1): x; carried (b.md point 3)", "carried (b.md point 4)", "carried (b.md point 5; carried whole: y)", "", "already so"].map(outcomeKind)).toEqual(["done", "done in part", "done in part", "done in part", "carried", "carried", "to fill", "to fill"]);
     const text = "## 1. One\n## 2. Two.\n## 3. Three";
     const skeleton = "## Outcome (round 9)\n\n- 1 (One): done (a1): x\n- 2 (Two): carried (b.md point 1)\n- 3 (Three): ";
-    expect(outcomeTally([{ text, skeleton }])).toBe("3 point(s): 1 done, 0 done in part, 1 carried, 1 to fill (to fill: already so, dropped, or done by docs no commit names)");
+    expect(outcomeTally([{ text, skeleton }])).toBe("3 point(s): 1 done, 0 done before, 0 done in part, 1 carried, 1 to fill (to fill: already so, dropped, or done by docs no commit names)");
+  });
+
+  // Round 152: 22 of 28 points had their "Closed by" line, and came out "to fill".
+  it("drafts a point closed before the round from its Closed by line, not one closed in part or done now", () => {
+    const text = "## 1. One\n\n- **Closed by** round 147 A, f49f2479: the words\n  go on.\n\n## 2. Two\n\nClosed by round 148, but for its test.\n\n## 3. Three\n\nClosed by round 148.\n\n## 4. Four\n";
+    const skeleton = outcomeSkeleton(text, 152, undefined, new Map([[3, ["aaa1111"]]]));
+    expect(skeleton.split("\n").slice(2)).toEqual(["- 1 (One): done before (Closed by round 147 A, f49f2479: the words go on)", "- 2 (Two): ", "- 3 (Three): done (aaa1111): ", "- 4 (Four): "]);
+    expect(outcomeTally([{ text, skeleton }])).toMatch(/^4 point\(s\): 1 done, 1 done before, 0 done in part, 0 carried, 2 to fill /);
   });
 
   it("names a `…-friction.md` report by its short slug too, a round's own report keeping its name", () => {
@@ -262,7 +270,7 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
     const r = appliedOutcomes(blob, read, rel);
     expect(r.writes.map((w) => w.path)).toEqual(["docs/friction/a.md", "docs/friction/b.md"]);
     expect(r.writes[0]?.text).toBe("# A\n\n## 1. One\n## 2. Two\n\n## Outcome (round 70)\n\n- 1 (One): done (a1): x\n- 2 (Two): carried (b.md point 1)\n");
-    expect(r.tally).toMatch(/^3 point\(s\): 1 done, 0 done in part, 1 carried, 1 to fill/);
+    expect(r.tally).toMatch(/^3 point\(s\): 1 done, 0 done before, 0 done in part, 1 carried, 1 to fill/);
     // An unfilled draft, a second append of the same round, a path outside docs/friction/: nothing written.
     const bad = "docs/friction/a.md:\n\n## Outcome (round 70)\n\n- 1 (One): \n- 2 (Two): done (a2):\n\ndocs/friction/b.md:\n\n## Outcome (round 69)\n\n- 1 (Uno): x\n\ndocs/friction-done/c.md:\n\n## Outcome (round 70)\n";
     expect(() => appliedOutcomes(bad, read, rel)).toThrow(/wrote nothing:\n {2}docs\/friction\/a\.md: a draft still to fill: - 1 \(One\):\n {2}docs\/friction\/a\.md: a draft still to fill: - 2 \(Two\): done \(a2\):\n {2}docs\/friction\/b\.md: already has "## Outcome \(round 69\)"\n {2}docs\/friction-done\/c\.md: not a report under docs\/friction\//);

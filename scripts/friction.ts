@@ -24,7 +24,7 @@
 //     commit names (round 64, the round-62-guards-paperwork report point 3); a commit of docs alone (the journal,
 //     open-problems, a design doc: isDocsOnly), of a point a code commit names (round 70, the round-68-paperwork report
 //     point 1); a merge names no point (round 68, the round-66-paperwork report point 2). Ends on
-//     stderr with the drafts' tally by kind (outcomeTally: done, done in part, carried, to fill; round 68, the
+//     stderr with the drafts' tally by kind (outcomeTally: done, done before, done in part, carried, to fill; round 68, the
 //     round-66-paperwork report point 4), and with --backlog first the From flags over every point of it (fromFlags).
 //   node scripts/friction.ts outcomes --apply <edited printout>
 //     appends each section of outcomes' printout, edited, to its report (appliedOutcomes; round 70, the
@@ -256,7 +256,9 @@ export function outcomeSkeleton(text: string, round: number, backlog?: { readonl
       ...cs.flatMap((c) => (c.part !== undefined && c.whole ? [`carried (${backlog?.name} point ${c.k}; ${c.part})`] : [])),
       ...(done.length ? [] : butParts.map((b) => `done but ${b}`)),
     ];
-    return `- ${p.n} (${p.title.replace(/\.$/, "")}): ${parts.join("; ")}`;
+    // Nothing of this round's: what its "Closed by" line says of an earlier one.
+    const closed = parts.length > 0 ? null : closedBy(p);
+    return `- ${p.n} (${p.title.replace(/\.$/, "")}): ${closed === null ? parts.join("; ") : `done before (${closed.replace(/\.$/, "")})`}`;
   });
   return [`## Outcome (round ${round})`, "", ...(lines.length ? lines : ["- (no numbered points)"])].join("\n");
 }
@@ -521,14 +523,15 @@ export function changeSummary(reports: readonly { readonly name: string; readonl
 }
 
 /** The kinds an outcome draft's line falls in (outcomeTally). */
-export type OutcomeKind = "done" | "done in part" | "carried" | "to fill";
+export type OutcomeKind = "done" | "done before" | "done in part" | "carried" | "to fill";
 
-/** What one outcome line's draft says (the text after "- n (title): "): done, done but a part carried, carried, or blank. */
+/** What one outcome line's draft says (the text after "- n (title): "): done, done by an earlier round, done but a part carried, carried, or blank. */
 export function outcomeKind(draft: string): OutcomeKind {
   const d = draft.trim();
   if (!d) return "to fill";
   if (/^done but /.test(d) || /^done \([^)]*\) but /.test(d) || (/^done \(/.test(d) && /; carried \(/.test(d))) return "done in part";
   if (/^done \(/.test(d)) return "done";
+  if (/^done before \(/.test(d)) return "done before";
   return /^carried \(/.test(d) ? "carried" : "to fill";
 }
 
@@ -537,7 +540,7 @@ export function outcomeKind(draft: string): OutcomeKind {
  * in part …" was counted by hand from the outcomes, first wrong): `reports` with their skeletons (outcomeSkeleton).
  */
 export function outcomeTally(drafts: readonly { readonly text: string; readonly skeleton: string }[]): string {
-  const counts = new Map<OutcomeKind, number>([["done", 0], ["done in part", 0], ["carried", 0], ["to fill", 0]]);
+  const counts = new Map<OutcomeKind, number>([["done", 0], ["done before", 0], ["done in part", 0], ["carried", 0], ["to fill", 0]]);
   for (const r of drafts) {
     const lines = r.skeleton.split("\n").filter((l) => l.startsWith("- "));
     points(r.text).forEach((p, i) => {
