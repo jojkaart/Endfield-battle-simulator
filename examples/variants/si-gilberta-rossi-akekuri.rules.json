@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Gilberta, Rossi, Akekuri (Gilberta in Mimino's place) for the casual player, in today's gear and in the advised one (docs/teams/si-mimino-rossi-akekuri.md \"With Gilberta\"): the version to play. A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Combos as they light up, Akekuri's and Si's ultimates when ready, Gilberta's with Rossi's right behind it, then SP: Si's battle skill first, Rossi's once Si has pressed. 75,057 DPS under --player casual, 88,806 under tight (round 126, 2026-12-25, with one ultimate at a time: the finish now waits while Rossi's combo is lit; the mean of both starts over 300 s on 512 seeds from 400001 no list was chosen on). The stronger version is si-gilberta-rossi-akekuri-stronger.rules.json.",
+  "description": "Si, Gilberta, Rossi, Akekuri (Gilberta in Mimino's place) for the casual player, in today's gear and in the advised one (docs/teams/si-mimino-rossi-akekuri.md \"With Gilberta\"). A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Combos as they light up, Akekuri's and Si's ultimates when ready, then Rossi's finish: Gilberta's ultimate is ready and Si has pressed, so Rossi's battle skill, Gilberta's ultimate, Rossi's ultimate in one go; then SP: Si's battle skill first, Rossi's once Si has pressed, and at 200 SP. Round 151 (2026-12-27), searched again after round 149's rule on combos inside an operator's own skills; it replaces the plain list and the one with the 200 SP. The numbers are on the page. The example checks pass.",
   "opener": [],
   "rules": [
     {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
@@ -9,8 +9,8 @@
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
     {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Rossi"}, {"ultimate": "Gilberta"}, {"not": {"combo": "Rossi"}}]}, "do": [{"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"all": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"ultimate": "Gilberta"}]}, "do": [{"operator": "Rossi", "cast": "battle"}, {"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
     {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }

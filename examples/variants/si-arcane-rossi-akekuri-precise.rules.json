@@ -1,15 +1,15 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Arcane, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 135 (2026-12-26), searched for the owner's build of her from round 126's list, judged at reactions of 0.2 to 0.5 s, the plain version of what was found. The numbers are on the page. The example checks pass at 0.3 s; a slower player's late combo of Akekuri's can cut her ultimate short.",
+  "description": "Si, Arcane, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 151 (2026-12-27), searched again after round 149's rule on combos inside an operator's own skills, from round 147's find, judged at reactions of 0.2 to 0.45 s; it replaces the plain list and the stronger one of before. The numbers are on the page. The example checks pass at 0.3 s; a slower player's late combo of Akekuri's can cut her ultimate short.",
   "opener": [],
   "rules": [
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}},
     {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
     {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
-    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"all": [{"ultimate": "Arcane"}, {"stagger": {"atLeast": 50}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}}
   ]
 }

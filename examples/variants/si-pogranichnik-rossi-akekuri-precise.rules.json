@@ -1,17 +1,17 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Pogranichnik, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 126 (2026-12-25), searched with one ultimate at a time from the list before, judged at reactions of 0.2 to 0.5 s. The numbers are on the page. The example checks pass.",
-  "opener": [{"operator": "Si", "cast": "battle"}],
+  "description": "Si, Pogranichnik, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 151 (2026-12-27), searched again after round 149's rule on combos inside an operator's own skills, judged at reactions of 0.2 to 0.45 s. The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Pogranichnik", "cast": "ultimate"}],
   "rules": [
     {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Pogranichnik"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Pogranichnik", "cast": "ultimate"}]},
-    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
     {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"combo": "Pogranichnik"}, "do": {"operator": "Pogranichnik", "cast": "combo"}},
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"status": "breach"}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Pogranichnik", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"status": "breach"}}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Pogranichnik", "cast": "battle"}},
     {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"energy": {"operator": "Rossi", "atLeast": 50}}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"energy": {"operator": "Rossi", "below": 75}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}}
   ]
 }

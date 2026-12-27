@@ -9,16 +9,14 @@
 
 # mimino
 file: examples/variants/si-mimino-rossi-akekuri-casual.rules.json
-# mimino-stronger
-file: examples/variants/si-mimino-rossi-akekuri-casual-stronger.rules.json
 # mimino-fast
 file: examples/si-mimino-rossi-akekuri.rules.json
 # mimino-old
-file: d263f94e:examples/variants/si-mimino-rossi-akekuri-casual.rules.json
+file: 55d69f6b:examples/variants/si-mimino-rossi-akekuri-casual.rules.json
 # mimino-stronger-old
-file: d263f94e:examples/variants/si-mimino-rossi-akekuri-casual-stronger.rules.json
+file: 55d69f6b:examples/variants/si-mimino-rossi-akekuri-casual-stronger.rules.json
 # mimino-fast-old
-file: d263f94e:examples/si-mimino-rossi-akekuri.rules.json
+file: 55d69f6b:examples/si-mimino-rossi-akekuri.rules.json
 
 @seeds 256 from 31001
 # mimino.no-mimino-battle
@@ -33,18 +31,24 @@ file: d263f94e:examples/si-mimino-rossi-akekuri.rules.json
 # mimino.si-ult-ready
 = mimino
 5 Si.u Akekuri.u Rossi.u: u:Si > Si.u Akekuri.u Rossi.u
+# mimino.wait-for-akekuri
+= mimino
+5 Si.u Akekuri.u Rossi.u: u:Si & u:Akekuri & !json:{"comboCooldown":"Si"} > Si.u Akekuri.u Rossi.u
 # mimino.each-when-ready
 = mimino
-5 Si.u Akekuri.u Rossi.u: u:Si > Si.u
+5 Si.u Akekuri.u Rossi.u: u:Si & !json:{"comboCooldown":"Si"} > Si.u
 +6 Mimino.u: u:Akekuri > Akekuri.u
 +7 Mimino.u: u:Rossi > Rossi.u
 # mimino.akekuri-first
 = mimino
-5 Si.u Akekuri.u Rossi.u: u:Si & u:Akekuri > Akekuri.u Si.u Rossi.u
+5 Si.u Akekuri.u Rossi.u: u:Si & !json:{"comboCooldown":"Si"} > Akekuri.u Si.u Rossi.u
 # mimino.rossi-not-behind
 = mimino
-5 Si.u Akekuri.u Rossi.u: u:Si & u:Akekuri > Si.u Akekuri.u
+5 Si.u Akekuri.u Rossi.u: u:Si & !json:{"comboCooldown":"Si"} > Si.u Akekuri.u
 +6 Mimino.u: u:Rossi & bf:Akekuri.zone_hold > Rossi.u
+# mimino.no-200
+= mimino
+8 Rossi.b: bf:Si.artful_intent > Rossi.b
 # mimino.rossi-battle-every-100
 = mimino
 8 Rossi.b: sp>=100 > Rossi.b
@@ -54,18 +58,21 @@ mv 5 1 Si.u Akekuri.u Rossi.u
 mv 6 2 Mimino.u
 
 @seeds 128 from 31001
-# mimino-fast.stg40
+# mimino-fast.stg50
 = mimino-fast
-2 Rossi.b: stg<40 > Rossi.b
-# mimino-fast.stg60
+2 Rossi.b: stg<50 > Rossi.b
+# mimino-fast.stg80
 = mimino-fast
-2 Rossi.b: stg<60 > Rossi.b
-# mimino-fast.no-rossi-below-half
+2 Rossi.b: stg<80 > Rossi.b
+# mimino-fast.no-rossi-outside
 = mimino-fast
 -2 Rossi.b
-# mimino-fast.si-battle-always
+# mimino-fast.no-saving
 = mimino-fast
-9 Si.b: !bf:Si.artful_intent > Si.b
+5 Rossi.b: bf:Si.artful_intent > Rossi.b
+# mimino-fast.ake-waits
+= mimino-fast
+6 Akekuri.c Mimino.b: c:Akekuri & !bf:Akekuri.zone_hold > Akekuri.c Mimino.b
 # mimino-fast.no-mimino-battle
 = mimino-fast
 6 Akekuri.c Mimino.b: c:Akekuri > Akekuri.c
@@ -115,35 +122,42 @@ controlled: Rossi
 
 # gilberta
 file: examples/variants/si-gilberta-rossi-akekuri.rules.json
-# gilberta-stronger
-file: examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json
 # gilberta-fast
 file: examples/variants/si-gilberta-rossi-akekuri-precise-stronger.rules.json
 # gilberta-plain
 file: examples/variants/si-gilberta-rossi-akekuri-precise.rules.json
 # gilberta-old
-file: d263f94e:examples/variants/si-gilberta-rossi-akekuri.rules.json
+file: 55d69f6b:examples/variants/si-gilberta-rossi-akekuri.rules.json
 # gilberta-stronger-old
-file: d263f94e:examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json
-# gilberta-fast-old
-file: d263f94e:examples/variants/si-gilberta-rossi-akekuri-precise.rules.json
+file: 55d69f6b:examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json
+# gilberta-found
+file: scripts/probes/planning/found-round-151/si-gilberta-rossi-akekuri-precise.rules.json
 
 @seeds 256 from 31001
-# gilberta.finish-over-combo
+# gilberta.finish-after-combo
 = gilberta
-7 Gilberta.u Rossi.u: u:Rossi & u:Gilberta > Gilberta.u Rossi.u
+7 Rossi.b Gilberta.u Rossi.u: bf:Si.artful_intent & u:Gilberta & !c:Rossi > Rossi.b Gilberta.u Rossi.u
+# gilberta.finish-whatever-si-shows
+= gilberta
+7 Rossi.b Gilberta.u Rossi.u: u:Gilberta > Rossi.b Gilberta.u Rossi.u
+# gilberta.finish-both-ready
+= gilberta
+7 Rossi.b Gilberta.u Rossi.u: bf:Si.artful_intent & u:Gilberta & u:Rossi > Rossi.b Gilberta.u Rossi.u
+# gilberta.no-battle-in-finish
+= gilberta
+7 Rossi.b Gilberta.u Rossi.u: bf:Si.artful_intent & u:Gilberta > Gilberta.u Rossi.u
 # gilberta.ults-before-combos
 = gilberta
 mv 5 1 Akekuri.u
 mv 6 2 Si.u
-mv 7 3 Gilberta.u Rossi.u
+mv 7 3 Rossi.b Gilberta.u Rossi.u
 # gilberta.finish-first
 = gilberta
-mv 7 5 Gilberta.u Rossi.u
+mv 7 5 Rossi.b Gilberta.u Rossi.u
 # gilberta.gil-when-ready
 = gilberta
-7 Gilberta.u Rossi.u: u:Gilberta & !c:Rossi > Gilberta.u
-+8 Si.b: u:Rossi & !c:Rossi > Rossi.u
+7 Rossi.b Gilberta.u Rossi.u: u:Gilberta > Gilberta.u
++8 Si.b: u:Rossi > Rossi.u
 # gilberta.ake-in-her-ult
 = gilberta
 4 Akekuri.c: c:Akekuri > Akekuri.c
@@ -158,14 +172,14 @@ mv 7 5 Gilberta.u Rossi.u
 9 Rossi.b: sp>=100 > Rossi.b
 # gilberta.no-gil-ult
 = gilberta
-7 Gilberta.u Rossi.u: u:Rossi & !c:Rossi > Rossi.u
+7 Rossi.b Gilberta.u Rossi.u: bf:Si.artful_intent & u:Rossi > Rossi.b Rossi.u
 # gilberta.si-with-ake
 = gilberta
 5 Akekuri.u: u:Akekuri & u:Si > Si.u Akekuri.u
 -6 Si.u
-# gilberta.rossi-waits-ake
+# gilberta.no-200
 = gilberta
-7 Gilberta.u Rossi.u: u:Rossi & u:Gilberta & bf:Akekuri.zone_hold & !c:Rossi > Gilberta.u Rossi.u
+9 Rossi.b: bf:Si.artful_intent > Rossi.b
 
 @seeds 128 from 31001
 # gilberta-fast.no-akekuri-battle
@@ -236,8 +250,6 @@ controlled: Rossi
 
 # mimino-geared
 file: examples/variants/si-mimino-rossi-akekuri-casual.rules.json
-# mimino-geared-stronger
-file: examples/variants/si-mimino-rossi-akekuri-casual-stronger.rules.json
 # mimino-geared-fast
 file: examples/variants/si-mimino-rossi-akekuri-new-gear-precise.rules.json
 # mimino-geared-fast-old
@@ -246,8 +258,6 @@ file: d263f94e:examples/variants/si-mimino-rossi-akekuri-new-gear-precise.rules.
 @scenario examples/variants/si-gilberta-rossi-akekuri-new-gear
 # gilberta-geared
 file: examples/variants/si-gilberta-rossi-akekuri.rules.json
-# gilberta-geared-stronger
-file: examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json
 # gilberta-geared-fast
 file: examples/variants/si-gilberta-rossi-akekuri-precise-stronger.rules.json
 
@@ -266,6 +276,4 @@ file: examples/variants/si-perlica-rossi-akekuri-precise.rules.json
 # arcane
 file: examples/variants/si-arcane-rossi-akekuri.rules.json
 # arcane-fast
-file: examples/variants/si-arcane-rossi-akekuri-precise-stronger.rules.json
-# arcane-plain
 file: examples/variants/si-arcane-rossi-akekuri-precise.rules.json

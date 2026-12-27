@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found, not taken: Si, Gilberta, Rossi, Akekuri for the player with fast reactions. Waits for the owner's word on whether it replaces examples/variants/si-gilberta-rossi-akekuri-precise.rules.json and its -stronger (docs/roadmap.md). Round 133's find; round 151's searches (2026-12-27, two lucks, after round 149's rule on combos inside an operator's own skills) end on it again, and its ladder takes one condition off. Against the plain precise list +11.3% at 0.3 s, against the -stronger one +9%, at complexity 45 (40 and 61); for a casual player 6% behind the plain one. The example checks pass at 0.3 s.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"combo": "Rossi"}]}, "do": {"operator": "Gilberta", "cast": "ultimate"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"not": {"comboCooldown": "Gilberta"}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"stagger": {"below": 85}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}
