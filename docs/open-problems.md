@@ -1913,10 +1913,26 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    its SkillData switchToBuffConfig casts the inkboom (asSkillCast) and plays no timeline, so its empty window 9–38
    is never read for her. Still possible: Purrchena's Finisher's empty window (37–56): no logged pair after it
    decides what an empty list allows.
-3. **Smaller early pairs, unchecked**: Rossi battle → basic (6 of 17 early, mode −14 frames), Arcane battle → basic
-   chain step (4 of 9, mode −10), Purrchena combo → battle (3 of 10, mode −11). Si battle → battle (10 of 42) went
-   with item 2 (round 45: Final Stroke runs beside her action, so the press after it meets no lock of its own;
-   `zmdlogs gates --all --operator Si` lists none early).
+3. **Rossi's next basic attack after her battle skill's jump comes before its lock in 9 of 19 cases** (round 149,
+   `node scripts/probes/timing/after-skill.ts`; the kit stays as it is). The skill jumps from frame 37 to 215, throws
+   its wolves at 230 and frees a basic attack at 272. The nine come on frames 239 to 263, the other ten on 280 and
+   later, none on 264 to 279. **Ruled out:** a lock too long by a constant (no pile on any frame: 239, 242, 245, 248,
+   249, 254, 259, 260, 263, where six of her seven attacks after her ultimate come from 1 frame before to 9 after its
+   lock); the placement (her charge hits and her wolves, logged every time, sit where the kit has them, and measured
+   from the wolves the nine are as spread); a release in the data (its only window there, 258 to 277, is her battle
+   skill's and combos'; the tag on 215 to 248 forbids a combo). **Speaks for the lock:** where the game plays her, she
+   attacks again on 301, 303, 316, 332 and 340, 29 frames after 272 at the soonest, as Arcane's attacks pile up 28 to
+   30 frames after her battle skill's lock (one more, c7dd 23.63 s, comes on 245, where the replay may have the wrong
+   operator controlled). **Still possible:** a dash or a jump, which the log doesn't record: the data forbids a dash
+   (its query InDisableDash) in finishers, in Liino's battle skill and ultimate and while Typhoeus is in the air, not
+   here, and all nine come after the wolves have left, when a dash costs nothing; Laevatain's combo (item 1) looks the
+   same, early only once its hit is out. For a player who doesn't dash the lock is right.
+   **Smaller early pairs, unchecked**: Arcane battle → basic chain step (4 of 9, mode −10), Purrchena combo → battle
+   (3 of 10, mode −11). Si battle → battle (10 of 42) went with item 2 (round 45: Final Stroke runs beside her action,
+   so the press after it meets no lock of its own; `zmdlogs gates --all --operator Si` lists none early).
+   **Two of Zhuang Fangyi's combos start on frames that forbid one** (round 149's rule, docs/design/timeline.md: the
+   first 16 frames of her battle skill in her ultimate state): 4bfc 72.90 and 159.63 s, 8 frames early, both inside
+   Alesh's combo slow-down, where nothing pins a start; her other eight after that skill come later.
 4. **Casts before their cooldown** (measure's "cooldown early", development 33 of 1048 judged; which counter counts
    what: docs/design/tests.md "The time-gate counters"): the causes in "Casts made before their
    cooldown" above. **Kay's combo cooldown cut traced (round 47,
@@ -2596,7 +2612,7 @@ placement or a trigger); a static forced-reaction tier in a frame's order (above
 - 6339 29.26 s Laevatain's combo `if` on T5 (lead 2, unchanged): the slug number shield's
   buff_common_eny_numshield has a −9999 ProdCalcZone modifier and 7 applyTags whose meaning the local data doesn't
   give: which statuses a shielded slug takes needs `Json/GameplayConfig/GameplayTagPredefineTable*` and
-  `Json/GameplayConfig/ForbidByGameplayTagTable*` (not fetched; `node scripts/data-ls.ts --show <path> --local`).
+  `Json/GameplayConfig/ForbidByGameplayTagTable*` (both fetched since; unread for this).
 
 ## Several targets, round 38: Power Shots without a burst, recorded bursts on two slugs, the per-hit whiff test (2026-12-03)
 

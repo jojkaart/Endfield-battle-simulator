@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 507 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 508 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 149: Rossi's lock after her battle skill is right; no combo on the frames a tag forbids it
+
+**Goal:** does our kit hold Rossi too long after her battle skill, so that she loses time in every simulation?
+
+**Answer:** no. In the 19 development fights with her, her own next basic attack after the skill's jump (its lock ends at
+frame 272) comes
+
+| Rossi | Cases | On frame |
+|---|---|---|
+| controlled by the player | 12 | 239, 242, 248, 249, 254, 259, 260, 263, then 280, 286, 292, 302 |
+| played by the game | 7 | 245, then 301, 303, 316, 332, 340, 494 |
+
+A lock too long would show as a pile on one frame, and nothing before it. Here nine lie spread over 25 frames, all after
+her wolves have left at 230, and where the game plays her she waits for 272 and some 30 frames more, as Arcane does after
+her battle skill. The placement isn't it either: her charge and her wolves sit where the kit has them. What fits is a dash
+or a jump, which no log records and the data allows here. Laevatain's combo looks the same. Her combos and ultimates outrank the
+skill and wait for no lock. More: [open problems](open-problems.md) "Time gates" 3.
+
+**Done:**
+
+- `zmdlogs gates` read a jump and the end of the path without it, and put 14 of 1532 locks before their own cast
+  (`plannedAction`, views only). Fixed; a lock before its cast is an error now.
+- Reading her skill showed the opposite error: the game forbids a combo skill on some frames (its query
+  DisableCastComboSkill), and neither engine did. Rossi's combo, lit by her battle skill's own Lift, cut the skill before
+  its wolves left; Typhoeus put a floating combo after her fifth attack in the air and stayed up longer. The rule is in both engines
+  ([timeline.md](design/timeline.md)); no log's verdict moves. Two of Zhuang Fangyi's logged combos lie 8 frames inside
+  such frames, both in a teammate's slow-down, where nothing pins a start.
+- scripts/probes/timing/after-skill.ts: what comes next after any skill, and on which frame.
+
+**What it costs the teams** (`node scripts/team-ab.ts --base 91fac514 --list all`, 64 fights, % ± standard error; the
+lists were searched without the rule):
+
+| List | As fast as can be | As the logs' players | Casual |
+|---|---|---|---|
+| Estella, Ink Melt | 0 | 0 | 0 |
+| Si, Mimino, Rossi, Akekuri | +0.1 ± 0.4 | −1.9 ± 1.0 | −1.8 ± 1.2 |
+| Si, Arcane, Rossi, Akekuri | +1.2 ± 0.5 | +1.1 ± 1.1 | −0.4 ± 0.9 |
+| the same, precise | −0.1 ± 0.4 | −2.1 ± 0.9 | −1.1 ± 0.8 |
+| the same, precise and stronger | +0.9 ± 0.9 | −0.5 ± 1.3 | −1.9 ± 1.1 |
+| Typhoeus, Arcane, Liino, Kay | −0.8 ± 0.3 | −1.7 ± 0.6 | −1.7 ± 0.8 |
+| Typhoeus, Arcane, Liino, Perlica | −1.4 ± 0.4 | −3.0 ± 0.9 | −2.8 ± 0.7 |
+
+**Decisions:** the battle skills' own query (DisableNormalSkill) isn't compiled: Typhoeus carries its tag all the time in
+the air, and yet her battle skill ends it. The recorded rotation of typhoeus-gilberta lost 9%: its
+floating combo after the fifth attack was such a one.
+
+**Limits:** that a player dashes out of Rossi's skill is inferred, never seen.
 
 ## 2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built
 
@@ -315,25 +363,3 @@ numbers are of three lucks a question, the pairs of them not independent.
 
 **Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
 to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.
-
-## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
-
-**Goal:** close the reports of rounds 134 to 139 and the last backlog, 44 points. What
-the two agents built is in their entries of today;
-[the round's summary](friction-done/2026-12-26-round-140.md) has the causes.
-
-**Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
-part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
-141's. [The new backlog](friction/2026-12-26-backlog-after-round-140.md) has five
-points of one weight each. Four more are about how the old engine places a log, and wait
-for round 138's decision whether that code stays.
-
-**Decisions.**
-
-- A point is in the backlog only if it keeps a wrong number from passing or saves clearly
-  more than it costs. Dropped so: a helper for calling a command from a test, a list of
-  who names a file, a hint about a job's guessed minutes, one test a list.
-- `friction.ts size` leaves points with a "Closed by" line out of its count, and `--split`
-  refuses them. The folder stood at 44 points by the old count and at 25 by the new one.
-
-**Checks:** scripts/friction.ts and documents alone, so no snapshots run.

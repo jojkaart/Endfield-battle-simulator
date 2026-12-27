@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-27: Round 149: Rossi's lock after her battle skill is right; no combo on the frames a tag forbids it](2026-12-27-01-round-149-rossi-s-lock-after-her-battle-skill-is-right-no.md)
 - [2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built](2026-12-26-19-round-148-an-enemy-that-moves-costs-everyone-about-alike-and.md)
 - [2026-12-26: Round 147: checks that say which way, which log and whose build](2026-12-26-18-round-147-checks-that-say-which-way-which-log-and-whose.md)
 - [2026-12-26: Round 146: combos pressed without an icon are the log's dating](2026-12-26-17-round-146-combos-pressed-without-an-icon-are-the-log-s.md)
