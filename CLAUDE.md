@@ -517,8 +517,8 @@ read a changed example by path, test-inputs.ts `--related`'s "by path"
 group: tests/team-order); an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`, which keeps
 the best run of the team's rule lists where that deals more
-(`simulate` and `repair` read `<ref>:examples/<file>`, its builds at
-that commit, under scratch/at-files/: an example's earlier version)
+(`simulate`, `repair` and all that take a rules file read
+`<ref>:examples/<file>`, a scenario's builds at that commit too)
 (`--against <ref>`: each moved step at its start at <ref> first,
 through scripts/probes/timing/step-starts.ts and at-commit; `simulate`
 and `repair` take `--assume`; an engine order rule that breaks an
@@ -606,9 +606,9 @@ the list's own fights with other decisions tried along them
 change to which decisions they try is measured with `node
 scripts/probes/planning/rollout-draws.ts`, never by whole searches, which
 chance decides); search
-a list under the player who will play it (`--player casual`; round 85;
-the player notices what there is to see, not rules, noticing.ts: a list
-reworded is worth the same, which a change to the player model checks
+a list under the player who will play it (`--player casual`), a finished
+one with several lucks (`--luck 0,1,2`; round 155); a list reworded is
+worth the same (noticing.ts), which a change to the player model checks
 with `node scripts/probes/player/wordings.ts`; round 93);
 `efsim gear-loop <scenario> <rules.json>` plays gear and list in turn
 under a profile (docs/design/gear.md "The gear loop"); `rules --format` (and the
