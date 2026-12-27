@@ -66,6 +66,20 @@ describe("Typhoeus in the air", () => {
     return "frame" in r ? r.frame - begun.frame : r.error;
   };
 
+  it("she can't take off again before she lands, and not on her fourth attack's frames 45 to 57, where an idle hover ends", () => {
+    const { ctx, attacks } = hover(T);
+    const from = (n: number, at: number) => {
+      const begun = attacks[n - 1] as TimelineState;
+      const r = earliestStart(ctx, { ...advance(ctx, begun, begun.frame + at), sp: 300 }, { operator: T, skill: `${T}_normal_skill_floating_start`, at: begun.frame + at });
+      return "frame" in r ? r.frame - begun.frame : r.error.replace(/: .*/, "");
+    };
+    // Left alone she comes down: the landing begins 49 or 50 frames after an attack and lets go of her 25 later.
+    expect([from(1, 10), from(2, 10), from(3, 10)]).toEqual([74, 74, 75]);
+    expect([from(4, 46), from(4, 60)]).toEqual([57, 60]);
+    expect(from(5, 20)).toMatch(/isn't available/);
+    expect(from(5, 24)).toBe(24);
+  });
+
   it("her fourth attack lets no combo start on its frames 45 to 57; her fifth none on its first 20, only while she is controlled", () => {
     expect(data.skills[`${T}_floating_attack5`]?.timing?.channels).toEqual([{ from: 0, to: 20, cantCastSkill: false, cantSwitch: false, forbids: ["combo"], whileControlled: true }]);
     const own = hover(T);

@@ -47,7 +47,7 @@ export interface SkillDilation {
 }
 
 /** The kinds of skill the game has a query of GameplayTagPredefineTable for: under a tag of it an operator casts none. */
-const FORBIDDING_QUERIES = { combo: "DisableCastComboSkill" } as const satisfies Partial<Record<SkillType, string>>;
+const FORBIDDING_QUERIES = { battle: "DisableNormalSkill", combo: "DisableCastComboSkill" } as const satisfies Partial<Record<SkillType, string>>;
 
 /** The tags of such a query, by version. */
 const queryTags = versionCache<string, ReadonlySet<number>>();
