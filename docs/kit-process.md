@@ -44,6 +44,20 @@ seen only in a measure. `npm run lint:changed` prints a changed kit file's
 game buffs whose appliers changed (`node scripts/kit-appliers.ts [base]`;
 `--show <kit file>` lists every game buff's appliers).
 
+**A mark of a hit or a trigger changed or taken out** (`launch`, `world`,
+`travels`, `enemyDelay`, `events`, `frames`). packages/logs reads it to place
+a log's hits, which no kit test sees either: `node scripts/cli-ab.ts <ref>
+--placement --summary` names the logs and the operators it moves, in a minute
+and without the lock. A comparison of the compiled kits shows a field that
+goes as gone, never leaves it out (round 134, Tangtang's waterspouts: six
+logs worse, seen only in a whole measure).
+
+**An exception a log argues for** first holds that cast's placed start
+against the buffs it gives itself, which the log lists to the millisecond:
+a cast with no hit of its own before a cut starts at its log event, which can
+be late (round 134, Arcane's combo cut by her ultimate: 11 frames;
+docs/open-problems.md "Three combos placed about 11 frames late").
+
 **A trigger's actions moved or merged.** Which firings moved is a trace at
 both commits, before the measured number is read: `node scripts/cli-ab.ts
 <ref> -- zmdlogs replay <fixture> --trace-trigger <owner:id> [--assume

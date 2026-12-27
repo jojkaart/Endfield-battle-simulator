@@ -456,6 +456,13 @@ describe("friction.ts size", () => {
     expect(refused.text).toContain('A: r.md point 1 is closed: "Closed by round 9 A, abc1234: as suggested."');
   });
 
+  it("counts a point closed whose line begins in bold, and one closed in part whose rest is declined", () => {
+    const closing = ["- **Closed by** round 9, abc1234: done.", "- **Closed by round 9 A**: built, and taken out.", "- **Closed by** x, abc1234, in part: a. The rest is", "- **Closed by** x, abc1234, in part: a."];
+    const text = closing.map((line, i) => `## ${i + 1}. P\n\n- **Files:** a.ts\n${line}${i === 2 ? "\n  declined." : ""}\n`).join("\n");
+    expect(sizeReport([{ name: "r.md", text }])).toContain("1 point   r.md (closed, not counted: 1, 2, 3)");
+    expect(splitReport([{ name: "r.md", text }], [["A", ["r.2"]]]).text).toContain('is closed: "Closed by round 9 A: built, and taken out."');
+  });
+
   it("weighs a split per agent and refuses one over its ceiling", () => {
     const tools = { name: "2026-12-06-round-9-tools.md", text: Array.from({ length: 6 }, (_, i) => `## ${i + 1}. P\n- **Files:** scripts/x.ts.`).join("\n") };
     const views = { name: "2026-12-06-round-9-views.md", text: ["## 1. A record", "- **Files:** packages/engine/src/timeline/state.ts.", "## 2. B", "- **Files:** packages/logs/src/y.ts."].join("\n") };

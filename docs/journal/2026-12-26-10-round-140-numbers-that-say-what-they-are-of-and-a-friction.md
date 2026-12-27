@@ -6,7 +6,7 @@ the two agents built is in their entries of today;
 
 **Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
 part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
-141's. [The new backlog](../friction/2026-12-26-backlog-after-round-140.md) has five
+141's. [The new backlog](../friction-done/2026-12-26-backlog-after-round-140.md) has five
 points of one weight each. Four more are about how the old engine places a log, and wait
 for round 138's decision whether that code stays.
 

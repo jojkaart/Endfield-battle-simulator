@@ -25,6 +25,9 @@ differ and checking that two old faults are found.
   also tells a known difference from a new one, which is what these fights are for. If the made-up kits are left as they
   are from now on, only the key's line is worth having.
 
+Closed by round 152, 96c6e780: as suggested. It names the noted cause of 14 of the 17 seeds entered; the other three have
+none that is a member of a kit.
+
 ## 2. `lean.ts break` can't say whether the made-up kits' hits find a fault
 
 - **What happened:** the point I was closing asked to put two faults back with `break`. The fights that could notice them
@@ -38,3 +41,10 @@ differ and checking that two old faults are found.
 - **Files:** scripts/lean-break.ts, scripts/lean.ts (the usage lines), tests/lean-tools.test.ts
 - **Why it helps:** "would the made-up kits have found this?" is asked whenever a review finds a fault of the core by hand,
   as in round 142. It is a small thing: without it, a script of 30 lines each time.
+
+Closed by round 152, a3a2a0f1: as suggested.
+
+## Outcome (round 152)
+
+- 1 (`random --made-up` shows how a seed differs, not why): done (96c6e780): the known difference and the key
+- 2 (`lean.ts break` can't say whether the made-up kits' hits find a fault): done (a3a2a0f1): `--tests` takes tests/slow/ files

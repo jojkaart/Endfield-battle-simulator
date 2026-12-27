@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { diskCommit } from "./helpers/disk.ts";
-import { adoptTried, editsAt, newSource, parseTried, rebasedHeader, refreshFromCommits, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs, withoutEntry } from "../scripts/tried.ts";
+import { adoptTried, editsAt, newDiff, newSource, parseTried, rebasedHeader, refreshFromCommits, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs, withoutEntry } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
   const diffs = triedDiffs();
@@ -26,7 +26,6 @@ describe("scripts/tried.ts", () => {
   it("takes a committed change with --commits <base>..<ref>, its Base the base", () => {
     const ids: Record<string, string> = { HEAD: "h".repeat(40), abc: "a".repeat(40), def: "d".repeat(40) };
     const r = (ref: string) => ids[ref] ?? `?${ref}`;
-    expect(newSource(undefined, r)).toEqual({ diffArgs: ["diff"], base: ids["HEAD"] });
     expect(newSource("abc..def", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["def"]], base: ids["abc"] });
     expect(newSource("abc..", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["HEAD"]], base: ids["abc"] });
     expect(() => newSource("abc", r)).toThrow(/<base>\.\.<ref>/);
@@ -36,6 +35,29 @@ describe("scripts/tried.ts", () => {
     const help = readFileSync(new URL("../scripts/tried.ts", import.meta.url), "utf8");
     expect(help).toMatch(/a held-back change, committed in <x> and\n\/\/ {5}reverted since, is `--commits HEAD\.\.<x>`/);
     expect(help).toMatch(/refresh <diff> --commits HEAD\.\.<the commit that had it>/);
+  });
+
+  // Round 152 (round 147 A's hand-back): files staged or not yet known to git were left out without a word.
+  it("takes the working tree's change with its new and its staged files, and refuses paths without one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tried-new-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+    try {
+      git("init", "-q");
+      git("config", "user.email", "t@example.invalid");
+      git("config", "user.name", "t");
+      for (const name of ["edited", "staged", "same"]) writeFileSync(join(dir, `${name}.ts`), "1\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      for (const name of ["edited", "staged", "new", "other"]) writeFileSync(join(dir, `${name}.ts`), "2\n");
+      git("add", "staged.ts");
+      const { diff, base } = newDiff({}, ["edited.ts", "staged.ts", "new.ts"], dir);
+      expect(diff.match(/^diff --git a\/\S+/gm)?.map((line) => line.slice("diff --git a/".length))).toEqual(["edited.ts", "new.ts", "staged.ts"]);
+      expect(base).toBe(git("rev-parse", "HEAD").trim());
+      expect(git("status", "--porcelain")).toBe(" M edited.ts\nM  staged.ts\n?? new.ts\n?? other.ts\n");
+      expect(() => newDiff({}, ["same.ts"], dir)).toThrow(/as HEAD at same\.ts/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   // Round 34 (the round-36-error-kinds report point 2): a constant's value as a diff, without editing the tree.

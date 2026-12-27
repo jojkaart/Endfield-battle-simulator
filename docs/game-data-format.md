@@ -102,7 +102,12 @@ ability-entity (`*_abilityentity`) skills do exist as SkillData files.
   value fields as `key k (default v)`, the enums below named.
 - `efsim gamedata who <id>`: every file that names a buff or skill id,
   with the action around it (`CreateBuffAction`, `FinishBuffAction`, a
-  check) and its buff event or frame: "who creates buff X" in one command.
+  check), its buff event or frame and the checks before it: "who creates
+  buff X" in one command. `who <query>`, a query of
+  GameplayTagPredefineTable (`DisableNormalSkill`: no battle skill under a
+  tag of it): every skill, buff and entity that gives a tag of it, on which
+  frames, to whom and behind which checks; `who -- <tag>` names the queries
+  the tag is in (round 152).
 - The enum names it prints come from `ENUMS` in packages/cli/src/gamedata.ts;
   keep it in step with the table below (a `?` marks an inferred reading).
 

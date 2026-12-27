@@ -67,3 +67,9 @@ Three points, by what they cost me.
   nothing to take back out of the tree.
 - The reviewers' scripts left in a folder: their numbers could be run again and the two ablations told apart.
 - `lean.ts break` found a call that did nothing on the last day.
+
+## Outcome (round 152)
+
+- 1 (Nothing shows when a check is fed the answer it is checked against): done by round 147 (bb74d31f)
+- 2 (A new entry of the core's border is judged only by the last premerge): done by round 147 (22c7f8f0)
+- 3 (`lean.ts same` calls every fight different when the core's state gets a new field): done by round 147 (8dac7bda)

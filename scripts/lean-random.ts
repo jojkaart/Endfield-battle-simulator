@@ -197,14 +197,16 @@ interface ManyFights {
   readonly play: (seed: number) => PlayedFight | undefined;
   /** What a fight that differs is made of. */
   readonly show: (seed: number) => void;
+  /** The known difference without which it is equal, if there is one: such a fight isn't shown, but still has to be judged. */
+  readonly known?: (seed: number) => string | undefined;
   readonly meant?: Meant | undefined;
 }
 
 /** Plays each seed, and says at the end which differ and what the fights had; whether only the meant ones do, as meant, and all of them. */
-export function playSeeds(seeds: readonly number[], { play, show, meant = {} }: ManyFights, say: (line: string) => void): boolean {
+export function playSeeds(seeds: readonly number[], { play, show, known, meant = {} }: ManyFights, say: (line: string) => void): boolean {
   const counts = new Map<string, number>();
   const [differing, unmeant]: [number[], number[]] = [[], []];
-  let refused = 0;
+  let [refused, shown] = [0, 0];
   for (const seed of seeds) {
     const played = play(seed);
     if (!played) {
@@ -221,8 +223,10 @@ export function playSeeds(seeds: readonly number[], { play, show, meant = {} }: 
       say(`seed ${seed} differs as meant: ${why}`);
       continue;
     }
-    const isShown = unmeant.push(seed) <= MOST_SHOWN;
-    say(`seed ${seed} DIFFERS${why ? `, and not as meant (${why}): ${key} is ${now} now` : ""}${isShown ? "" : `: ${first.slice(0, 200)}`}`);
+    unmeant.push(seed);
+    const cause = known?.(seed);
+    const isShown = cause === undefined && ++shown <= MOST_SHOWN;
+    say(`seed ${seed} DIFFERS, key ${now}${why ? `, and not as meant (${why}, ${key})` : ""}${cause ? `, but not without what a known difference needs: ${cause}` : isShown ? "" : `: ${first.slice(0, 200)}`}`);
     if (isShown) show(seed);
   }
   const equalNow = seeds.filter((seed) => seed in meant && !differing.includes(seed));

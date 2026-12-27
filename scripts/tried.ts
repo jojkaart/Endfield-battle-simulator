@@ -10,7 +10,7 @@
 //   node scripts/tried.ts index
 //     every diff, the files and functions its hunks touch, and its header's first line.
 //   node scripts/tried.ts new <slug> -- <path…>
-//     writes docs/tried/<today>-<slug>.diff from `git diff -- <path…>` (the working tree against the index), under a
+//     writes docs/tried/<today>-<slug>.diff from the working tree against HEAD there, staged and new files too, under a
 //     header skeleton to fill in (what it does, the measure's lines, why it was dropped, what would make it work)
 //     with a `Base: <commit>` line (HEAD: the commit it applies to; round 25, round 24's own report point 2);
 //     refuses a name that exists (the overwrite of round 19's tail-own-landing.diff) and an empty diff.
@@ -183,16 +183,36 @@ export function headerSkeleton(slug: string, date: string, base?: string): strin
 }
 
 /**
- * Where `tried.ts new` takes its diff: `git diff` of the working tree against the index, Base HEAD; or with `--commits
- * <base>..<ref>`, `git diff <base> <ref>`, Base the base commit (its full id from `resolve`). Two trees, no history:
- * `HEAD..<x>` with <x> an older commit holding a change HEAD reverted is the held-back change, Base HEAD.
+ * The git command of a `<base>..<ref>`'s diff, `git diff <base> <ref>`, Base the base commit (its full id from `resolve`).
+ * Two trees, no history: `HEAD..<x>` with <x> an older commit holding a change HEAD reverted is the held-back change,
+ * Base HEAD.
  */
-export function newSource(commits: string | undefined, resolveRef: (ref: string) => string): { readonly diffArgs: readonly string[]; readonly base: string } {
-  if (commits === undefined) return { diffArgs: ["diff"], base: resolveRef("HEAD") };
+export function newSource(commits: string, resolveRef: (ref: string) => string): { readonly diffArgs: readonly string[]; readonly base: string } {
   const m = /^([^.\s]+)\.\.([^.\s]*)$/.exec(commits);
   if (!m) throw new Error(`--commits takes <base>..<ref> (got ${commits})`);
   const [base, ref] = [m[1] as string, m[2] || "HEAD"];
   return { diffArgs: ["diff", resolveRef(base), resolveRef(ref)], base: resolveRef(base) };
+}
+
+const commitIn = (root: string) => (ref: string): string => {
+  const x = spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: root, encoding: "utf8" });
+  if (x.status !== 0) throw new Error(`no commit ${ref}`);
+  return x.stdout.trim();
+};
+
+/**
+ * What `tried.ts new` keeps of some paths: the commits' change, or that of a tree against its HEAD (`copy`'s, else `root`'s
+ * own), as a snapshot of it has it: a file git doesn't know yet, and one only staged, is part of the change.
+ */
+export function newDiff({ commits, copy }: { readonly commits?: string | undefined; readonly copy?: string | undefined }, paths: readonly string[], root = ROOT): { readonly diff: string; readonly base: string } {
+  if (copy !== undefined && commits !== undefined) throw new Error("tried new --from-copy takes the diff from the copy: not with --commits");
+  const made = commits === undefined ? snapshotCommit(copy === undefined ? root : resolve(copy), { quiet: true }) : undefined;
+  const { diffArgs, base } = newSource(made ? `${made.head}..${made.commit}` : (commits as string), commitIn(root));
+  const r = spawnSync("git", [...diffArgs, "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
+  if (r.stdout.trim()) return { diff: r.stdout, base };
+  if (commits !== undefined || copy !== undefined) throw new Error(`git ${diffArgs.join(" ")} -- ${paths.join(" ")} is empty: nothing to keep`);
+  throw new Error(`the working tree is as HEAD at ${paths.join(", ")} (or git ignores it): nothing to keep (a change already committed is kept with --commits <base>..<ref>, its Base the base; one committed and reverted since, with --commits HEAD..<the commit that had it>)`);
 }
 
 /** A tried diff's base commit (its header's `Base: <commit>` line), or undefined (a diff kept before round 25). */
@@ -324,12 +344,7 @@ export function refreshFromCommits(file: string, commits: string, root = ROOT): 
   const { header, diff } = splitTried(text);
   if (!diff) throw new Error(`${file}: no diff after its header`);
   const paths = [...parseTried(file, text).files.keys()];
-  const resolveRef = (ref: string) => {
-    const x = spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: root, encoding: "utf8" });
-    if (x.status !== 0) throw new Error(`no commit ${ref}`);
-    return x.stdout.trim();
-  };
-  const src = newSource(commits, resolveRef);
+  const src = newSource(commits, commitIn(root));
   const r = spawnSync("git", [...src.diffArgs, "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
   if (!r.stdout.trim()) throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: the commits don't hold the diff's change (its paths: ${paths.join(", ")})`);
@@ -411,11 +426,7 @@ function main(argv: readonly string[]): number {
     const date = new Date().toISOString().slice(0, 10);
     const file = join(TRIED_DIR, `${date}-${slug}.diff`);
     if (existsSync(file)) throw new Error(`docs/tried/${date}-${slug}.diff exists (another round's?): pick another slug; never overwrite a tried diff`);
-    const resolveRef = (ref: string) => {
-      const x = spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
-      if (x.status !== 0) throw new Error(`no commit ${ref}`);
-      return x.stdout.trim();
-    };
+    const resolveRef = commitIn(ROOT);
     if (kitEdits.length) {
       const base = resolveRef(optionValues(before, "--at")[0] ?? "HEAD");
       writeFileSync(file, headerSkeleton(slug, date, base) + kitEditsAt(kitEdits, base), { flag: "wx" });
@@ -434,16 +445,8 @@ function main(argv: readonly string[]): number {
       process.stdout.write(`wrote docs/tried/${date}-${slug}.diff (${sets.join(", ")} on ${base.slice(0, 7)}): fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
       return 0;
     }
-    if (copy !== undefined && ci >= 0) throw new Error("tried new --from-copy takes the diff from the copy: not with --commits");
-    const made = copy === undefined ? undefined : snapshotCommit(resolve(copy), { quiet: true });
-    const src = newSource(made ? `${made.head}..${made.commit}` : ci >= 0 ? before[ci + 1] : undefined, resolveRef);
-    const r = spawnSync("git", [...src.diffArgs, "--", ...paths], { cwd: ROOT, encoding: "utf8" });
-    if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
-    if (!r.stdout.trim()) {
-      const committed = ci < 0 && !made ? spawnSync("git", ["diff", "--quiet", "HEAD", "--", ...paths], { cwd: ROOT }).status === 0 : false;
-      throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: nothing to keep${committed ? " (the working tree is clean there: a change already committed is kept with --commits <base>..<ref>, its Base the base; one committed and reverted since, with --commits HEAD..<the commit that had it>)" : ""}`);
-    }
-    writeFileSync(file, headerSkeleton(slug, date, src.base || undefined) + r.stdout, { flag: "wx" });
+    const { diff, base } = newDiff({ commits: ci >= 0 ? before[ci + 1] : undefined, copy }, paths);
+    writeFileSync(file, headerSkeleton(slug, date, base) + diff, { flag: "wx" });
     process.stdout.write(`wrote docs/tried/${date}-${slug}.diff: fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
     return 0;
   }

@@ -56,3 +56,8 @@ Two points, by what they cost me.
 
 - `lean.ts same --against` round 142's core gave a second case for that fix, from a change I hadn't made.
 - Premerge ran only the test files whose inputs had changed: 217 of 429, and 11 of the 24 slow ones.
+
+## Outcome (round 152)
+
+- 1 (A change to the CLI or the lean core makes every kept answer of the logs stale): done by round 150 (1b399815)
+- 2 (CLAUDE.md takes a large part of an agent's context, and comes back after each summary): done by the lead, with the owner's yes

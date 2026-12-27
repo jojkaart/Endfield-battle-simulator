@@ -366,13 +366,14 @@ export function madeUp(seed: number, about: About): MadeUp {
 const WORTH = "what a buff is worth is read as it is given, after what the triggers before it on the same event did";
 const EACH_ELEMENT = "an infliction of the enemy's element is tried for each element in turn, after what the one before set off";
 const BEHIND = "not judged yet: which skill is behind what a teammate's trigger set off";
+const TOO_SOON = "a combo pressed before its cooldown is over";
+const OVER_ALREADY = "a combo window for as long as a buff that is over already";
 const BREAKING = "not judged yet: whether the hit that empties the Stagger bar has its reaction meet a Staggered enemy";
 /**
  * The fights of seeds 1 to 2000 that differ by something of docs/design/lean-core.md's "Meant differences" (the ones not
  * judged yet are at its end) or "Changes on their way", each with `keyOf` its differences: any other is an error. A change
  * of what draws the fights deals the seeds anew, but for a new option (lean-made-up-options.ts), which changes one in ten.
- * To judge one: take what the smallest kit shows (a buff's worth, `fromKinds`, an element) out of the whole kits. If the
- * two are equal without it, that was all.
+ * `random` names the known difference of a new one (`TAKEN_OUT`) and its key; another seed is a finding until it is judged.
  */
 const MEANT: Partial<Record<About, Meant>> = {
   hits: { 1929: [BREAKING, "ea8984eb"] },
@@ -383,7 +384,7 @@ const MEANT: Partial<Record<About, Meant>> = {
     291: [WORTH, "29b46d7c"],
     436: [WORTH, "2a04af42"],
     545: [WORTH, "62f05356"],
-    1132: ["a combo pressed before its cooldown is over", "0e3ce9d6"],
+    1132: [TOO_SOON, "0e3ce9d6"],
     1242: [WORTH, "1d4180c2"],
     1247: [BEHIND, "cd42dcf4"],
     1504: [WORTH, "12b3a740"],
@@ -393,12 +394,40 @@ const MEANT: Partial<Record<About, Meant>> = {
     1929: [BREAKING, "ea8984eb"],
   },
   paths: {
-    749: ["a combo window for as long as a buff that is over already", "2fe6e173"],
+    749: [OVER_ALREADY, "2fe6e173"],
     1751: ["SP below nothing", "ef7115ea"],
   },
 };
 
-/** Plays the fight of each seed; one that differs is shown as small as it can be. */
+/**
+ * What a known difference can't be met without, for each a kit's member as it is without that. Two engines that play a
+ * fight's whole kits alike once it is taken out differed by nothing else.
+ */
+const TAKEN_OUT: readonly (readonly [why: string, member: (key: string, value: unknown) => unknown])[] = [
+  [WORTH, (key, value) => (key === "value" && isObject(value) && Array.isArray(value["sum"]) && JSON.stringify(value).includes("enemy") ? (value["sum"][0] as unknown) : value)],
+  [EACH_ELEMENT, (key, value) => (key === "element" && value === "enemy" ? "fire" : value)],
+  [BEHIND, (key, value) => (key === "fromKinds" ? undefined : value)],
+  [OVER_ALREADY, (key, value) => (key === "whileBuff" ? undefined : value)],
+  [TOO_SOON, (_key, value) => (isObject(value) && value["kind"] === "cooldown" ? { kind: "clearEnergy" } : value)],
+];
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+/** The known difference, or the two, by which alone the engines differ over a seed's fight; undefined: another. */
+export function knownDifference(seed: number, about: About): string | undefined {
+  const made = madeUp(seed, about);
+  const sets = [...TAKEN_OUT.map((one) => [one]), ...TAKEN_OUT.flatMap((one, i) => TAKEN_OUT.slice(i + 1).map((other) => [one, other]))];
+  const whole = JSON.stringify(made.kits);
+  const found = sets.find((taken) => {
+    const texts = taken.map(([, member]) => JSON.stringify(made.kits, member));
+    // One that the kits don't have explains nothing, alone or in a pair.
+    if (texts.includes(whole)) return false;
+    const kits = taken.reduce((left, [, member]) => JSON.parse(JSON.stringify(left, member)) as MadeUp["kits"], made.kits);
+    return playedOf({ ...made, kits })?.problems.length === 0;
+  });
+  return found?.map(([why]) => why).join("; ");
+}
+
+/** Plays the fight of each seed; one that differs otherwise than known is shown as small as it can be. */
 export function playMadeUp(seeds: readonly number[], about: About, say: (line: string) => void): boolean {
   const show = (seed: number) => {
     const made = madeUp(seed, about);
@@ -408,5 +437,5 @@ export function playMadeUp(seeds: readonly number[], about: About, say: (line: s
     for (const [name, kit] of Object.entries(kits)) for (const [part, what] of Object.entries(kit)) if (Object.keys(what as object).length > 0) say(`  ${name} ${part}: ${JSON.stringify(what)}`);
     for (const problem of (playedOf(small)?.problems ?? []).slice(0, 3)) say(`  ${problem}`);
   };
-  return playSeeds(seeds, { play: (seed) => playedOf(madeUp(seed, about)), show, meant: MEANT[about] }, say);
+  return playSeeds(seeds, { play: (seed) => playedOf(madeUp(seed, about)), show, known: (seed) => knownDifference(seed, about), meant: MEANT[about] }, say);
 }

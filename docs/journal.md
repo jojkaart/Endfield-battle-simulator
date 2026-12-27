@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 512 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 513 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -72,6 +72,34 @@ player could.
 
 **Limits:** "how good is the best list" stays a matter of luck, up to 10% at 0.3 s; the finished lists were the start of
 most searches. `si-mimino-rossi-endmin`'s own page table over the roster is round 80's except the four rows above.
+
+## 2026-12-27: Round 152: the tools say why, and a friction backlog that is empty
+
+**Goal:** the open points of the reports of rounds 147 A, 149 and 150, one of a hand-back, and the paperwork of the reports since
+round 140. No number changes: no kit, engine rule, rule list or search.
+
+**Done:**
+
+- **Lists out of a comparison of searches**: `guided-ab.ts --found` plays each different final list against today's and
+  its `-stronger` on fresh seeds and writes the better ones. `--before` compares a stage at a search's end with the same
+  search without it, one side searched in place of two.
+- **`efsim gamedata who DisableNormalSkill`**: what gives a tag of one of the game's queries, by operator, with the frames,
+  to whom and behind which checks. Every line of `who` now says those checks, and an action that is switched off.
+- **`lean.ts random --made-up` names the known difference** a new seed comes of, and the key its entry needs. The seed stays
+  a failure until someone enters it. `lean.ts break --tests` takes the slow suite's files.
+- **`tried.ts new` keeps new and staged files too**: it left them out without a word.
+- **`friction.ts size` counted 14 closed points as open**, those whose "Closed by" is in bold.
+
+**Decisions:**
+
+- `playheadOf` keeps its name and gets a comment that names `skillFrameAt`. A new name would have had every pending log
+  replayed, for a function with one reader outside its file.
+- Of the four points about the old engine's replay two are parked. The other two are sentences in docs/kit-process.md:
+  which command shows what a changed kit mark moves in the placement, and what to check before a log argues for an
+  exception.
+
+[The summary](friction-done/2026-12-27-round-152.md), [the new backlog](friction/2026-12-27-backlog-after-round-152.md):
+nothing open.
 
 ## 2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays
 
@@ -247,10 +275,10 @@ docs/tried/2026-12-26-walking.diff).
 ## 2026-12-26: Round 147: checks that say which way, which log and whose build
 
 **Goal** (agent B): the points on the checking tools in the reports of
-[round 138](friction/2026-12-26-round-138-an-answer-told-to-its-own-check.md),
-[142](friction/2026-12-26-round-142-a-new-field-hides-what-moved.md) and
-[143](friction/2026-12-26-round-143-moved-casts-with-no-direction.md), and points 2, 3 and 4 of
-[the backlog](friction/2026-12-26-backlog-after-round-140.md). Under each stands how it was closed.
+[round 138](friction-done/2026-12-26-round-138-an-answer-told-to-its-own-check.md),
+[142](friction-done/2026-12-26-round-142-a-new-field-hides-what-moved.md) and
+[143](friction-done/2026-12-26-round-143-moved-casts-with-no-direction.md), and points 2, 3 and 4 of
+[the backlog](friction-done/2026-12-26-backlog-after-round-140.md). Under each stands how it was closed.
 
 **Done.**
 
@@ -340,44 +368,3 @@ no rule list's fight had that. It could only make Rossi and Chen too weak.
   (`node scripts/lean.ts speed --against e3d5b194`: a run ×1.011, 0.965 to 1.060, a landing ×1.011, 0.964 to 1.059).
 - A dead end: a second event for the crit in the core, equal on every example team, apart on made-up kits. The kits made at
   random found it, not the examples.
-
-## 2026-12-26: Round 144: the Typhoeus teams' fast lists by a start made by hand, and three pieces worth farming
-
-Goal: the rotations and the gear of the owner's team (Typhoeus, Arcane, Liino, Kay) and of the one with Perlica,
-searched again under today's rules and today's player. Round 134 had cost their fast lists 2 to 3%.
-
-**The lists** (512 seeds nothing was chosen on, both starts):
-
-| List | Before | After | Complexity |
-|---|---|---|---|
-| Kay, fast reactions | 90,867 | 93,090 (+2.45% ± 0.13) | 68 → 73 |
-| Perlica, fast reactions | 76,923 | 79,159 (+2.91% ± 0.11) | 57 → 53 |
-| Kay, casual and its stronger one | 73,323, 74,472 | the same play | 56 → 53, 62 → 59 |
-| Perlica, casual and its stronger one | 62,140, 63,046 | unchanged | 46, 53 |
-
-- **From the finished lists the search found little** (nothing beside Kay, Perlica's ultimate at once for +1.9%), and from
-  nothing it ended 2 to 5% short at 0.3 s and 5 to 8% short for the casual player.
-- **What helped were changes the search can't find**, put in by hand: beside Kay her ultimate as a rule of its own instead of right behind
-  Liino's (+1.1%; the search has no such edit), beside Perlica two changes that each lose alone and gain together. Two searches from each
-  such form gave the new lists, the other luck one 1 to 1.5% behind. The order of the rules, which I first thought it was, gives nothing. In docs/design/rules.md "How much
-  of it is luck".
-- The new lists are for fast reactions alone: the casual player loses 1.9% (Kay) and 0.9% (Perlica) with them.
-
-**The gear** (`efsim gear-loop`, casual, then single changes paired on 256 fresh seeds, both players): a second Deep Rampart
-Comms and Rift Trekker HVY Gauntlets for Typhoeus, +2.4% in both teams; one Eternal Xiranite Bracing Slab for Arcane, +2.0%
-beside Kay and +1.4% beside Perlica; together +4.6% and +3.8%. The list stays the same on them. Perlica's Qingbo set gains 3.3% for a
-casual player and costs a fast one 2.4%; Kay's and Liino's gear isn't worth changing. What a change must gain to be seen: 0.5% where
-it moves the timing, a hundredth where it doesn't. The examples keep their gear, of which only Arcane's is known to be the owner's; the pages have a section "Gear: what to farm
-next", played live from `build:` lines of their `.forms`, instead of the tables of November and December.
-
-**Arcane in INT mode beside Kay**, the roadmap's open question: −2 to −5%, with their combo and battle skill waiting as in the
-INT list too.
-
-**Decisions.** The casual list asks for "4 Hunting Arrows", one number the player sees, instead of "on the ground and an arrow left", since the
-two play alike (+0.01% ± 0.01). Combos stand on the pages as one rule. A tried casual list 0.6% ahead for three points of
-complexity stayed out.
-
-**Main while I worked:** rounds 138, 143 and 145 moved none of these lists' numbers.
-
-**On the way:** the first searches from nothing were queued as one long job each and had to be stopped and cut smaller; some
-4.2 hours of one thread in all.

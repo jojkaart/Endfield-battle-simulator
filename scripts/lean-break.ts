@@ -40,8 +40,11 @@ export function failedTests({ testResults }: Report): string[] {
   });
 }
 
-/** Tests that play whole teams: what they notice hangs on what the example lists happen to do, which the searches change. */
-const COMPARISONS = /^lean-(comparison|rulefight|tools)\.test\.ts: |^lean-contribution\.test\.ts: on a real team |^lean-tries\.test\.ts: (a branch of |.* know every cue )/;
+/**
+ * Tests that play whole teams: what they notice hangs on what the example lists happen to do, which the searches change; and
+ * the slow suite's, on what a seed happens to draw.
+ */
+const COMPARISONS = /^lean-(comparison|rulefight|tools|builds|same|mutations|random-lists)\.test\.ts: |^lean-contribution\.test\.ts: on a real team |^lean-tries\.test\.ts: (a branch of |.* know every cue )/;
 
 /** What holds a broken place, by the failed tests or whatever else stopped it. */
 export function heldBy(noticed: readonly string[]): "a rule's test" | "a comparison only" | "nothing" | "no test: it didn't run to its end" {
@@ -49,6 +52,15 @@ export function heldBy(noticed: readonly string[]): "a rule's test" | "a compari
   const tests = noticed.filter((by) => /^[\w-]+\.test\.ts: /.test(by));
   if (tests.length === 0) return "no test: it didn't run to its end";
   return tests.every((by) => COMPARISONS.test(by)) ? "a comparison only" : "a rule's test";
+}
+
+/** The vitest runs that test files take: the slow suite's have a config of their own. */
+export function runsOf(tests: readonly string[]): { readonly config: string; readonly files: readonly string[] }[] {
+  const isSlow = (file: string) => file.startsWith("tests/slow/");
+  return [
+    { config: "vitest.config.ts", files: tests.filter((file) => !isSlow(file)) },
+    { config: "vitest.logs.config.ts", files: tests.filter(isSlow) },
+  ].filter(({ files }) => files.length > 0);
 }
 
 /** The rules' tests and the comparisons; the principles' file holds names and sizes, no rule. */
@@ -63,12 +75,14 @@ function noticing(dir: string, tests: readonly string[]): string[] {
   // The other build comes with the test files that load it.
   const built = run("node", ["scripts/lean.ts", "build", "--checked"]);
   if (built.status !== 0) return [`Rust's compiler: ${/^error.*$/m.exec(built.stderr)?.[0] ?? built.stderr.trim()}`];
-  const report = join(dir, "scratch/lean-break.json");
-  const { signal } = run("npx", ["vitest", "run", ...tests, "--reporter=json", `--outputFile=${report}`]);
-  if (signal) return [`no end after ${LIMIT_MS / 60_000} minutes`];
-  const played = JSON.parse(readFileSync(report, "utf8")) as Report;
-  if (played.testResults.length !== tests.length) throw new Error(`vitest ran ${played.testResults.length} of ${tests.join(", ")}: npm test's files alone`);
-  return failedTests(played);
+  return runsOf(tests).flatMap(({ config, files }) => {
+    const report = join(dir, "scratch/lean-break.json");
+    const { signal } = run("npx", ["vitest", "run", "--config", config, ...files, "--reporter=json", `--outputFile=${report}`]);
+    if (signal) return [`no end after ${LIMIT_MS / 60_000} minutes`];
+    const played = JSON.parse(readFileSync(report, "utf8")) as Report;
+    if (played.testResults.length !== files.length) throw new Error(`vitest ran ${played.testResults.length} of ${files.join(", ")}`);
+    return failedTests(played);
+  });
 }
 
 /** Breaks each place (<file.rs>:<line or text>) by itself and runs the tests named, or all; whether a rule's test holds every one. */

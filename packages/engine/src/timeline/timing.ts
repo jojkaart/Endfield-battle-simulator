@@ -340,7 +340,11 @@ function skippedByJumps(st: TimelineState, operator: string, cast: number): (fra
   return (frame) => spans.some((s) => frame > s.at && frame < s.until);
 }
 
-/** An action's playhead at a real frame, in skill frames: real frames since its start plus what its jumps skipped. */
+/**
+ * An action's playhead at a real frame, in skill frames: real frames since its start plus what its jumps skipped. Inside a
+ * stop that isn't the frame its skill is on, as a stop moves the start at once: `skillFrameAt` is what a rule, a view or a
+ * probe asks. takeJump alone wants this one, for how far a hold has put the action behind its jump.
+ */
 export function playheadOf(cur: Acting, frame: number): number {
   return frame - cur.frame + (cur.skips ?? []).filter((k) => k.at <= frame).reduce((t, k) => t + k.length, 0);
 }

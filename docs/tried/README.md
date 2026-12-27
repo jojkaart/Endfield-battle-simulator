@@ -12,7 +12,7 @@ worked, found by reading 80 lines of prose).
   first line; `node scripts/tried.ts index` every diff's files and functions (round 20, the Liino report point 2: a
   tail-cut diff tried hours earlier was derived again and measured twice).
 - **Keep it:** before reverting, `node scripts/tried.ts new <slug> -- <files>` (writes
-  `docs/tried/YYYY-MM-DD-<slug>.diff` from `git diff -- <files>` under a header skeleton; it refuses a name that
+  `docs/tried/YYYY-MM-DD-<slug>.diff` from the working tree against HEAD there (new files too) under a header skeleton; it refuses a name that
   exists: a plain `git diff > …` over another round's file overwrote it once), or copy the `scratch/measure/patches/`
   file a `measure --patch` run made under a new name. Then fill in its header above the first `diff --git` line (git
   apply skips text before it): what it does, the measure it got (the summary's lines, development and hold-out), why

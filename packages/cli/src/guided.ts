@@ -225,6 +225,8 @@ export interface GuidedRound {
   readonly tried: readonly Tried[];
   /** Of a wide round, how many lists it began with. */
   readonly wide?: number;
+  /** For whoever tries out a stage at a search's end to set on its rounds: scripts/probes/planning/guided-ab.ts `--before`. */
+  readonly trial?: true;
   readonly kept: Tried | null;
   /** Candidates that passed too but weren't chosen (another was worth more). */
   readonly alternatives: readonly Tried[];

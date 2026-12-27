@@ -62,3 +62,8 @@ Closed by round 147 A: `gear-loop` ends with the loadout taken apart, a table an
   reason in point 1 came out, after I had written it down; it should have been asked before.
 - `guided-ab.ts --out`: a row as each search ends, so stopped batches lost nothing.
 - The page fill naming each changed rule: the old words were easy to find.
+
+## Outcome (round 152)
+
+- 1 (The guided search stops 1 to 2.5% short of lists that two small changes by hand lead to): dropped by round 147 A: built, measured and taken out, the numbers under it
+- 2 (The gear loop ends with a whole loadout, and "which piece should I farm?" is work by hand): done by round 147 A (packages/cli/src/gearparts.ts)

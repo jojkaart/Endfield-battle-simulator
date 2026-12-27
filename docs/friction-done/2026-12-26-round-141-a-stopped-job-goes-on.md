@@ -59,3 +59,9 @@ Closed by round 145, 3fa7b856: named after a fill and by `--check`, those betwee
 - Every search wrote its row as it ended (`--out <file.jsonl>`), so nothing was lost to stopped jobs, and other mixes of the
   same searches could be worked out later without playing again.
 - After a container restart killed the premerge, the next one took over what had passed and was through in 84 s.
+
+## Outcome (round 152)
+
+- 1 (A job whose with-lock is stopped goes on, without a ticket and with the lock): done by round 145 (92d396a8)
+- 2 (`with-lock --each` can't be told how many of its jobs may run at once): done by round 145 (eb133ca3)
+- 3 (A page ranks teams by gaps that are luck, and a fill doesn't say so): done by round 145 (3fa7b856)

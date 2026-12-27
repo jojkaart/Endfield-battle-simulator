@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { allCases, listOf, spreadLines, tableLines } from "../scripts/probes/planning/guided-ab.ts";
+import { allCases, cpuBefore, endsOf, listOf, spreadLines, tableLines, withBefore } from "../scripts/probes/planning/guided-ab.ts";
 import { trustLines } from "../scripts/probes/planning/slot-shortfall.ts";
 
 const listOfPresses = (presses: number) => ({ opener: Array.from({ length: presses }, () => ({ operator: "a", cast: "battle" as const })), rules: [] });
@@ -40,6 +40,30 @@ describe("guided-ab", () => {
     expect(lines[4]).toBe("all 2: spread 1.63, of worth 0.82; two ends of one search are 0.0 apart in half of 4 pairs, over 4.0 in a tenth, at most 4.0");
     expect(lines.slice(6).join("\n")).toMatch(/^The quick searches.*\n.*\na, tight, tree +2 +100 +14\.14 .*\nall 1: spread 14\.14/);
     expect(lines.join("\n")).not.toContain("alone");
+  });
+
+  it("pairs a search with itself without the stage on trial, one that never came to it with the same", () => {
+    const row = (name: string, before?: { cpu: number; final: readonly number[]; list: ReturnType<typeof listOfPresses>; kept: readonly string[] }) => ({ case: name, player: "tight", side: "tree", cpu: 10, fights: 1, kept: ["near: it"], input: [100, 100], final: [110, 110], given: listOfPresses(1), list: listOfPresses(1), ...(before && { before }) });
+    const lines = tableLines(withBefore([row("a", { cpu: 8, final: [100, 100], list: listOfPresses(1), kept: [] }), row("b")]));
+    expect(lines[0]).toContain("tree against before");
+    expect(lines[4]).toMatch(/^mean of 2: 5\.00 .*CPU 18 s against 20 s$/);
+    expect(lines).toContain("  a, tight, before: nothing");
+    expect(() => withBefore([row("b")])).toThrow("on trial");
+  });
+
+  it("counts a round's CPU from the end of the one before it, in the last of the searches in a row", () => {
+    const said = [["round 1: rollouts", 1], ["round 1: kept", 2], ["round 2: rollouts", 3], ["round 2: nothing", 4], ["start", 5], ["round 2: rollouts", 7], ["round 2: 9 candidates", 8], ["round 12: rollouts", 9]] as const;
+    expect([cpuBefore(said, 2), cpuBefore(said, 12), cpuBefore(said, 1)]).toEqual([5, 8, 0]);
+  });
+
+  it("takes each list the rows end with once, by the team's list and the player, whatever the searches began with", () => {
+    const row = (name: string, player: string, luck: number, presses: number, words: string) => ({ case: name, player, side: "tree", luck, list: { ...listOfPresses(presses), description: words } });
+    const ends = endsOf([row("a", "tight", 0, 1, "one"), row("a", "tight", 1, 1, "the same in other words"), row("a from nothing", "tight", 2, 2, ""), row("a weak", "tight", 0, 1, ""), row("a", "casual", 0, 1, ""), row("a-casual", "casual", 0, 1, "")]);
+    expect(ends.map(({ name, player, ends }) => [name, player, ends.map(({ whose, list }) => [whose, list.opener.length])])).toEqual([
+      ["a", "tight", [["tree 0, tree 1, weak tree 0", 1], ["from nothing tree 2", 2]]],
+      ["a", "casual", [["tree 0", 1]]],
+      ["a-casual", "casual", [["tree 0", 1]]],
+    ]);
   });
 });
 

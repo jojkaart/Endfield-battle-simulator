@@ -1,10 +1,10 @@
 ## 2026-12-26: Round 147: checks that say which way, which log and whose build
 
 **Goal** (agent B): the points on the checking tools in the reports of
-[round 138](../friction/2026-12-26-round-138-an-answer-told-to-its-own-check.md),
-[142](../friction/2026-12-26-round-142-a-new-field-hides-what-moved.md) and
-[143](../friction/2026-12-26-round-143-moved-casts-with-no-direction.md), and points 2, 3 and 4 of
-[the backlog](../friction/2026-12-26-backlog-after-round-140.md). Under each stands how it was closed.
+[round 138](../friction-done/2026-12-26-round-138-an-answer-told-to-its-own-check.md),
+[142](../friction-done/2026-12-26-round-142-a-new-field-hides-what-moved.md) and
+[143](../friction-done/2026-12-26-round-143-moved-casts-with-no-direction.md), and points 2, 3 and 4 of
+[the backlog](../friction-done/2026-12-26-backlog-after-round-140.md). Under each stands how it was closed.
 
 **Done.**
 
