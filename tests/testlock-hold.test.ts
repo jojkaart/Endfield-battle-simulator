@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pastBudget, stepExpectedMs, table, verdictOf, holdLabel, type Outcome, type StepPlan, STEPS } from "../scripts/premerge.ts";
 import { PARTIAL } from "../scripts/done-line.ts";
 import { eachCommands, runEach } from "../scripts/lock-each.ts";
@@ -190,6 +190,20 @@ await doneJob("test-hold", undefined, async (run, register) => { await holdLock(
     expect(await runEach({ ...each, commands: [commands[0] as string[], ["node", "slow.ts"]], from: 2, name: "recorded", budgetMs: 20 * MIN })).toEqual({ failed: 0, left: 1 });
     expect(existsSync(join(dir, "logs/recorded-2.log"))).toBe(false);
     await expect(runEach({ ...each, from: 3 })).rejects.toThrow(/--from 3: the file holds 2/);
+  }, testTimeout(60_000));
+
+  // Round 154: "line 2 expected ~13 min", after line 1 had taken 70.
+  it("with-lock --each says how many lines have time, and stops by the longer of what was expected and what a line took, naming that one", async () => {
+    const said: string[] = [];
+    vi.spyOn(process.stderr, "write").mockImplementation((text) => said.push(String(text)) > 0);
+    const slow = [process.execPath, "-e", "setTimeout(() => {}, 4000)"];
+    await runEach({ commands: [slow, slow], name: "slow", options: ["--kind", "single"], outDir: join(dir, "logs"), pollMs: 100, lanes: 1, expected: 1, budgetMs: 6500 });
+    expect(said.join("")).toMatch(/line 2 no longer fits in .* \(a line of this file took .*\): the same call/);
+    expect(said.join("")).not.toContain("has time for");
+    said.length = 0;
+    await runEach({ commands: [slow, slow, slow], from: 2, name: "early", options: [], outDir: join(dir, "logs"), pollMs: 100, expected: 40 * MIN, budgetMs: 30 * MIN });
+    vi.restoreAllMocks();
+    expect(said.join("")).toMatch(/one lane has time for 0 of the 2 line\(s\) in 30 min\n.*lines 2-3 no longer fit in 30 min \(line 2 expected ~40 min\)/);
   }, testTimeout(60_000));
 
   it("with-lock --each runs no more lines at once than --lanes allows, where more would get a turn", async () => {

@@ -1149,7 +1149,8 @@ complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
 a list 48 points plainer, and her row plays what it began with.
 
 **Its cost** is in its usage (`efsim slot`), and what a run's searches took, by
-row, under its table. The two more searches of a close row are most of it, and
+row, under its table. A sweep over the whole roster took 63 to 91 minutes in round 154: one a call and lane of
+`with-lock --each`. The two more searches of a close row are most of it, and
 worth it: on Ink Melt (tight) Gilberta was 8.9% behind Wulfgard after two and is
 1.5% ahead after four. It takes no lock. Each list found is written as it comes
 to `--out`, and beside it (`.search.json`) what the search began with and its

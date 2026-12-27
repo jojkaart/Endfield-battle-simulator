@@ -115,6 +115,8 @@ describe("the short lane", () => {
     expect(waitingFor(order, mine).map((t) => t.pid)).toEqual([1, 2]);
     expect(estimateWait(order, mine, history, 5 * MIN)).toBe(15 * MIN + 15 * MIN);
     expect(jobLabel(["node", "packages/cli/src/main.ts", "rules", "x.json"])).toBe("efsim rules");
+    const slot = ["npm", "run", "-s", "efsim", "--", "slot", "x.json", "y.json", "--slot", "Si"];
+    expect([slot, [...slot, "--with", "Liino"]].map(jobLabel)).toEqual(["efsim slot", "efsim slot --with"]);
     // Round 25: premerge's two steps apart, so each has its own estimate.
     expect(jobLabel(["npx", "vitest", "run", "--config", "vitest.logs.config.ts"])).toBe("vitest logs");
     expect(jobLabel(["npx", "vitest", "run", "--reporter=default"])).toBe("vitest");
