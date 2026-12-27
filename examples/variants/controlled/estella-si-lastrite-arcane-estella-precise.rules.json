@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "Estella, Si, Last Rite, Arcane with Estella controlled, for the player with fast reactions (docs/teams/estella-si-akekuri-arcane.md \"With Last Rite in Akekuri's slot\"). Play it with `efsim rules examples/variants/estella-si-lastrite-arcane.scenario.json <this file> --controlled-variant Estella`. Round 156 (2026-12-27): the best of three lucks. The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Arcane", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Last Rite", "cast": "battle"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"infliction": {"element": "cryo"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}}
+  ]
+}

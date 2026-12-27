@@ -1,16 +1,14 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Estella's team with Last Rite in Akekuri's slot, for the player with fast reactions (docs/teams/estella-si-akekuri-arcane.md \"Who fits the slots\"). Round 154 (2026-12-27): the best of efsim slot's lists and one more search. The numbers are on the page. The example checks pass.",
-  "opener": [{"operator": "Arcane", "cast": "ultimate"}],
+  "description": "Estella's team with Last Rite in Akekuri's slot, for the player with fast reactions, Last Rite controlled (docs/teams/estella-si-akekuri-arcane.md \"With Last Rite in Akekuri's slot\"). Round 156 (2026-12-27): the casual list and one rule more, Last Rite's battle skill when the combo lights up below 150 SP. The numbers are on the page. The example checks pass.",
+  "opener": [],
   "rules": [
-    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
-    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Estella", "cast": "battle"}},
-    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
-    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
-    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Last Rite", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Last Rite", "cast": "battle"}]},
+    {"when": {"sp": {"atLeast": 200}}, "do": [{"operator": "Last Rite", "cast": "battle"}, {"operator": "Estella", "cast": "battle"}]},
+    {"when": {"all": [{"sp": {"below": 150}}, {"combo": "Last Rite"}]}, "do": {"operator": "Last Rite", "cast": "battle"}},
+    {"when": {"combo": "Last Rite"}, "do": [{"operator": "Last Rite", "cast": "combo"}, {"operator": "Si", "cast": "combo"}, {"operator": "Last Rite", "cast": "ultimate"}]},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}}
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Estella", "cast": "ultimate"}]}
   ]
 }

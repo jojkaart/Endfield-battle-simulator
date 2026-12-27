@@ -1,7 +1,62 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Estella's team with Last Rite in Akekuri's slot (docs/teams/estella-si-akekuri-arcane.md \"Who fits the slots\"); Last Rite's weapon and gear are ours, not the owner's: P0, the signature weapon at 9/9/4, Tide Surge and the LYNX Slab. Full ultimate energy at the start. For rule lists only: no timeline rotation.",
+  "description": "Estella's team with Last Rite in Akekuri's slot (docs/teams/estella-si-akekuri-arcane.md \"With Last Rite in Akekuri's slot\"). Arcane in slot 1 and Last Rite controlled, each worth more than what stood here before (round 156). Last Rite's weapon and gear are ours, not the owner's: P0, the signature weapon at 9/9/4, Tide Surge and the LYNX Slab, which round 156's gear loops looked at again and kept. Full ultimate energy at the start. For rule lists only: no timeline rotation.",
   "team": [
+    {
+      "operator": "chr_0032_lizhiyan",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_funnel_0016",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_usp02_body_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_hand_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_edc_03",
+          "artifice": [
+            3,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_edc_03",
+          "artifice": [
+            3,
+            0,
+            3
+          ]
+        }
+      ]
+    },
     {
       "operator": "chr_0026_lastrite",
       "level": 90,
@@ -166,73 +221,18 @@
           ]
         }
       ]
-    },
-    {
-      "operator": "chr_0032_lizhiyan",
-      "level": 90,
-      "promotion": 4,
-      "potential": 0,
-      "skillLevels": {
-        "basic": 12,
-        "battle": 12,
-        "combo": 12,
-        "ultimate": 12
-      },
-      "weapon": {
-        "id": "wpn_funnel_0016",
-        "level": 90,
-        "skillLevels": [
-          9,
-          9,
-          4
-        ]
-      },
-      "gear": [
-        {
-          "id": "item_equip_t4_suit_usp02_body_03",
-          "artifice": [
-            3,
-            3,
-            3
-          ]
-        },
-        {
-          "id": "item_equip_t4_suit_usp02_hand_03",
-          "artifice": [
-            3,
-            3,
-            3
-          ]
-        },
-        {
-          "id": "item_equip_t4_suit_usp02_edc_03",
-          "artifice": [
-            3,
-            0,
-            3
-          ]
-        },
-        {
-          "id": "item_equip_t4_suit_usp02_edc_03",
-          "artifice": [
-            3,
-            0,
-            3
-          ]
-        }
-      ]
     }
   ],
   "target": {
     "enemy": "eny_0051_rodin",
     "level": 90
   },
-  "controlled": "chr_0021_whiten",
+  "controlled": "chr_0026_lastrite",
   "startEnergy": {
-    "chr_0021_whiten": "full",
-    "chr_0036_jsspsi": "full",
+    "chr_0032_lizhiyan": "full",
     "chr_0026_lastrite": "full",
-    "chr_0032_lizhiyan": "full"
+    "chr_0036_jsspsi": "full",
+    "chr_0021_whiten": "full"
   },
   "durationSeconds": 60,
   "crit": "expected",
