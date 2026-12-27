@@ -1182,8 +1182,8 @@ zero-energy start: neither its complexity nor a `--scenario-variant` counts.
 
 ### How much of it is luck (round 141)
 
-A search plays fixed seeds, so it always ends the same way. `GuidedOptions.luck`
-(no option of a command) moves all the seeds it decides on, and the same question
+A search plays fixed seeds, so it always ends the same way. `--luck <n>`
+moves all the seeds it decides on, and the same question
 searched with several lucks says how far its answer can be trusted. Spread: the
 standard deviation of an end, in % of its DPS on 96 seeds nothing was chosen on:
 
@@ -1222,8 +1222,8 @@ without "nobody", whose gap moves by 0.4%. What follows:
   CPU: 37 end the same, three better by 0.5, 1.3 and 2.4%. The better of two lucks gives +0.4% for twice the
   CPU (24 of those searches), the same for its time, and needs no code: from Estella's finished fast list the three
   lucks ended 2.3, 2.3 and 4.3% up, from Gilberta's casual one 0, 1.5 and 2.8%. **So a finished list is searched
-  again with several lucks**; the better lists they gave are in scripts/probes/planning/found-round-147/,
-  and since round 151 in the examples, where nothing beat them.
+  again with several lucks**: `efsim rules <scenario> <list> --guided --luck 0,1,2 --out <file>`, a whole search
+  each, the best one's list written where it beats the given one.
 - **Another operator's list, played by this team, can start a search where luck doesn't**: Ink Melt's
   own list was searched six times from itself and from the finds before (0 to 1.0% at 0.3 s). Akekuri's fast list, which
   `efsim slot` had handed on to Wulfgard, began 8% above it for 20 points of complexity more, and

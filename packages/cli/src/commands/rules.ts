@@ -27,6 +27,7 @@ export default command({
                                           reaction delay over a long fight: DPS over the whole of it,
                                           its spread over seeds, robustness to the delay, rules fired,
                                           learnability; the scenario's own rotation as the 60 s reference.
+                                          <ref>:<path> (as git show names it): the list as it was at a commit.
                                           What such a player can't play (a few stage enemies, an enemy action at a
                                           given time, a dive, …) is refused before the first fight, with what to do
                                           instead
@@ -118,6 +119,9 @@ export default command({
                                           ${100 * PLAY_PRICE}%); they go to <out>.rung1, <out>.rung2, … beside --out
                 [--rounds n]              A quick search of so many rounds at most, none of which tries every list a step
                                           away (0: only the ladder)
+                [--luck n[,n…]]           A search that decides on other seeds (0: without the option); of several, one
+                                          each, their lists paired on seeds none played, the best one's reported.
+                                          A finished list's better one is often a matter of luck
                 [--price p]               What a point of a list's complexity is worth, as a share of its DPS (default
                                           ${COMPLEXITY_PRICE}: a list harder by 5 points must gain ${500 * COMPLEXITY_PRICE}%, one plainer by 5 may lose it)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
@@ -181,6 +185,7 @@ export default command({
     guided: { type: "boolean", default: false },
     ladder: { type: "boolean", default: false },
     rounds: { type: "string" },
+    luck: { type: "string" },
     "screen-seeds": { type: "string" },
     "confirm-seeds": { type: "string" },
     "screen-first": { type: "string" },
@@ -312,6 +317,8 @@ export default command({
       for (const o of ["compare", "format", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
       if (values.variant.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
       const count = wholeAtLeast;
+      const lucks = [...new Set((values.luck ?? "0").split(",").map((one) => count(one.trim() || "none", "luck", 0) as number))];
+      if (lucks.length > 1 && args.length === 1) throw new Error("--luck takes several only with a rules file: without one a search begins from several lists, each with its own");
       const scenario = read(args[0] as string);
       const team = scenario.team.map((b) => b.operator);
       const files = listFiles();
@@ -348,9 +355,10 @@ export default command({
       const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
       const simple = () => {
         const runs = new SearchRuns(data(), playSettings(data(), scenario, playOptionsOf(options)).settings);
-        return simpleStarts(data(), runs, [scenario, ...(also ? [alsoScenario()] : [])]);
+        return simpleStarts(data(), runs, [scenario, ...(also ? [alsoScenario()] : [])], ...lucks);
       };
-      const { file, g, compared } = searchFromEach(data(), scenario, files.length > 0 ? files.map((one) => ({ file: one, list: readRuleList(one) })) : simple(), options);
+      const from = files.length > 0 ? files.flatMap((one) => lucks.map((luck) => ({ file: values.luck === undefined ? one : `${one}, luck ${luck}`, list: readRuleList(one), luck }))) : simple();
+      const { file, g, compared } = searchFromEach(data(), scenario, from, options, lucks.length > 1);
       let text = [...(compared ? [formatComparison(compared).join("\n")] : []), formatGuided(data(), g, compared ? `${title} (from ${file})` : title, file), ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
       if (values.out) {
         const wrote = writeGuided(data(), g, values.out, file);
@@ -363,6 +371,7 @@ export default command({
       return text;
     }
     if (values.ladder) throw new Error("--ladder goes with --guided");
+    if (values.luck !== undefined) throw new Error("--luck goes with --guided");
     for (const o of ["out", "price"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
     return rulesCommand(data(), read(args[0] as string), readRuleList(args[1] as string), args[1] as string, {
       ...opt("seconds", positive(values.duration, "duration")),

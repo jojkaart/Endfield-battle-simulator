@@ -44,6 +44,7 @@ import { paired } from "./diagnose.ts";
 import { CorePlayer, cutsOf, type Asked, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { playerWords } from "./player.ts";
+import { scenarioFile } from "./simulate.ts";
 
 /** What plays the lists, in a report's head: the player profile, or the uniform reaction delay. */
 const playWords = (player: PlayerProfile | undefined, reaction: number) => (player ? playerWords(player) : `reaction ${reaction} s ± ${POLICY_JITTER * 100}%`);
@@ -84,9 +85,9 @@ export function exampleLists(root = ROOT): { readonly rules: string; readonly sc
   })];
 }
 
-/** A rule list file, checked against schemas/rules.schema.json (operators still by ID or name: resolveRuleList). */
+/** A rule list file, `<ref>:<path>` as it was at a commit, checked against schemas/rules.schema.json (operators still by ID or name: resolveRuleList). */
 export function readRuleList(file: string): RuleList {
-  return checkedRuleList(JSON.parse(readFileSync(file, "utf8")), file);
+  return checkedRuleList(JSON.parse(readFileSync(scenarioFile(file), "utf8")), file);
 }
 
 let listCheck: ((raw: unknown) => string | null) | null = null;

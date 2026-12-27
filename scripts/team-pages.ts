@@ -43,7 +43,6 @@ import { readPlayer } from "../packages/cli/src/player.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { CorePlayer, withReportCrits, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { contributionRecord, readRuleList } from "../packages/cli/src/rules.ts";
-import { scenarioFile } from "../packages/cli/src/simulate.ts";
 import { marginFor } from "../packages/cli/src/slot.ts";
 import { ROOT } from "./accuracy.ts";
 import { snapshotCommit } from "./at-commit.ts";
@@ -440,7 +439,7 @@ export class TeamPage {
   /** The files whose list is another than at a commit: the changed rules, or why that can't be told. */
   private otherLists(since: string): Map<string, string[]> {
     const files = new Set(this.forms.flatMap(({ file }) => (file === undefined || file.includes(":") ? [] : [file])));
-    const bare = (file: string) => JSON.parse(listText(readRuleList(scenarioFile(file)))) as RuleList;
+    const bare = (file: string) => JSON.parse(listText(readRuleList(file))) as RuleList;
     return new Map([...files].flatMap((file): [string, string[]][] => {
       try {
         const changed = ruleListDiff(this.data, bare(`${since}:${file}`), bare(file));

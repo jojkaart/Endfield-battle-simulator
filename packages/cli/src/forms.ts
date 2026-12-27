@@ -6,7 +6,6 @@ import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type P
 import { zeroCompanion } from "./companion.ts";
 import { PLAYER_NAMES } from "./player.ts";
 import { buildVariant, checkedRuleList, controlledVariant, readRuleList, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
-import { scenarioFile } from "./simulate.ts";
 import { inSlot } from "./slot.ts";
 
 export interface Seeds {
@@ -174,7 +173,7 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
     take(find(value).list);
     form.copyOf = value;
   } else if (key === "file:") {
-    take(readRuleList(scenarioFile(value)));
+    take(readRuleList(value));
     form.file = value;
   } else if (key === "opener:") form.list = { ...form.list, opener: presses(value) };
   else if (key === "controlled:") form.controlled = value;

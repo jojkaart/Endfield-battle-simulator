@@ -98,18 +98,21 @@ export function searchFrom(data: GameData, [scenario, second]: readonly Timeline
 
 export const SECOND_START = "from zero energy";
 
-/** A quick guided search from each of some lists; the one that found most goes on, walking where the options say so (GuidedOptions.walk). From one list, the search the options say. */
-export function searchFromEach(data: GameData, scenario: TimelineScenario, lists: readonly From[], options: GuidedOptions): { readonly file: string; readonly g: GuidedResult; readonly compared: GuidedComparison | null } {
+/**
+ * A quick guided search from each of some lists; the one that found most goes on, walking where the options say so (GuidedOptions.walk).
+ * From one list, the search the options say; with `whole`, that from each: a finished list's better one is a walk away.
+ */
+export function searchFromEach(data: GameData, scenario: TimelineScenario, lists: readonly From[], options: GuidedOptions, whole = false): { readonly file: string; readonly g: GuidedResult; readonly compared: GuidedComparison | null } {
   // All of them before the first search, whose result a later refusal would lose.
   for (const { list } of lists) refuseSearch(data, scenario, list, options);
   const { out: _out, ladder: _ladder, assumptions: _assumptions, delays: _delays, ...quick } = options;
   const found = lists.length === 1 ? [] : lists.map(({ file, list, luck = options.luck }, i) => {
-    options.progress?.(`search ${i + 1} of ${lists.length + 1}: a quick one from ${file}`);
-    return { file, g: guidedSearch(data, scenario, list, { ...quick, walk: false, ...(luck !== undefined && { luck }) }) };
+    options.progress?.(`search ${i + 1} of ${lists.length + (whole ? 0 : 1)}: ${whole ? "" : "a quick one "}from ${file}`);
+    return { file, g: guidedSearch(data, scenario, list, { ...quick, ...(!whole && { walk: false }), ...(luck !== undefined && { luck }) }) };
   });
   const compared = found.length > 0 ? compareGuided(data, scenario, found.map(({ file, g }) => ({ file, list: keptList(g) })), { ...options, ...(options.verifySeeds && { seeds: options.verifySeeds }) }) : null;
   const at = compared?.best ?? 0;
   const { file, list, luck = options.luck } = lists[at] as From;
-  if (compared) options.progress?.(`search ${lists.length + 1} of ${lists.length + 1}: on from ${file}'s`);
-  return { file, g: guidedSearch(data, scenario, list, { ...options, ...(luck !== undefined && { luck }), ...(found[at] && { from: found[at].g }) }), compared };
+  if (compared) options.progress?.(whole ? `the best: ${file}'s` : `search ${lists.length + 1} of ${lists.length + 1}: on from ${file}'s`);
+  return { file, g: guidedSearch(data, scenario, list, { ...options, ...(whole && compared && { walk: false }), ...(luck !== undefined && { luck }), ...(found[at] && { from: found[at].g }) }), compared };
 }
