@@ -32,7 +32,8 @@
 //            tests/lean-*.test.ts that notice, and what holds it: a rule's test, a comparison only (what the example teams
 //            happen to do) or nothing; exit 0 where a rule's test holds each. The tests run once with nothing broken first,
 //            and have to pass
-//   --tests <file>,…   break: only these test files, seconds a place in place of a minute or two
+//   --tests <file>,…   break: only these test files, seconds a place in place of a minute or two; the slow suite's too, which
+//            it leaves out by itself: tests/slow/lean-random-lists.test.ts, whether the made-up kits' hits notice (40 s a place)
 //   build    the core's WebAssembly (--checked: with its own checks on); whatever loads the core builds it too when its
 //            files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)

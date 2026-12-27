@@ -10,7 +10,7 @@ import type { Build } from "@efsim/engine";
 import * as lean from "@efsim/lean";
 import { USUAL_PLAYER, builtCore } from "@efsim/lean";
 import { dropOldest } from "../packages/lean/src/build.ts";
-import { brokenAt, failedTests, heldBy } from "../scripts/lean-break.ts";
+import { brokenAt, failedTests, heldBy, runsOf } from "../scripts/lean-break.ts";
 import { playBoth, strike } from "../scripts/lean-kits.ts";
 import { kindOf } from "../scripts/lean-made-up.ts";
 import { keyOf, playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
@@ -91,6 +91,13 @@ describe("break", () => {
     expect(heldBy(["Rust's compiler: error[E0425]: cannot find value `x`"])).toBe("no test: it didn't run to its end");
     expect(heldBy(["lean-rules.test.ts didn't load: it stops"])).toBe("no test: it didn't run to its end");
     expect(heldBy(["lean-rules.test.ts didn't load: it stops", example])).toBe("a comparison only");
+    expect(heldBy(["lean-random-lists.test.ts: kits made at random do in 400 fights (hits) what they do in the engine"])).toBe("a comparison only");
+  });
+
+  it("runs the slow suite's files by its own config, which are none of npm test's", () => {
+    const [rules, slow] = ["tests/lean-rules.test.ts", "tests/slow/lean-random-lists.test.ts"];
+    expect(runsOf([slow, rules])).toEqual([{ config: "vitest.config.ts", files: [rules] }, { config: "vitest.logs.config.ts", files: [slow] }]);
+    expect(runsOf([slow])).toEqual([{ config: "vitest.logs.config.ts", files: [slow] }]);
   });
 });
 
