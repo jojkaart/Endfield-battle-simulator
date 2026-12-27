@@ -15,7 +15,8 @@ only where it hides such a mechanism.
 
 ## In progress
 
-- **Round 141**: step 7.
+- **Round 153**: step 3, the Typhoeus teams. **Round 154**: Estella's team (steps 3 and 4) and
+  Ink Melt (step 4).
 
 ## Next steps
 
