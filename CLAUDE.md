@@ -595,7 +595,7 @@ the guided search is measured by whole searches at both commits' code, `node
 scripts/probes/planning/guided-ab.ts --cases <names> --out <file>` here
 and through at-commit at the base (finished, weakened and bare lists; both
 final lists on 96 fresh seeds, each search's CPU; one search is mostly
-chance, so 20 lists and more, or the same with other luck, `--luck 0,1,2`; round 141); `--guided` walks: after a round
+chance, so 20 lists and more, or the same with other luck, `--luck 0,1,2`; round 141; `--found <rows>`: the better lists out of them; a stage added at a search's end: `--before`, one side searched; round 152); `--guided` walks: after a round
 that keeps nothing it plays every list a step away (`--rounds <n>`: the quick
 search without it), and without a rules file it begins with the team's best
 simple lists; several starts, a probe's too, go through cli searchstarts.ts,
@@ -1551,7 +1551,7 @@ complex to verify"):
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
   subtree, `--version <v>` / `--against <v>`: a kept version's file, the
   lines two versions' trees differ by), `who <id>` (a tag's number too,
-  `who -- -438154626`: its applyTags and tagQuery places), `find <type>`; whether the source has a file at
+  `who -- -438154626`: its applyTags and tagQuery places; `who DisableNormalSkill`: what gives a tag of that query of the game's, when, behind which checks), `find <type>`; whether the source has a file at
   all, fetched or not: `node scripts/data-ls.ts <text|glob>` (`--show
   <path>` prints one; never `git -C data/…`). A file not fetched, without
   network rights (`efsim gamedata enemy` counts an enemy's unfetched
