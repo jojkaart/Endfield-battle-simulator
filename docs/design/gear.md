@@ -152,8 +152,9 @@ of a `.forms` file (`build: Typhoeus.gear.0.id=…`, docs/design/rules.md
 teams too, before it is called something to farm. Laevatain's AIC Fieldwork set was
 +3 to +4% beside Wulfgard and −6 to −12% with Arcane, Liino or Akekuri in his place, who all
 deal more (Hot Work's bonus needs the Combustion to be hers); Estella's gauntlets, +4% in her
-own team, bring nothing once Rossi or Last Rite is in it. The loop knows one team and one controlled operator
-(Si's two pieces: +2% with Estella controlled, +4% with Si).
+own team, bring nothing once Rossi or Last Rite is in it; Si's two pieces +2% with Estella controlled,
++4% with Si. `--in <scenario>:<rules>` (repeatable) plays the same table in another team, or the same
+team with another controlled, with that team's list.
 
 Beside a gear search's result stands, per operator, the smallest gain its
 seeds could have told from the noise (gearrules.ts `leastSeen`): twice

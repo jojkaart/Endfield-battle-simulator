@@ -62,13 +62,15 @@ export const withPart = (team: readonly Build[], { operator, changes }: GearPart
 const nameOf = (data: GameData, id: string) => data.gear[id]?.name ?? id;
 const inWords = (data: GameData, { is, was }: PieceChange) => (was === undefined ? `${nameOf(data, is.id)} in an empty slot` : was.id === is.id ? `${nameOf(data, is.id)} with full artifice` : `${nameOf(data, is.id)} for ${nameOf(data, was.id)}`);
 
-/** The table of the parts, `all` of them together last; `seeds`, `first`: what they were played on. */
-export function partLines(data: GameData, parts: readonly PlayedPart[], all: { readonly gain: number; readonly se: number }, seeds: number, first: number): string[] {
+/** The table of the parts, `all` of them together last; `seeds`, `first`: what they were played on; `where`: the team, where it isn't the loop's. */
+export function partLines(data: GameData, parts: readonly PlayedPart[], all: { readonly gain: number; readonly se: number }, seeds: number, first: number, where?: string): string[] {
   if (parts.length === 0) return [];
   const name = (operator: string) => data.operators[operator]?.name ?? operator;
   const pays = (gain: { readonly gain: number; readonly se: number }) => (beyondNoise(gain) ? (gain.gain > 0 ? "pays" : "costs") : "not measurable");
   return [
-    `The new gear taken apart: each change alone against the given gear, the final list on both sides (${num(seeds, 0)} seeds from ${first}, which chose nothing). Where the pieces alone don't add up to the whole, some pay only together:`,
+    where !== undefined
+      ? `The same in ${where}, with its own list on both sides:`
+      : `The new gear taken apart: each change alone against the given gear, the final list on both sides (${num(seeds, 0)} seeds from ${first}, which chose nothing). Where the pieces alone don't add up to the whole, some pay only together:`,
     table(
       ["operator", "change", "gain", ""],
       [

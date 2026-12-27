@@ -277,6 +277,21 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   core.refuse(given, (known[0] as Known).list);
   openFolder(out, question);
 
+  /** The list as it deals most with another of its team controlled; `as`: what it deals as it is, on the table's seeds. */
+  const otherControlled = (label: string, fights: readonly TimelineScenario[], list: ResolvedRuleList, as: readonly number[]): Controlled[] => {
+    const [first] = fights as readonly [TimelineScenario];
+    const now = first.controlled ?? (first.team[0] as Build).operator;
+    const gains = first.team.filter(({ operator }) => operator !== now).flatMap(({ operator }) => {
+      const fought = fights.map((fight) => ({ ...fight, controlled: operator }));
+      return plays(fought, list) ? [{ label, now: nameOf(now), other: nameOf(operator), gain: mean(dpsOf(fought, list, TABLE_SEEDS, TABLE_SEED)) / mean(as) - 1 }] : [];
+    });
+    return gains.sort((a, b) => b.gain - a.gain).slice(0, 1);
+  };
+  // Seconds, before an hour that may be about the wrong fight (round 154).
+  const asked = (known[0] as Known).list;
+  const better = otherControlled("the given list", given, asked, dpsOf(given, asked, TABLE_SEEDS, TABLE_SEED)).filter(({ gain }) => gain > marginFor(player));
+  controlledLines(better, marginFor(player)).forEach((line) => progress(`slot: ${line}`));
+
   const rows = [slot, ...candidates, null].map((who): Row => {
     const build = who === null ? null : who === slot ? (scenario.team.find(({ operator }) => operator === who) as Build) : (roster.get(who) as Owned).build;
     const fights = given.map((fight) => inSlot(fight, slot, build));
@@ -375,6 +390,8 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     ranked.map(({ label, list, fights: [one, two] }) => ({ label, list, scenario: one as TimelineScenario, ...(two && { alsoScenario: two }) })),
     { ...play, seeds: TABLE_SEEDS, firstSeed: TABLE_SEED, ...(second && { also: { scenario: second, label: SECOND_START } }) },
   );
+  const behind = mean(incumbent.dps) * (1 - marginFor(player));
+  const withOthers = ranked.filter(({ dps }) => mean(dps) >= behind).flatMap(({ row, fights, list, dps }) => otherControlled(row.name, fights, list, dps));
   const standIns = ranked.flatMap(({ row: { who, name } }) => (who === null || who === slot ? [] : [{ name, own: roster.get(who) as Owned }]));
   const noted = new Map<string, string[]>();
   for (const { name, own } of standIns) if (own.note !== undefined) noted.set(own.note, [...(noted.get(own.note) ?? []), name]);
@@ -386,6 +403,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     `Who fits ${nameOf(slot)}'s slot, beside ${others.map(nameOf).join(", ")}?`,
     "",
     ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps })), marginFor(player)),
+    ...controlledLines(withOthers, marginFor(player)),
     ...(unplayed.length > 0 ? [`Not played, for the simulator can't play any list of theirs: ${unplayed.join(", ")}.`] : []),
     ...(far.length > 0 ? [`Searched twice, not four times, for being over ${100 * REACH}% behind ${nameOf(slot)} by then: ${far.join(", ")}.`] : []),
     ...earlier,
@@ -428,6 +446,22 @@ export function verdictLines(rows: readonly { readonly label: string; readonly d
     `Best: ${best.label}${near.length > 0 ? `; can't tell from ${near.join(", ")}` : ""}.`,
     `"Can't tell" is a gap of at most ${100 * margin}%, whatever the ± below says: searched again with other luck, a gap moves by about half of that. Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
   ];
+}
+
+/** What a list gains with the best other of its team controlled in `now`'s place. */
+interface Controlled {
+  readonly label: string;
+  readonly now: string;
+  readonly other: string;
+  readonly gain: number;
+}
+
+/** Which of these lists deal more, beyond the margin, with another controlled than the one the question has. */
+function controlledLines(lists: readonly Controlled[], margin: number): string[] {
+  const words = (some: readonly Controlled[]) => some.map(({ label, now, other, gain }) => `${label} ${percent(gain)} with ${other} controlled, not ${now}`).join("; ");
+  const [more, rest] = [lists.filter(({ gain }) => gain > margin), lists.filter(({ gain }) => gain <= margin)];
+  if (more.length > 0) return [`Another controlled deals more: ${words(more)}${rest.length > 0 ? ` (no more than ${100 * margin}%: ${words(rest)})` : ""}. For the slot in that fight, ask with a scenario whose "controlled" says so.`];
+  return lists.length > 0 ? [`Nobody else controlled deals over ${100 * margin}% more with the list of ${lists.map(({ label }) => label).join(", ")}.`] : [];
 }
 
 /** Whom a list is for: the one operator it names who isn't of the rest of the team; nobody, if it names none. */

@@ -1108,6 +1108,11 @@ controlled, and the row says who it is.
    where it cut an ultimate short), for a search can sell DPS for a plainer
    list. The table is played on 64 seeds from 9001, on which nothing was
    chosen, through the same `rulesTable` as `efsim rules` on several lists.
+6. On the same seeds the operator as they are and everyone not behind play
+   their list with each other of the team controlled, and a line says where
+   that is better by more than the margin. The given list is asked so before
+   the first search: with Si controlled, not Estella, it dealt 7.7% more, and
+   six sweeps had stood on the weaker choice (round 154).
 
 **What can be told.** The ± of the table is the seeds', and small; what the
 searches happen to find weighs more. So a gap of at most 5% for the casual
