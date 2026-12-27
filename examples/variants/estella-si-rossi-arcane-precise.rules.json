@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Estella's team with Rossi in Akekuri's slot, for the player with fast reactions (docs/teams/estella-si-akekuri-arcane.md \"Who fits the slots\"). Round 154 (2026-12-27): the best of efsim slot's lists and one more search. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"stagger": {"atLeast": 85}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Si"}, {"ultimate": "Estella"}]}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Estella", "cast": "ultimate"}]},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}
