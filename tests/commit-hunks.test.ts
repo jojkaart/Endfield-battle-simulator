@@ -157,7 +157,7 @@ describe("commit-hunks --edits", () => {
       rmSync(join(dir, "order.ts"));
       for (const args of [["--edits"], ["--edits", "p1.txt", "-F", ""], ["--edits", "p1.txt", "--function", "a"], ["x.ts"]]) expect(run(...args).status, args.join(" ")).toBe(2);
       const unknown = run("--edits", "p1.txt", "--dryrun");
-      expect([unknown.status, unknown.stderr.split("\n")[0]]).toEqual([2, expect.stringMatching(/Unknown option '--dryrun'/)]);
+      expect([unknown.status, unknown.stderr.split("\n")[0]]).toEqual([2, expect.stringContaining("has no option --dryrun")]);
       const r = run("--edits", "p1.txt", "-F", "msg.txt");
       expect(r.status, r.stderr).toBe(0);
       expect(git("show", "HEAD:x.ts")).toBe(INDEX.replace("{ one }", "{ one, two }").replace("return 1;", "return two();"));
