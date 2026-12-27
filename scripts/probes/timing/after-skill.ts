@@ -1,7 +1,8 @@
 // Round 149 (does Rossi's battle skill hold her too long?): what an operator does next after a skill, and on which frame
 // of the skill it comes. A line per skill, path (its jumps taken) and kind of the operator's next own cast: the frames of
 // the running skill on which it starts, a true lock showing as a pile there and nothing before. The lock is zmdlogs
-// gates' (a combo or an ultimate that outranks the skill has none). Two groups: the operator controlled at the next cast,
+// gates', read from its real frames, so a stop between it and the next cast moves it (a combo or an ultimate that
+// outranks the skill has none). Two groups: the operator controlled at the next cast,
 // and not ("by itself": the game plays a teammate's basic attacks). Casts the log doesn't have, tails cut short and next
 // casts without a hit of their own are left out.
 // Run: node scripts/with-lock.ts --name after-skill --kind single node scripts/probes/timing/after-skill.ts --out <absolute
