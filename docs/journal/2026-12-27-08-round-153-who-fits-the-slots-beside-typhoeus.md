@@ -25,8 +25,9 @@ at 0.3 s for 3 points of complexity: under the 0.4% a point.
 
 **What a sweep hides.** `efsim slot` gives a row that is over 10% behind no search from simple lists. By hand that
 search brought Si 4 to 5% (casual) and 8 to 9% (0.3 s) more in Kay's and Arcane's slots, and turned Arcane's slot at 0.3 s
-into "can't tell". For Gilberta, Rossi and Ardelia it found at most 2%. The Laevatain rows and those further down
-never had one.
+into "can't tell". For Gilberta, Rossi and Ardelia, in the slots where they had one (Gilberta Liino's, and Arcane's at
+0.3 s; Rossi Liino's, casual; Ardelia Arcane's, casual), it found at most 2%. Perlica's, Akekuri's, Xaihi's and
+Wulfgard's rows and all from Laevatain's down never had one.
 
 **Decisions:**
 

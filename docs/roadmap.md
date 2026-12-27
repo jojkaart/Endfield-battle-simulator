@@ -16,6 +16,7 @@ only where it hides such a mechanism.
 ## In progress
 
 - **Round 156**: step 4, Rossi's and Last Rite's gear beside Estella, and the two together.
+- **Round 157**: steps 3 and 6, a deeper search for whoever a sweep left 10 to 20% behind, and the open friction reports.
 
 ## Next steps
 
