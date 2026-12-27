@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { allCases, listOf, spreadLines, tableLines } from "../scripts/probes/planning/guided-ab.ts";
+import { allCases, endsOf, listOf, spreadLines, tableLines } from "../scripts/probes/planning/guided-ab.ts";
 import { trustLines } from "../scripts/probes/planning/slot-shortfall.ts";
 
 const listOfPresses = (presses: number) => ({ opener: Array.from({ length: presses }, () => ({ operator: "a", cast: "battle" as const })), rules: [] });
@@ -40,6 +40,16 @@ describe("guided-ab", () => {
     expect(lines[4]).toBe("all 2: spread 1.63, of worth 0.82; two ends of one search are 0.0 apart in half of 4 pairs, over 4.0 in a tenth, at most 4.0");
     expect(lines.slice(6).join("\n")).toMatch(/^The quick searches.*\n.*\na, tight, tree +2 +100 +14\.14 .*\nall 1: spread 14\.14/);
     expect(lines.join("\n")).not.toContain("alone");
+  });
+
+  it("takes each list the rows end with once, by the team's list and the player, whatever the searches began with", () => {
+    const row = (name: string, player: string, luck: number, presses: number, words: string) => ({ case: name, player, side: "tree", luck, list: { ...listOfPresses(presses), description: words } });
+    const ends = endsOf([row("a", "tight", 0, 1, "one"), row("a", "tight", 1, 1, "the same in other words"), row("a from nothing", "tight", 2, 2, ""), row("a weak", "tight", 0, 1, ""), row("a", "casual", 0, 1, ""), row("a-casual", "casual", 0, 1, "")]);
+    expect(ends.map(({ name, player, ends }) => [name, player, ends.map(({ whose, list }) => [whose, list.opener.length])])).toEqual([
+      ["a", "tight", [["tree 0, tree 1, weak tree 0", 1], ["from nothing tree 2", 2]]],
+      ["a", "casual", [["tree 0", 1]]],
+      ["a-casual", "casual", [["tree 0", 1]]],
+    ]);
   });
 });
 

@@ -1231,7 +1231,8 @@ half a percent for the casual player. So a search from nothing goes twice. `efsi
 rows begin with lists found for others, and twice would double its hour.
 
 Asked again: `node scripts/probes/planning/guided-ab.ts --luck 0,1,2` and `--spread`
-for a list, `slot-shortfall.ts --ask <question> --luck <n>` for a slot.
+for a list, `slot-shortfall.ts --ask <question> --luck <n>` for a slot. The better
+lists among such searches: `guided-ab.ts --found <rows>… --write <folder>` (round 152).
 
 ### Adding an example team (round 71)
 
