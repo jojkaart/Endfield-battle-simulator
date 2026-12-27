@@ -7,10 +7,10 @@ frame 272) comes
 
 | Rossi | Cases | On frame |
 |---|---|---|
-| controlled by the player | 12 | 239, 242, 248, 249, 254, 259, 260, 263, then 280, 286, 292, 302 |
+| controlled by the player | 12 | 239, 242, 248, 254, 256, 259, 260, 268, then 280, 287, 292, 302 |
 | played by the game | 7 | 245, then 301, 303, 316, 332, 340, 494 |
 
-A lock too long would show as a pile on one frame, and nothing before it. Here nine lie spread over 25 frames, all after
+A lock too long would show as a pile on one frame, and nothing before it. Here nine lie spread over 30 frames, all after
 her wolves have left at 230, and where the game plays her she waits for 272 and some 30 frames more, as Arcane does after
 her battle skill. The placement isn't it either: her charge and her wolves sit where the kit has them. What fits is a dash
 or a jump, which no log records and the data allows here. Laevatain's combo looks the same. Her combos and ultimates outrank the
@@ -23,8 +23,13 @@ skill and wait for no lock. More: [open problems](../open-problems.md) "Time gat
 - Reading her skill showed the opposite error: the game forbids a combo skill on some frames (its query
   DisableCastComboSkill), and neither engine did. Rossi's combo, lit by her battle skill's own Lift, cut the skill before
   its wolves left; Typhoeus put a floating combo after her fifth attack in the air and stayed up longer. The rule is in both engines
-  ([timeline.md](../design/timeline.md)); no log's verdict moves. Two of Zhuang Fangyi's logged combos lie 8 frames inside
-  such frames, both in a teammate's slow-down, where nothing pins a start.
+  ([timeline.md](../design/timeline.md)); no log's verdict moves. Two of Zhuang Fangyi's logged combos lie inside such
+  frames: placed too early, since her skill's strikes, which leave it later, all land. For Rossi the rule rests on the data
+  (two chances in the logs, both fit).
+- After a review: Typhoeus's fifth attack forbids her combo only while she is controlled (the tag stands behind that
+  check); a tag or a query the compiler can't read fails the load by name; and she can't cast her battle skill in the air
+  any more (the query DisableNormalSkill, which her hover's buff carries; no take-off after any of 363 logged attacks in
+  the air). In-game test 141 is closed with it.
 - scripts/probes/timing/after-skill.ts: what comes next after any skill, and on which frame.
 
 **What it costs the teams** (`node scripts/team-ab.ts --base 91fac514 --list all`, 64 fights, % ± standard error; the
@@ -40,8 +45,10 @@ lists were searched without the rule):
 | Typhoeus, Arcane, Liino, Kay | −0.8 ± 0.3 | −1.7 ± 0.6 | −1.7 ± 0.8 |
 | Typhoeus, Arcane, Liino, Perlica | −1.4 ± 0.4 | −3.0 ± 0.9 | −2.8 ± 0.7 |
 
-**Decisions:** the battle skills' own query (DisableNormalSkill) isn't compiled: Typhoeus carries its tag all the time in
-the air, and yet her battle skill ends it. The recorded rotation of typhoeus-gilberta lost 9%: its
+**Decisions:** four more buffs and entities carry the battle skill's tag (Bounda's, Last Rite's, two of Zhuang Fangyi's):
+left as a known model error in [open problems](../open-problems.md), since none is in an example team. The first version of
+this entry took Typhoeus's battle skill for a way out of the air and the query for unusable; no log and nothing in the data
+has her cast it there. The recorded rotation of typhoeus-gilberta lost 9%: its
 floating combo after the fifth attack was such a one.
 
 **Limits:** that a player dashes out of Rossi's skill is inferred, never seen.

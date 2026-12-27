@@ -3,8 +3,9 @@
 // the running skill on which it starts, a true lock showing as a pile there and nothing before. The lock is zmdlogs
 // gates', read from its real frames, so a stop between it and the next cast moves it (a combo or an ultimate that
 // outranks the skill has none). Two groups: the operator controlled at the next cast,
-// and not ("by itself": the game plays a teammate's basic attacks). Casts the log doesn't have, tails cut short and next
-// casts without a hit of their own are left out.
+// and not ("by itself": the game plays a teammate's basic attacks). Of the basic attacks only those a skill brings are
+// skills here (Typhoeus's in the air). Casts the log doesn't have, tails cut short and next casts without a hit of their
+// own are left out.
 // Run: node scripts/with-lock.ts --name after-skill --kind single node scripts/probes/timing/after-skill.ts --out <absolute
 // .jsonl> [--operator <name|id>] [ids…] (a replay per development log, about 4 min for all; it prints the table too), then
 // node scripts/probes/timing/after-skill.ts --from <.jsonl> [--skill <regex>] [--next basic|battle|combo|ultimate] [--list]
@@ -14,7 +15,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadGameData, operatorId } from "@efsim/data";
 import { devFixtures, fixtureData, gateRows, logBuffReplay } from "@efsim/logs";
-import { playheadOf } from "../../../packages/engine/src/timeline/timing.ts";
+import { skillFrameAt } from "../../../packages/engine/src/timeline/timing.ts";
 import { printHelp } from "../../usage.ts";
 
 interface Row {
@@ -40,13 +41,15 @@ function collect(out: string, operator: string | undefined, ids: readonly string
     const { rows } = gateRows(data, short, fx, { replay });
     for (const [i, made] of replay.made.entries()) {
       const mine = made.cast.operator;
-      if (!made.skillId || made.cast.kind === "basic" || made.cast.unlogged || made.dropped?.length || (operator && mine !== operator)) continue;
+      const plainBasic = made.cast.kind === "basic" && ["battle", "ultimate"].every((group) => data.operators[mine]?.skillGroups[made.skillId ?? ""] !== group);
+      if (!made.skillId || plainBasic || made.cast.unlogged || made.dropped?.length || (operator && mine !== operator)) continue;
       const next = replay.made.slice(i + 1).find((x) => x.cast.operator === mine);
       if (!next?.skillId || !next.cast.kind || next.cast.unlogged || !next.cast.landings.length) continue;
-      const running = replay.stateAt(next.frame - 1)?.acting[mine];
-      if (!running || running.auto || running.cast !== made.index) continue;
+      const before = replay.stateAt(next.frame - 1);
+      const running = before?.acting[mine];
+      if (!before || !running || running.auto || running.cast !== made.index) continue;
       const skips = running.skips ?? [];
-      const frame = playheadOf(running, next.frame);
+      const frame = skillFrameAt(before, mine, running, next.frame);
       const slack = rows.find((r) => r.operator === mine && r.frame === next.frame)?.lock?.slack;
       const row: Row = {
         log: short, second: +(made.frame / 30).toFixed(2), operator: mine, skill: made.skillId, path: skips.map((k) => `${k.from} to ${k.to}`).join(", ") || "no jump",

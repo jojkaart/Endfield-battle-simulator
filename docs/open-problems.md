@@ -200,6 +200,15 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    nothing raises that fight. Ruled out as the crit's: Chen's Breach there (46 hits) and Fervent Morale, which hear no crit. Undecided by the logs:
    whether a reaction's crit is heard before or after the triggers of the hit that made it (all cases at 16 layers), and
    MI Security's ATK, whose layers aren't listed.
+13. **A buff's or an entity's tag that forbids a battle skill**: the game's query DisableNormalSkill (tag −1486085048) is
+   read from a skill's own frames and for Typhoeus's hover (round 149), not where a buff or an entity gives the tag.
+   Four do: Bounda's explosive (buff ..._normal_skill_onlymark, on her from her battle skill's frame 10 until it goes off
+   at 99 or an ultimate sets it off: no second one meanwhile, which the kit leaves open); Zhuang Fangyi's battle skill in
+   her ultimate state (its thunder entity, frames 0 to 71, so 15 to 86 of the skill: the logs' 39 next ones come 91 frames
+   later at the soonest, while the engine lets her from 30); her plain battle skill while its strikes last (from 13 on);
+   Last Rite's battle skill beside an attack (1 s). **Fix:** a kit condition on each skill, as on Typhoeus's, with the
+   buff's time from the data. No example team has one of them; Zhuang Fangyi's teams would lose what they gain by casting
+   too soon.
 
 ## Where the lean core and the old check part on a log (round 138, 2026-12-26)
 
@@ -1915,9 +1924,9 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    decides what an empty list allows.
 3. **Rossi's next basic attack after her battle skill's jump comes before its lock in 9 of 19 cases** (round 149,
    `node scripts/probes/timing/after-skill.ts`; the kit stays as it is). The skill jumps from frame 37 to 215, throws
-   its wolves at 230 and frees a basic attack at 272. The nine come on frames 239 to 263, the other ten on 280 and
-   later, none on 264 to 279. **Ruled out:** a lock too long by a constant (no pile on any frame: 239, 242, 245, 248,
-   249, 254, 259, 260, 263, where six of her seven attacks after her ultimate come from 1 frame before to 9 after its
+   its wolves at 230 and frees a basic attack at 272. The nine come on frames 239 to 268, the other ten on 280 and
+   later. **Ruled out:** a lock too long by a constant (no pile on any frame: 239, 242, 245, 248,
+   254, 256, 259, 260, 268, where six of her seven attacks after her ultimate come from 1 frame before to 9 after its
    lock); the placement (her charge hits and her wolves, logged every time, sit where the kit has them, and measured
    from the wolves the nine are as spread); a release in the data (its only window there, 258 to 277, is her battle
    skill's and combos'; the tag on 215 to 248 forbids a combo). **Speaks for the lock:** where the game plays her, she
@@ -1931,8 +1940,10 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    (3 of 10, mode −11). Si battle → battle (10 of 42) went with item 2 (round 45: Final Stroke runs beside her action,
    so the press after it meets no lock of its own; `zmdlogs gates --all --operator Si` lists none early).
    **Two of Zhuang Fangyi's combos start on frames that forbid one** (round 149's rule, docs/design/timeline.md: the
-   first 16 frames of her battle skill in her ultimate state): 4bfc 72.90 and 159.63 s, 8 frames early, both inside
-   Alesh's combo slow-down, where nothing pins a start; her other eight after that skill come later.
+   first 16 frames of her battle skill in her ultimate state): 4bfc 72.90 and 159.63 s, on its frames 13 and 9; her other
+   eight after that skill come on 17 to 51. The placement is off, not the rule: her Thunder Strikes come from an entity
+   the skill spawns on its frame 15 and all land in both cases, so the combo can't have cut it before. Both lie inside
+   Alesh's combo slow-down, where nothing pins a start.
 4. **Casts before their cooldown** (measure's "cooldown early", development 33 of 1048 judged; which counter counts
    what: docs/design/tests.md "The time-gate counters"): the causes in "Casts made before their
    cooldown" above. **Kay's combo cooldown cut traced (round 47,

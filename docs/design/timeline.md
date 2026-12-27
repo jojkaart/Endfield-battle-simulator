@@ -476,15 +476,29 @@ When an operator may act again after casting a skill (engine
 - On some frames no combo skill of the operator may start, though it
   outranks what runs: an `AddTagAction` gives the caster a tag of the
   game's own query `DisableCastComboSkill` (GameplayTagPredefineTable;
-  SkillTiming channels' `cantCastCombo`, the core's `HeldOff.kinds`,
+  SkillTiming channels' `forbids`, the core's `HeldOff.kinds`,
   round 149). Three operators have such frames: Rossi's battle skill (215
   to 248, around her wolves' launch at 230), Zhuang Fangyi's battle skills
   and the end of her ultimate state (the first 14 to 16), Typhoeus in the
   air (taking off 0 to 21, her fourth attack 45 to 57 and on, her fifth 0
-  to 20, landing 8 to 18). Anything else may start there. In the logs all
-  six combos after Typhoeus's fifth attack come 30 frames into it or later
-  and are the one on the ground, where 26 of the 36 after her other
-  attacks in the air come in the first 20 frames.
+  to 20 while the player controls her, landing 8 to 18). Anything else may
+  start there. A tag behind another check, or on somebody else, fails the
+  load by name (packages/data skillData.ts `forbiddingChannels`). In the
+  logs all six combos after Typhoeus's fifth attack come 30 frames into it
+  or later and are the one on the ground, where 21 of the 33 after her
+  other attacks in the air come in the first 20 frames (`node
+  scripts/probes/timing/after-skill.ts --skill floating_attack --next
+  combo`). For Rossi the rule rests on the data: her logs have two combos
+  that could have come on such frames, and both fit. Left out: Zhuang
+  Fangyi's ultimate state gives her the tag too while it is being extended
+  (`tagsAfterTriggerExtendBuffAction`), which isn't modelled.
+- The same for a battle skill, by the query `DisableNormalSkill`:
+  Typhoeus can't cast hers in the air, where her hover's buff carries such
+  a tag all along (a kit condition on the skill), nor on her fourth
+  attack's frames 45 to 57 and on, where an idle hover has just ended;
+  Zhuang Fangyi not on the first 15 of the end of her ultimate state. In
+  the logs none of 363 attacks and combos in the air is followed by a
+  take-off. What other buffs forbid: [known model errors](../open-problems.md#known-model-errors-since-round-71-2026-12-19) "A buff's or an entity's tag that forbids a battle skill".
 - A stop moves the action's start by all it takes at once, so its playhead
   falls back and climbs again. Where the action really is, is the playhead
   as much later as the running stops still take (timing.ts `skillFrameAt`,

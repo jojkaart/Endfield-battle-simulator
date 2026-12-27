@@ -1087,7 +1087,7 @@
       "damageType": "battle",
       "dataOverride": { "teamEnergy": "ObtainUspInNormalSkill at 12 (window 12–18, only if a volley arrow hit), not the buff_common_obtain_ultimate_sp the compiler reads (D2); hand-written in the kit." },
       "teamEnergy": [{ "frame": 12, "ratio": 1 }],
-      "note": "Not while hovering (round 149): buff floatingmode gives her all along a tag of the game's query DisableNormalSkill, under which no battle skill can be cast, and none of 429 logged aerial attacks and combos is followed by a take-off before a landing. Starts a hover (triggers hover_start, battle_reset; follow-ups chain_start at 32 off-field, loop_start at 37). Team energy at frame 12 (ObtainUspInNormalSkill, window 12–18, only if a volley arrow hit; kit-draft doesn't compile it, D2). durationFrames: floating_attack1 is allowed from frame 26 (SkillData window 26–40).",
+      "note": "Not while hovering (round 149): buff floatingmode gives her all along a tag of the game's query DisableNormalSkill, under which no battle skill can be cast, and none of 363 logged attacks and combos in the air is followed by a take-off (scripts/probes/timing/after-skill.ts). Starts a hover (triggers hover_start, battle_reset; follow-ups chain_start at 32 off-field, loop_start at 37). Team energy at frame 12 (ObtainUspInNormalSkill, window 12–18, only if a volley arrow hit; kit-draft doesn't compile it, D2). durationFrames: floating_attack1 is allowed from frame 26 (SkillData window 26–40).",
       "hits": [
         {
           "id": "arrow1",
