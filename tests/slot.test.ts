@@ -343,6 +343,30 @@ describe("the run", () => {
     });
   });
 
+  // Round 153: a sweep of 90 minutes had said 233, for it counted the last two searches for everyone.
+  it("the minutes left count the last two searches for those close by now, and as many of the rest", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now * 60_000);
+    search();
+    const searches = vi.mocked(guided.guidedSearch).getMockImplementation() as typeof guided.guidedSearch;
+    vi.mocked(guided.guidedSearch).mockImplementation((...args) => {
+      now += args[3]?.walk ? 3 : 1;
+      return searches(...args);
+    });
+    deals({ Perlica: 0.5, Mimino: 1, Gilberta: 0.95 });
+    const minutes = (reach?: number) => {
+      const said: string[] = [];
+      return { said, of: (out: string) => (slotTable(data, { ...question, candidates: ["Perlica", "Gilberta"].map(id) }, out, (line) => said.push(line), reach), said.flatMap((line) => / (\d+) min left$/.exec(line)?.[1] ?? []).map(Number)) };
+    };
+    inFolder((out) => {
+      // Mimino, Perlica, Gilberta, nobody. 3 + 4 searches and Mimino's 4; none of Perlica's; Gilberta's 4 and half of
+      // nobody's, who is 20% behind then and has no other start for a second search.
+      expect(minutes().of(out)).toEqual([11, 10, 15, 12, 11, 10, 9, 7, 6, 3, 0]);
+      // What is there already takes no time.
+      expect(minutes(0.6).of(out)).toEqual([7, 6, 3, 0]);
+    });
+  });
+
   it("a list that isn't confirmed is no better than its start", () => {
     search(ruleLess, false);
     inFolder((out) => {

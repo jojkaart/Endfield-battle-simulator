@@ -322,7 +322,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
 
   const [began, code] = [performance.now(), codeProvenance()];
   let near: readonly Row[] = rows;
-  let [done, left] = [0, rows.length * PASSES.reduce((sum, pass) => sum + COST[pass], 0)];
+  let done = 0;
   /** A search for a row from the best of its starts; null where the core can play none, or none is left that wasn't searched from. */
   const searchFor = (row: Row, pass: Pass, lists: readonly Known[]): Searched | null => {
     const at = performance.now();
@@ -343,17 +343,28 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   };
   /** The rows no further behind the incumbent by now. */
   const within = (behind: number) => rows.filter((row) => row.searched.size > 0 && row.dps >= (rows[0] as Row).dps * (1 - behind));
+  /** What is left to search after a row's turn. Until it is known whose the last two passes are: those close by now, and as large a part of the rows without a list yet. */
+  const left = (pass: Pass, turn: number): number => {
+    const [close, searched] = [within(reach), rows.filter((row) => row.searched.size > 0).length];
+    const share = searched > 1 ? (close.length - 1) / (searched - 1) : 0;
+    const chance = (row: Row) => (close.includes(row) ? 1 : row.searched.size === 0 ? share : 0);
+    const open = PASSES.slice(PASSES.indexOf(pass)).flatMap((later) =>
+      near
+        .slice(later === pass ? turn + 1 : 0)
+        .filter((row) => searchedIn(foundIn(row, later)) === undefined)
+        .map((row) => COST[later] * (near !== rows || later === "given" || later === "all" ? 1 : chance(row))),
+    );
+    return open.reduce((sum, cost) => sum + cost, 0);
+  };
   let worthALook: readonly Row[] = [];
   for (const pass of PASSES) {
     if (pass === "simple") {
       near = within(reach);
-      left = near.length * (COST.simple + COST.walk);
       worthALook = within(WORTH_A_LOOK).filter((row) => !near.includes(row));
     }
     // Every row of a pass begins with the same lists: whose turn comes later has no more to choose from.
     const lists = [...known];
-    for (const row of near) {
-      left -= COST[pass];
+    for (const [turn, row] of near.entries()) {
       const path = foundIn(row, pass);
       const earlierOne = searchedIn(path);
       const searched = earlierOne === undefined ? searchFor(row, pass, lists) : earlierOne;
@@ -368,8 +379,8 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
       known.push({ list, who: row.who, words: `${row.name}'s list` });
       if (earlierOne !== undefined) continue;
       done += COST[pass];
-      const minutes = ((performance.now() - began) / 60_000 / done) * left;
-      progress(`slot: ${row.name}, ${PASS_WORDS[pass]} from ${searched.words}: ${n0(mean(before))} -> ${n0(mean(after))} DPS (${percent(mean(after) / mean(before) - 1)}, complexity ${learnability(searched.start).complexity} -> ${learnability(list).complexity}); at most ${Math.ceil(minutes)} min left`);
+      const minutes = ((performance.now() - began) / 60_000 / done) * left(pass, turn);
+      progress(`slot: ${row.name}, ${PASS_WORDS[pass]} from ${searched.words}: ${n0(mean(before))} -> ${n0(mean(after))} DPS (${percent(mean(after) / mean(before) - 1)}, complexity ${learnability(searched.start).complexity} -> ${learnability(list).complexity}); about ${Math.ceil(minutes)} min left`);
     }
   }
 
