@@ -1,17 +1,17 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Ink Melt (Laevatain, Si, Wulfgard, Ardelia), one list for every player (docs/teams/ink-melt.md): a priority list, at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Round 126 (2026-12-25), searched with one ultimate at a time, first for the casual player and then at reactions of 0.2 to 0.5 s: far plainer than the list before (complexity 86 to 52) and stronger for everybody. The numbers are on the page. The example checks pass.",
+  "description": "Ink Melt (Laevatain, Si, Wulfgard, Ardelia), one list for every player (docs/teams/ink-melt.md): a priority list, at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Round 151 (2026-12-27), searched from what efsim slot found for Akekuri in Wulfgard's slot, at reactions of 0.3 s: 5% better there than the list before (round 126), as good for the casual player, and as plain. The numbers are on the page. The example checks pass.",
   "opener": [],
   "rules": [
-    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
-    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
-    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
-    {"when": {"all": [{"ultimate": "Wulfgard"}, {"combo": "Si"}]}, "do": {"operator": "Wulfgard", "cast": "ultimate"}},
-    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Laevatain", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
-    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Ardelia"}, {"ultimate": "Wulfgard"}]}, "do": {"operator": "Wulfgard", "cast": "ultimate"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
     {"when": {"combo": "Wulfgard"}, "do": {"operator": "Wulfgard", "cast": "combo"}},
-    {"when": {"all": [{"not": {"status": "combustion"}}, {"infliction": {"element": "heat"}}]}, "do": [{"operator": "Laevatain", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]}
+    {"when": {"all": [{"ultimate": "Laevatain"}, {"not": {"combo": "Laevatain"}}]}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"status": "combustion"}}]}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"all": [{"combo": "Laevatain"}, {"not": {"buff": {"operator": "Laevatain", "buff": "twilight"}}}]}, "do": {"operator": "Laevatain", "cast": "combo"}}
   ]
 }

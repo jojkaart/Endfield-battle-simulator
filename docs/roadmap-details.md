@@ -90,18 +90,14 @@ the words in quotes.
 `efsim slot` ([rules.md](design/rules.md#who-fits-this-slot-round-125)); its usage
 says how long it takes.
 
-- Which slots: Mimino's in the owner's Si team, whose sweep of 26 is older
-  than round 97, Wulfgard's in Ink Melt (four rows of the page's table are from
-  before round 124's rule), then the slots of the other pages.
-- **Laevatain in Mimino's slot**: her row was an artefact: her ultimate takes
-  control, and the player neither made her attacks nor swapped back, so no
-  basic attack came for the rest of the fight. Since round 97 he does both.
-  Without her ultimate she was 11.5% behind Mimino.
-- **What it can't find yet**: against the best lists known, Liino in
-  Wulfgard's slot (0.3 s) ends 6% short and Gilberta in Mimino's (casual) 8%.
-  A row that matters and stands within 10% is worth a search of its own.
-- The Endministrator's team (docs/teams/si-mimino-rossi-endmin.md) and its
-  sweep still have lists from before round 124's rules. That page is
+- Which slots: Mimino's in the owner's Si team and Wulfgard's in Ink Melt are ranked
+  (round 151, both players), so the slots of the other pages.
+- **What it can't find by itself**: against the best lists known, Liino in
+  Wulfgard's slot (0.3 s) ended 6% short and Gilberta in Mimino's (casual) 8%. So hand it the
+  lists there are (`--lists`), as round 151 did. A row that matters and stands within 10% is worth
+  a search of its own.
+- The sweep of the Endministrator's old slot (docs/teams/si-mimino-rossi-endmin.md) is
+  round 80's but for Akekuri, Arcane and Perlica. That page is
   replaced, so only if someone asks.
 - "The team without them" is no table of the pages (the owner, 2026-12-25: a
   search per operator is more than it's worth there).
@@ -128,19 +124,12 @@ says how long it takes.
 
 - **Luck** ([known since round 141](design/rules.md#how-much-of-it-is-luck-round-141)):
   5% between two searched teams for the casual player and 10% at 0.3 s is "can't tell".
-  To put into Ink Melt's page and examples: Akekuri's fast list of
-  scripts/probes/planning/found-round-141/ (she is level with Arcane and Liino
-  with it, not 10% behind them; the page only names it). Not
-  tried: `efsim slot`'s close rows searched twice (its margin at 0.3 s is the
+  Not tried: `efsim slot`'s close rows searched twice (its margin at 0.3 s is the
   widest).
-- **Better lists that wait** in scripts/probes/planning/found-round-147/, each one's
-  description with its numbers against today's example or variant: the Endministrator's team
-  +10.6%, Estella's fast list +4.7% and plainer (better than its `-stronger` too),
-  Gilberta's casual one +4.0% (the same), Arcane with Si and Rossi +2.3%, Perlica there +1.6%,
-  Ink Melt with Liino +1.5% and as it is +1.0%, Mimino's fast list +1.1% and 9 points plainer.
-  Each goes with its page's `.forms`. The lists with Arcane and
-  Perlica in the Endministrator's slot were never searched for the casual player: a
-  search gives them 12 and 10% at once, so that table's rows are too low.
+- **Every list behind a page was searched again in round 151**, with two or three lucks, after the
+  rule on combos inside an operator's own skills; the lists found in rounds 133 to 147 are in the
+  examples or were beaten. One waits for the owner: the fast Gilberta list,
+  scripts/probes/planning/found-round-151/. A list goes with its page's `.forms`.
 - Two kinds of change the search doesn't find, and that it doesn't pay to look for:
   [rules.md](design/rules.md#how-much-of-it-is-luck-round-141). For a team worth
   the time, by hand: a movement taken apart, two ultimates' conditions changed together.

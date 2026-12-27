@@ -9,19 +9,23 @@
 # list
 file: examples/ink-melt.rules.json
 # list-old
-file: d263f94e:examples/ink-melt.rules.json
+file: 55d69f6b:examples/ink-melt.rules.json
+# list-most
+file: scripts/probes/planning/found-round-151/ink-melt.rules.json
 
 // efsim slot's list for the three who are left
 # empty-slot
 without: Wulfgard
-c:Ardelia > Ardelia.c
-s:corrosion > Ardelia.b
-u:Si & u:Laevatain > Si.u Laevatain.u
-sp>=200 > Laevatain.b
-sp>=100 > Si.b[Battle skill (Artful Intent)]
-c:Laevatain > Laevatain.c
+opener: Laevatain.u
+u:Laevatain & !c:Laevatain > Laevatain.u
+u:Si > Si.u
+s:corrosion & sp<250 > Ardelia.b
+c:Laevatain & !bf:Laevatain.twilight > Laevatain.c
 c:Si > Si.c
-!s:combustion & inf:heat > Laevatain.b
+c:Ardelia & u:Ardelia > Ardelia.c Ardelia.u Laevatain.b
+c:Ardelia > Ardelia.c
+sp<250 > Si.b[Battle skill (Artful Intent)]
+sp>=100 & !s:combustion > Laevatain.b[Battle skill]
 
 // What each part is worth
 @seeds 160 from 31001
@@ -31,33 +35,27 @@ c:Si > Si.c
 # no-wulf-ult
 = list
 -4 Wulfgard.u
-# apart
+# laevatain-u-ready
 = list
-3 Si.u Laevatain.u: u:Laevatain > Laevatain.u
-+3 Laevatain.u: u:Si > Si.u
-# heat
+7 Laevatain.u: u:Laevatain > Laevatain.u
+# burning
 = list
-10 Laevatain.b Laevatain.c: inf:heat > Laevatain.b Laevatain.c
+9 Laevatain.b: sp>=100 > Laevatain.b[Battle skill]
+# twilight
+= list
+10 Laevatain.c: c:Laevatain > Laevatain.c
 # no-ardelia-b
 = list
--2 Ardelia.b
+-8 Ardelia.b
+# no-si-b
+= list
+-1 Si.b
+# si-b-last
+= list
+mv 1 10 Si.b
 # ardelia-u
 = list
-+5 Laevatain.b: u:Ardelia > Ardelia.u
-# no200
-= list
--5 Laevatain.b
-# no10
-= list
--10 Laevatain.b Laevatain.c
-# opener-old
-= list
-opener: Ardelia.b Si.b Laevatain.b
-# combos-first
-= list
-mv 7 2 Laevatain.c
-mv 8 3 Si.c
-mv 9 4 Wulfgard.c
++9 Laevatain.b: u:Ardelia > Ardelia.u
 
 @seeds 128 from 400001
 # list.star-of-tomorrow

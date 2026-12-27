@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found, not taken: Ink Melt (Laevatain, Si, Wulfgard, Ardelia) for a player who reacts to everything in 0.3 s. Round 151: efsim slot's list for Akekuri, played with Wulfgard, and searched on. About 3% ahead of examples/ink-melt.rules.json at 0.3 s at complexity 72 against 52, and 10% behind it for the casual player: not worth its signs (docs/teams/ink-melt.md). The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Laevatain"}, {"not": {"combo": "Laevatain"}}]}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"status": "corrosion"}, {"sp": {"below": 250}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"combo": "Laevatain"}, {"not": {"buff": {"operator": "Laevatain", "buff": "twilight"}}}]}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Ardelia"}, {"ultimate": "Ardelia"}]}, "do": [{"operator": "Ardelia", "cast": "combo"}, {"operator": "Ardelia", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "battle"}]},
+    {"when": {"all": [{"combo": "Ardelia"}, {"ultimate": "Wulfgard"}, {"sp": {"below": 150}}]}, "do": {"operator": "Wulfgard", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Ardelia"}, {"stagger": {"atLeast": 30}}]}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Wulfgard"}, {"infliction": {"below": 3}}]}, "do": {"operator": "Wulfgard", "cast": "combo"}},
+    {"when": {"sp": {"below": 250}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"status": "combustion"}}, {"not": {"status": "corrosion"}}]}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}}
+  ]
+}

@@ -28,24 +28,17 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    ([details](roadmap-details.md#dodges-that-work-and-an-enemy-that-moves)).
 2. **Errors that shift one operator's teams alike in every fight**: Laevatain's lock
    after her combo and Twilight's length, a boss rush's starting SP ([details](roadmap-details.md#engine-and-kit-leads)).
-3. **The team pages' slots, with the new search**: `efsim slot` says who would be better in a
-   slot. Two rows it still finds too weak: Liino in Wulfgard's slot, Gilberta
-   in Mimino's ([details](roadmap-details.md#the-team-pages-slots)).
-4. **Laevatain in Mimino's slot of the Si team**: her number there is an artefact of the old
-   player, who made no basic attacks any more after her ultimate
+3. **The slots no page ranks yet**: `efsim slot` over the Typhoeus teams' and Estella's team's
+   slots. Mimino's and Wulfgard's are ranked by today's rules for both players. It also finds the team's
+   own list better starts: Ink Melt's gained 5% so
    ([details](roadmap-details.md#the-team-pages-slots)).
-5. **The gear loop under today's player** for Estella's team and Ink Melt, whose gear was never
+4. **The gear loop under today's player** for Estella's team and Ink Melt, whose gear was never
    searched for the casual player
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
-6. **The fast lists searched again**, each with more than one luck: a page's can be 10% short
-   ([round 141](design/rules.md#how-much-of-it-is-luck-round-141)). Nine better lists are found and
-   wait for their examples and pages, up to 11% better (Akekuri's in Wulfgard's slot, the
-   Endministrator's team): [details](roadmap-details.md#the-searches).
-   The Rossi teams' needn't be for the crits of statuses, a rule since round 142 (+0.16%).
-7. **New content**: a kit for Argent Flow, the only playable operator without one (every other
+5. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
-8. **The friction backlog**: its small points are done; [four](friction/2026-12-26-backlog-after-round-140.md)
+6. **The friction backlog**: its small points are done; [four](friction/2026-12-26-backlog-after-round-140.md)
    about how the old engine replays a log are left, and the reports since.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the
@@ -53,9 +46,10 @@ longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).
 
 ## Waiting for the owner
 
-- Whether the stronger precise list for the Gilberta team replaces the one on its page
-  (scripts/probes/planning/found-round-133/); which other teams should have a plainer
-  version of their list beside the strong one.
+- Whether the better fast list for the Gilberta team replaces the two on its page
+  (scripts/probes/planning/found-round-151/: +11% on the plain one, for 5 points of
+  complexity); which other teams should have a plainer version of their list beside the
+  strong one.
 - How often an attack puts the owner on the ground in a boss fight: three times a minute or
   more would make failed dodges worth simulating ([why](design/failed-dodge.md)).
 - The in-game tests, ranked: [in-game-tests.md](in-game-tests.md).

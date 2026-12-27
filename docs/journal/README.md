@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-27: Round 151: every list behind a team page searched again](2026-12-27-05-round-151-every-list-behind-a-team-page-searched-again.md)
 - [2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays](2026-12-27-03-round-147-a-the-search-looks-two-steps-ahead-and-gains-too.md)
 - [2026-12-27: Round 150: three friction points on the tools](2026-12-27-02-round-150-three-friction-points-on-the-tools.md)
 - [2026-12-27: Round 149: Rossi's lock after her battle skill is right; no combo on the frames a tag forbids it](2026-12-27-01-round-149-rossi-s-lock-after-her-battle-skill-is-right-no.md)

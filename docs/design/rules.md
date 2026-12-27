@@ -1221,6 +1221,10 @@ without "nobody", whose gap moves by 0.4%. What follows:
   lucks ended 2.3, 2.3 and 4.3% up, from Gilberta's casual one 0, 1.5 and 2.8%. **So a finished list is searched
   again with several lucks**; the better lists they gave are in scripts/probes/planning/found-round-147/,
   and since round 151 in the examples, where nothing beat them.
+- **Another operator's list, played by this team, can start a search where luck doesn't**: Ink Melt's
+  own list was searched nine times from itself and from the finds before (0 to 1.0% at 0.3 s). Akekuri's fast list, which
+  `efsim slot` had handed on to Wulfgard, began 8% above it for 20 points of complexity more, and
+  searches from its plainer forms ended 5% above it for none (round 151).
 
 **Another luck or more starts?** From nothing at about the same time (`node
 scripts/probes/planning/restarts.ts`, those six questions, three lucks each; short of the
