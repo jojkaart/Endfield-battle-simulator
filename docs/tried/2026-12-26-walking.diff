@@ -1,0 +1,120 @@
+walking (2026-12-26): round 148's experiment: the enemy moves, so the controlled operator walks instead of attacking.
+
+Base: 5df76afab5e1e8edc24227655060848bce6e3aa2
+
+What it does: with WALK=<share>,<frames> in the environment (compile.ts reads it), the controlled operator can't start a
+basic attack for that share of the time outside a Stagger, in walks of so many frames each, before attacks drawn by the
+seed (player.rs attack_in_reach). Every other button works.
+
+Measured: scripts/probes/enemy/walking.ts, ten teams' casual and nine fast lists: with the shares the logs allow at most
+(melee 10%, far 3.5%) a casual player loses 0.6 to 5.3% of DPS and no order between teams turns but a tie
+(docs/design/moving-enemy.md). No log check reads it.
+
+Why dropped: never meant to stay. What would make it work: a boss that is out of reach for a third
+of the fight, or logs with positions; then as two fields of the player's profile, a made-up kit's test, and every list
+searched again with it.
+
+diff --git a/packages/lean/core/src/model.rs b/packages/lean/core/src/model.rs
+--- a/packages/lean/core/src/model.rs
++++ b/packages/lean/core/src/model.rs
+@@ -23,6 +23,9 @@ use serde::Deserialize;
+ #[serde(deny_unknown_fields, rename_all = "camelCase")]
+ pub struct Model {
+     pub fight_frames: Frame,
++    /// Round 148's throwaway: the share of the time outside a Stagger in which the controlled operator could attack and
++    /// has to walk, and how long one walk is.
++    pub walk: (f64, Frame),
+     /// Whom the player controls at the start.
+     pub controlled: OperatorId,
+     /// Frames between two chains of a teammate's own attacks.
+diff --git a/packages/lean/src/compiler/compile.ts b/packages/lean/src/compiler/compile.ts
+--- a/packages/lean/src/compiler/compile.ts
++++ b/packages/lean/src/compiler/compile.ts
+@@ -95,6 +95,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario, { watch
+   const enemy = enemyRules(team, skills);
+   const model = {
+     fightFrames: scenario.durationFrames,
++    walk: (process.env["WALK"] ?? "0,30").split(",").map(Number) as [number, number],
+     controlled: team.controlled,
+     chainPause: teammatePauseFrames(ctx),
+     operators,
+diff --git a/packages/lean/core/src/player.rs b/packages/lean/core/src/player.rs
+--- a/packages/lean/core/src/player.rs
++++ b/packages/lean/core/src/player.rs
+@@ -64,9 +64,24 @@ pub struct Player {
+     next: Frame,
+     /// Until then nothing happens and every cue stays as it is; looking all the same would cost a third of a run.
+     settled: Frame,
++    walks: Walks,
+     run: Run,
+ }
+ 
++/// The enemy has moved away: the controlled operator walks instead of attacking.
++#[derive(Clone, Default)]
++struct Walks {
++    /// Frames outside a Stagger so far.
++    open: Frame,
++    /// Those walked while an attack could have started.
++    walked: Frame,
++    until: Frame,
++    /// It is settled that the next attack comes without a walk.
++    is_there: bool,
++}
++
++const WALKS: u32 = 0x7761_6c6b;
++
+ enum ButtonNow {
+     Starts(SkillId),
+     NotYet,
+@@ -100,6 +115,7 @@ impl Player {
+             held_back: None,
+             next: 0,
+             settled: 0,
++            walks: Walks::default(),
+             run,
+         }
+     }
+@@ -115,9 +131,10 @@ impl Player {
+                 self.noticing.look(model, list, fight);
+                 self.settled = next.min(self.noticing.next_change(model, list, fight));
+             }
+-            if self.press(model, list, fight) {
++            if self.press(model, list, fight) || frame < self.walks.until {
+                 self.settled = frame;
+             }
++            self.walks.open += Frame::from(!fight.stagger.staggered(frame));
+             self.note_the_openers_end(fight);
+         }
+         self.next = last + 1;
+@@ -184,7 +201,30 @@ impl Player {
+             }
+         };
+         let of_a_rule = press.map(|skill| (skill, self.to_come.rule.map(|rule| (rule, self.to_come.next - 1))));
+-        of_a_rule.or_else(|| attack(model, fight).map(|skill| (skill, None)))
++        of_a_rule.or_else(|| self.attack_in_reach(model, fight).map(|skill| (skill, None)))
++    }
++
++    fn attack_in_reach(&mut self, model: &Model, fight: &Fight) -> Option<SkillId> {
++        let skill = attack(model, fight)?;
++        let (share, length) = model.walk;
++        if share == 0.0 || fight.stagger.staggered(fight.now) {
++            return Some(skill);
++        }
++        let walks = &mut self.walks;
++        if !walks.is_there && walks.until <= fight.now {
++            let owed = share * f64::from(walks.open) - f64::from(walks.walked);
++            let draw = keyed([self.seed, WALKS, fight.now as u32]);
++            if draw * 2.0 * f64::from(length) < owed {
++                walks.until = fight.now + length;
++            }
++            walks.is_there = true;
++        }
++        if fight.now < walks.until {
++            walks.walked += 1;
++            return None;
++        }
++        walks.is_there = false;
++        Some(skill)
+     }
+ 
+     fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Next {

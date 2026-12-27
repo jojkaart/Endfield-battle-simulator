@@ -7,7 +7,7 @@ the [journal](journal.md), an error's evidence in
 holds is a line and a link here, never a copy. (Cut down on 2026-12-26; the
 long text of before: `git show d4b2a98d:docs/roadmap-details.md`.)
 
-## Two engines, and a status's crit
+## Two engines
 
 Round 138 played every kept log on the lean core beside the old check: not
 equal, so both engines stay ([the numbers and what would reopen
@@ -15,10 +15,6 @@ it](design/lean-core-stage5.md)). Whatever plays a rule list plays on the
 new core; the log check, a single rotation (`efsim simulate`), the timeline
 search (stage 4's open part), some probes and tests on the old engine.
 
-- The status's crit: the patch to begin with, the failing comparison and the
-  logs to look at are in "Known model errors" 12 of
-  [open-problems.md](open-problems.md). It wants `team-ab` for the teams with
-  Rossi and Chen, and a review.
 - What the core still gets wrong on a log, small things:
   "Where the lean core and the old check part on a log" there.
 - What the core refuses, and who meets it:
@@ -32,16 +28,14 @@ search (stage 4's open part), some probes and tests on the old engine.
 
 ## Dodges that work, and an enemy that moves
 
-What a failed dodge costs is answered, and not worth a mechanism:
-[failed-dodge.md](design/failed-dodge.md) has the numbers and what would
-reopen it. Left:
+What a failed dodge costs is answered, and what an enemy that moves costs.
+Neither is worth a mechanism: [failed-dodge.md](design/failed-dodge.md) and
+[moving-enemy.md](design/moving-enemy.md) have the numbers and what would
+reopen them. Left:
 
 - A dodge that works gives 7 SP and breaks off a cast; a rules run has
   neither, 6 attacks a minute at most. First the size, as a throwaway: does it
   differ between teams? If not, nothing to build here either.
-- An enemy that moves, and the operators it leaves out of reach. Not
-  looked into. It may weigh more than dodges: some of the idle stretches the
-  logs show may be walking.
 - The cues `attack` and `rhythm`, once a list wants to wait for an attack.
 - Whether a perfect dodge lights Ember's and Purrchena's combos:
   [test 53](in-game-tests.md#test-53).
@@ -77,7 +71,9 @@ the words in quotes.
   leaves out matches valued at another landing; a hold inside a Stagger that
   isn't a combo's ([test 125](in-game-tests.md#test-125)). Measured by
   `node scripts/probes/bias/operator-bias.ts --fights`.
-- **Small ones of the old engine**, which go with it at the latest: a buff
+- **Small ones of the old engine**, which go with it at the latest: the lock
+  `zmdlogs gates` gives after Rossi's battle skill lies 5 s before the cast itself
+  (489c 61.14 s: its jump goes past the frame that frees her; engine lockOnSkill); a buff
   kept for a whole cast (Aspirant, Glorious Memory: `whileCasting.until`)
   isn't held with the cast by a teammate's stop; `exclusiveUntil` frees a
   teammate from the jump, not from the skill's moved start (no kit has it).

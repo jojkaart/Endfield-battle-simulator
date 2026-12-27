@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 4767a878; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=3f110adbde builds=fa66b10334 player=459e0d3fa6 kits=097c56958f core=9ed5df34f4 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at ac6d6bc0; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=3f110adbde builds=fa66b10334 player=459e0d3fa6 kits=3c292aa08e core=9b821c9bc0 -->
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
 **In short** (round 144, 2026-12-26). For a casual player

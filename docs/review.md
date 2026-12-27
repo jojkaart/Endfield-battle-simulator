@@ -12,14 +12,17 @@ tests without reading the code. The owner asked for a review of both where it ma
 | a changed engine rule; a kit that needs a new feature; a script other work relies on | no | yes |
 | kits within the features there are, rule lists, examples, docs, probes, snapshots | no | no: their own checks decide |
 
-In doubt, the code review. A round that skips a step the table asks for says so in its hand-back, with why.
+In doubt, the code review. A round that skips a step the table asks for says so in its hand-back, with why. A study is
+handed in only once each command its document names was run and the document's numbers found in what it prints.
 
 ## The steps
 
 1. **Plan.** At most a page, in the branch's journal entry: what the change must do and for whom, the parts and which file
    owns each, what it replaces and deletes, the simplest version considered and why it isn't enough, how it will be proven.
    A prototype's number comes with the cases its change makes worse, each with its cause or "not looked at" (round 136: an
-   average that rose hid 14 fights that got worse, a mistake in the prototype).
+   average that rose hid 14 fights that got worse, a mistake in the prototype). Where one thing is checked against another,
+   the first number comes with what each input is worth (left out alone) and which of them the other side worked out: an
+   answer told to its own check raises the share and looks like success (round 138, found by the second review).
 2. **Plan review**, before the code: a fresh agent that gets the plan, the principles and the code as it is, not the
    author's reasons in chat. **Its first question is whether the way is too complex or convoluted** (the owner, 2026-12-22):
    it says in a few sentences how it would do the same job itself, as simply as it can, and compares. Signs to look for:
@@ -43,7 +46,8 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    gives is looked up where it says it comes from (round 133: one written from memory stood in four places).
 6. **Fix, then premerge.** Every finding is fixed or answered in a line. Fixes that touch the engine, the core, the loader or
    a kit start again at `npm run smoke` and `node scripts/premerge.ts --only test,logs`: the measure and the pages come after
-   them, or a test that then fails makes both void. Tests cover the fixes; a second review only when
+   them, or a test that then fails makes both void. That run counts the logs whose snapshots aren't regenerated yet apart
+   and names what else failed. Tests cover the fixes; a second review only when
    they changed the design. The hand-back lists the findings and what became of them.
 
 The lead starts the reviewers: a sub-agent has no tool for it. It commits what is to be read and hands back "ready for

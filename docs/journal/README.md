@@ -8,6 +8,12 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-27: Round 150: three friction points on the tools](2026-12-27-01-round-150-three-friction-points-on-the-tools.md)
+- [2026-12-26: CLAUDE.md shortened: the diagnosis views on their own page](2026-12-26-20-claude-md-shortened-the-diagnosis-views-on-their-own-page.md)
+- [2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built](2026-12-26-19-round-148-an-enemy-that-moves-costs-everyone-about-alike-and.md)
+- [2026-12-26: Round 147: checks that say which way, which log and whose build](2026-12-26-18-round-147-checks-that-say-which-way-which-log-and-whose.md)
+- [2026-12-26: Round 146: combos pressed without an icon are the log's dating](2026-12-26-17-round-146-combos-pressed-without-an-icon-are-the-log-s.md)
+- [2026-12-26: Round 142: a status's own crit is heard, in both engines](2026-12-26-16-round-142-a-status-s-own-crit-is-heard-in-both-engines.md)
 - [2026-12-26: Round 144: the Typhoeus teams' fast lists by a start made by hand, and three pieces worth farming](2026-12-26-15-round-144-the-typhoeus-teams-fast-lists-by-a-plainer-start.md)
 - [2026-12-26: Round 143: three timing rules asked of the logs](2026-12-26-14-round-143-three-timing-rules-asked-of-the-logs.md)
 - [2026-12-26: Round 138: the lean core plays every kept log beside the old check, and both engines stay](2026-12-26-13-round-138-the-lean-core-plays-every-kept-log-beside-the-old.md)

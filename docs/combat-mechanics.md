@@ -119,9 +119,13 @@ The result is rounded to the nearest whole number (`packages/engine/src/damage.t
   The rate is clamped to [0, 1]. [SETTLED] (Rossi's ×2.9 crit ratio in
   9a80 is exactly the engine's)
 - Combustion ticks can't crit. [SETTLED] (data-sources; ticks show one value
-  in logs). The engine lets every other hit crit, bursts and reactions
-  included. [ASSUMED] (damage.ts `computeReaction`; 489c's Combustion fits
-  "level 3, or level 1 with a crit")
+  in logs; the tick's own damage unit sets the Crit Rate to 0). Every other
+  hit can, those of statuses, bursts and reactions included, at the Crit
+  Rate of the operator who made it. [DATA]
+- An effect "on a Critical Hit" that names no skill kind hears those of
+  statuses too: Lupine Scarlet, MI Security. One that names kinds doesn't:
+  Artzy Tyrannical, Rossi's Seething Blood. [DATA] (engine-rules C11; the
+  logs show it for Lupine Scarlet)
 - Under `expected` crits, no hit counts as a crit for `on: {event: "hit",
   crit: true}` triggers, so crit-triggered effects never fire. This is an
   engine mode, not a kit error. [ASSUMED] (design "Crit modes"; accuracy

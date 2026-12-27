@@ -110,6 +110,8 @@ interface CoreHit {
 interface CoreDamage {
   readonly classes: readonly CoreClass[];
   readonly hits: readonly CoreHit[];
+  /** By class: who hears that a status's own damage crit, which is rolled where anybody does. */
+  readonly listeners: { readonly statusCrit: readonly (readonly number[])[] };
 }
 
 /** Whose a raise is, and what it is called. */
@@ -219,10 +221,12 @@ class Contribution {
   private partsOf(landing: Landing, made: string): Part[] {
     const { source, crit_chance: chance } = landing;
     const raises = this.raisesOf(landing);
-    const { classes, hits } = this.fight.model as CoreDamage;
+    const { classes, hits, listeners } = this.fight.model as CoreDamage;
     const hit = "hit" in source ? hits[source.hit] : undefined;
+    const ofClass = hit?.class ?? (source as { readonly status: number }).status;
+    const rolls = hit ? hit.rolls : (listeners.statusCrit[ofClass] as readonly number[]).length > 0;
 
-    const { start, ofStatus } = classes[hit?.class ?? (source as { readonly status: number }).status] as CoreClass;
+    const { start, ofStatus } = classes[ofClass] as CoreClass;
     const owned = new Map(raises.map((raise) => [raise, this.ownerOf(raise, made)]));
     const [own, others] = [raises.filter((x) => !owned.get(x)), raises.filter((x) => owned.get(x))];
     const isIn = (...zones: string[]) => ({ zone }: Raise) => zones.includes(zone);
@@ -246,7 +250,7 @@ class Contribution {
     const alone = ({ zone, amount }: Raise) => (zone === "atk" ? amount * bonus : amount * atk);
     const ofWholeAtk = parts([...ofAtk, ...ofBonus], alone, Math.log1p(raisedBy(ofAtk) / atk) + Math.log1p(raisedBy(ofBonus) / bonus));
 
-    const canCrit = hit?.rolls === true || chance > 0;
+    const canCrit = rolls || chance > 0;
     return [...ofAdding, ...multiplying, ...ofWholeAtk, ...(canCrit ? critParts(base, others, parts) : [])];
   }
 

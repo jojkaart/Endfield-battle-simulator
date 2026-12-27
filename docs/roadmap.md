@@ -21,33 +21,31 @@ only where it hides such a mechanism.
 
 Rules come before lists, lists before the pages: a changed rule makes both old.
 
-1. **A status's own crit, heard by the triggers on crits** (round 142): the logs show it for Rossi
-   and Chen, no simulation has it, so their teams should come out too weak
-   ([open problem](open-problems.md), "Known model errors" 12). The question before it is closed:
-   the log check stays on the old engine ([why](design/lean-core-stage5.md)).
-2. **Dodging, what is left of it**: a failed dodge isn't worth a mechanism
-   ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)). Open is
-   what a dodge that works gives and costs, and an enemy that moves
+1. **Dodging, what is left of it**: neither a failed dodge
+   ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)) nor an enemy
+   that moves ([1 to 5% for a casual player, no order turned](design/moving-enemy.md)) is worth a
+   mechanism. Open is what a dodge that works gives and costs
    ([details](roadmap-details.md#dodges-that-work-and-an-enemy-that-moves)).
-3. **Errors that shift one operator's teams alike in every fight**: Laevatain's lock
+2. **Errors that shift one operator's teams alike in every fight**: Laevatain's lock
    after her combo and Twilight's length, a boss rush's starting SP ([details](roadmap-details.md#engine-and-kit-leads)).
-4. **The team pages' slots, with the new search**: `efsim slot` says who would be better in a
+3. **The team pages' slots, with the new search**: `efsim slot` says who would be better in a
    slot. Two rows it still finds too weak: Liino in Wulfgard's slot, Gilberta
    in Mimino's ([details](roadmap-details.md#the-team-pages-slots)).
-5. **Laevatain in Mimino's slot of the Si team**: her number there is an artefact of the old
+4. **Laevatain in Mimino's slot of the Si team**: her number there is an artefact of the old
    player, who made no basic attacks any more after her ultimate
    ([details](roadmap-details.md#the-team-pages-slots)).
-6. **The gear loop under today's player** for Estella's team and Ink Melt, whose gear was never
+5. **The gear loop under today's player** for Estella's team and Ink Melt, whose gear was never
    searched for the casual player
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
-7. **The fast lists searched again**, each with more than one luck: a page's can be 10% short
+6. **The fast lists searched again**, each with more than one luck: a page's can be 10% short
    ([round 141](design/rules.md#how-much-of-it-is-luck-round-141)). First Akekuri's in Wulfgard's
    slot, where a list 11% better is found, then the others once the search finds what it missed in
    round 144; what that is and what else it misses: [details](roadmap-details.md#the-searches).
-8. **New content**: a kit for Argent Flow, the only playable operator without one (every other
+   The Rossi teams' needn't be for the crits of statuses, a rule since round 142 (+0.16%).
+7. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
-9. **The friction backlog**: [5 small points](friction/2026-12-26-backlog-after-round-140.md), and
+8. **The friction backlog**: [5 small points](friction/2026-12-26-backlog-after-round-140.md), and
    four about how the old engine replays a log, which stays.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the

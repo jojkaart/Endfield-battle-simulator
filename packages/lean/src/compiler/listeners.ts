@@ -8,15 +8,24 @@ import {
   onEventTypes,
   type BattleEvent,
   type BuffCategory,
+  type Element,
   type StatusEvent,
   type TriggerOn,
 } from "@efsim/engine";
 import type { Buffs } from "./buffs.ts";
+import type { Classes, DamageClass } from "./classes.ts";
 import { FINISHER, type Hits } from "./hits.ts";
 import { LINK, type Team } from "./team.ts";
 import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.ts";
 
-export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
+interface Parts {
+  readonly applications: Applications;
+  readonly buffs: Buffs;
+  readonly classes: Classes;
+  readonly hits: Hits;
+}
+
+export function compileListeners(team: Team, { applications, buffs, classes, hits }: Parts): object {
   const asked: BattleEvent[] = [];
   const waiting = team.triggers.map(({ operator, part }, number) => {
     // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
@@ -38,8 +47,16 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
   const byOperator = (event: (operator: string) => BattleEvent) => team.builds.map((build) => hear(event(build.operator)));
   const ofStatus = (event: (operator: string) => StatusEvent) =>
     byOperator((operator) => ({ type: "status", frame: 0, operator, event: event(operator), fromKind: "none" }));
+  const ofCrit = ({ operator, element }: DamageClass): BattleEvent => {
+    const who = { frame: 0, operator: team.id(operator) };
+    return { type: "status", ...who, event: { kind: "shatter", ...who, level: 1 }, fromKind: "none", crit: { element: element as Element } };
+  };
+  // In a fight of the mean nothing is rolled, so nothing crits.
+  const rolled = team.ctx.scenario.options.crit !== "expected";
   const listeners = {
     hit: hits.events.map((event) => [hear(event(false)), hear(event(true))]),
+    // Which status it is no trigger on crits asks; those on the status itself hear of that apart. A tick of Combustion can't crit.
+    statusCrit: classes.list.map((of) => (of.ofStatus && of.kind !== "combustionTick" && rolled ? hear(ofCrit(of)).filter((number) => waiting[number]?.on.event === "hit") : [])),
     sp: hits.spSources.map(({ operator, kind, natural, sourceType }) =>
       hear({ type: "sp", frame: 0, operator: team.id(operator), amount: 1, kind, natural, ...(sourceType !== undefined ? { sourceType } : {}) }),
     ),

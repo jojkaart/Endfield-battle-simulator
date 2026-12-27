@@ -7,10 +7,13 @@
 // Wulfgard (his ultimate resets the combo), Typhoeus (her Signs) and a first press that sets no cooldown of its window's
 // combo (Zhuang Fangyi's Empyrean one: KitSkill.cooldownGroupSets) are left out, Tower 25 (a rate of its own:
 // tower25-rate.ts) is apart.
+// The edge itself (round 146): the share of triggers followed by a press within 1.5 s, by the trigger's time against our
+// cooldown's end; a cooldown that ends where ours does jumps there from none to the ordinary icons' share.
 // Run: node scripts/probes/timing/cooldown-ends.ts place <absolute out.jsonl>
 //        the placement's stops and combo casts, a line per development log (no replay, about 1 min)
 //      node scripts/probes/timing/cooldown-ends.ts report <rows.jsonl> <placed.jsonl> [--cases]
-//        rows: cooldown-triggers.ts's; --cases: each press more than 0.1 s before our end
+//        rows: cooldown-triggers.ts's; --cases: each press more than 0.1 s before our end, and each trigger within a
+//        second before our end or half a second after it, pressed or passed
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,8 +51,8 @@ const DARK = 0.0012;
 
 const lines = (f: string): string[] => readFileSync(f, "utf8").trim().split("\n");
 
-/** The cases of one row file, with the ordinary icons' press rate a step (hazard). */
-export function loadCases(rowsFile: string, placedFile: string): { readonly cases: Case[]; readonly rows: LogRow[]; readonly hazard: readonly number[] } {
+/** The cases of one row file, with the ordinary icons' press rate a step (hazard); `leftOut`, the operators' names. */
+export function loadCases(rowsFile: string, placedFile: string, leftOut: readonly string[] = ["Wulfgard", "Typhoeus"]): { readonly cases: Case[]; readonly rows: LogRow[]; readonly hazard: readonly number[] } {
   const rows = lines(rowsFile).map((l) => JSON.parse(l) as LogRow);
   const placed = new Map(lines(placedFile).map((l) => JSON.parse(l) as Placed).map((p) => [p.log, p]));
   const cases: Case[] = [];
@@ -60,7 +63,7 @@ export function loadCases(rowsFile: string, placedFile: string): { readonly case
     const tower = row.keys.some((k) => k.readies.some((r) => r.source.includes("tower_025")));
     const pl = placed.get(row.log);
     for (const e of episodesOf(row)) {
-      if (e.name === "Wulfgard" || e.name === "Typhoeus") continue;
+      if (leftOut.includes(e.name)) continue;
       const first = row.presses.filter((p) => p.key === e.key && p.f < (e.press?.f ?? Infinity)).sort((a, b) => a.f - b.f).at(-1);
       const key = row.keys.find((x) => x.key === e.key);
       if (!first || !key || setsNone(first)) continue;
@@ -139,6 +142,39 @@ function constants(name: string, cs: readonly Case[], hazard: readonly number[])
   return `${name.padEnd(32)} ${String(cs.length).padStart(4)} cooldowns, ${String(cs.filter((c) => early(c)).length).padStart(2)} of them pressed > 0.1 s before our end | ${ll.length} telling, ${ll.filter((v) => Math.max(...v) > 2).length} for another end; best constant ${secondsOf(GRID[best] ?? 0).toFixed(1)} s sooner (${signed(sum[best] ?? 0)})`;
 }
 
+/** A combo trigger against our cooldown's end (frames), and whether the combo was pressed within `within` of it, before any other trigger. */
+export interface EdgeTrigger { readonly c: Case; readonly f: number; readonly d: number; readonly pressed: boolean }
+
+/**
+ * The triggers within 3 s of a case's end that say something: before the end each one, after it the first; one that
+ * another trigger follows sooner than the press, or the fight's end sooner than `within`, says nothing.
+ */
+export function edgeTriggers(c: Case, within: number): EdgeTrigger[] {
+  const at = c.opens.map((o) => o.f).filter((f, i, all) => i === 0 || f - (all[i - 1] ?? 0) > 3);
+  return at.flatMap((f, i): EdgeTrigger[] => {
+    const d = f - c.e.ready;
+    if (Math.abs(d) >= framesOf(3) || (d >= 0 && at.slice(0, i).some((g) => g >= c.e.ready))) return [];
+    const next = at[i + 1];
+    const toNext = next === undefined ? Infinity : c.w(next) - c.w(f);
+    const toPress = c.e.press === undefined ? Infinity : c.w(c.e.press.f) - c.w(f);
+    if (toNext < Math.min(within, toPress) || (c.e.press === undefined && c.e.wEnd - c.w(f) < within)) return [];
+    return [{ c, f, d, pressed: toPress <= within }];
+  });
+}
+
+/** The bins' bounds, in seconds from our end. */
+const EDGE_BINS = [-3, -2, -1.5, -1, -0.5, -0.3, 0, 0.3, 0.5, 1, 1.5, 2, 3];
+
+function edgeLines(cs: readonly Case[], showCases: boolean): string[] {
+  const ts = cs.flatMap((c) => edgeTriggers(c, framesOf(1.5)));
+  const bins = EDGE_BINS.slice(1).map((to, i) => {
+    const b = ts.filter((t) => t.d >= framesOf(EDGE_BINS[i] ?? 0) && t.d < framesOf(to));
+    return `${EDGE_BINS[i]}..${to}: ${b.filter((t) => t.pressed).length}/${b.length}`;
+  });
+  const near = ts.filter((t) => t.d > -framesOf(1) && t.d < framesOf(0.5)).sort((a, b) => a.d - b.d);
+  return [`    ${bins.join(" | ")}`, ...(showCases ? near.map((t) => `      ${signed(secondsOf(t.d)).padStart(5)} ${t.pressed ? "pressed" : "passed "} ${t.c.e.row.log} ${secondsOf(t.f).toFixed(2)} ${t.c.e.name}, first press ${secondsOf(t.c.first.f).toFixed(2)}`) : [])];
+}
+
 /** The cast event as a second clock: the press moved earlier by what its event's lag falls short of its operator's median. */
 function eventLines(cs: readonly Case[], hazard: readonly number[], placedFile: string): string[] {
   const lags = new Map<string, number[]>();
@@ -189,6 +225,10 @@ function report(rowsFile: string, placedFile: string, showCases: boolean): void 
   console.log(constants("  its cast event before its start", cs.filter((c) => !touched(c) && eventFirst(c)), hazard));
   console.log(constants("  a teammate's stop around it", cs.filter(touched), hazard));
   console.log(constants("Tower 25", cases.filter((c) => c.tower), hazard));
+  console.log("\nTriggers pressed within 1.5 s, by their seconds from our end (minus: inside the cooldown):");
+  console.log(["  no teammate's stop around the first press, nor its event before it", ...edgeLines(clean, showCases), "  a teammate's stop around it", ...edgeLines(cs.filter(touched), showCases)].join("\n"));
+  const wulfgard = loadCases(rowsFile, placedFile, []).cases.filter((c) => c.e.name === "Wulfgard" && !c.tower);
+  console.log(["  Wulfgard's (his own and Si's ultimate reset his combo)", ...edgeLines(wulfgard, showCases)].join("\n"));
   console.log("\nClocks and rates, no teammate's stop around the first press (log-likelihood against ours; a few triggers a frame or two before an end move it by ±10, as the constants of 1 to 3 frames show):");
   const held = (c: Case, kind: string) => c.stops.filter((s) => s.kind === kind && s.start > c.first.f && s.start < c.e.ready).reduce((a, s) => a + s.len, 0);
   const gain = (late: (c: Case) => number) => signed(clean.reduce((a, c) => a + lateLike(c, late(c), hazard) - lateLike(c, 0, hazard), 0));

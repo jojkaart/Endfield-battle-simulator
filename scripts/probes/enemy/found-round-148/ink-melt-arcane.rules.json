@@ -1,0 +1,17 @@
+{
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Laevatain, Si, Arcane, Ardelia: Ink Melt with Arcane in Wulfgard's place, for the player with fast reactions (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). efsim slot, 2026-12-26. The numbers are on the page. The example checks pass. Found by efsim rules --guided from examples/variants/ink-melt-arcane-precise.rules.json: 76,688 DPS over 300 s at a 0.3 s reaction delay (32 seeds; start 73,815; the mean of examples/variants/ink-melt-arcane.scenario.json and examples/variants/ink-melt-arcane-zero.scenario.json); on 32 fresh seeds +3.93% ± 0.86; confirmed on 48 seeds from 2001 +5.46% ± 0.70, +1.2% for a plainer list against the input list; complexity 52.",
+  "opener": [],
+  "rules": [
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"infliction": {"element": "heat"}}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"combo": "Laevatain"}, {"sp": {"below": 100}}]}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"ultimate": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}}
+  ]
+}

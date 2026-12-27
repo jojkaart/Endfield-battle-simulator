@@ -62,7 +62,7 @@ pub fn hear_cast(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, st
 
 /// A trigger acts on something that a watched fight alone tells, if it does at all.
 pub fn touch(model: &Model, fight: &mut Fight, id: TriggerId) {
-    let event = Event { operator: fight.acts.controlled(), count: 1, what: Happened::Touched };
+    let event = Event { operator: fight.acts.controlled(), count: 1, what: Happened::Touched, crit: None };
     let holds = met(model, fight, model.triggers[id.0].condition.as_ref(), Moment::of(&event));
     if holds && starts(model, fight, id, event.operator, None) {
         act_or_wait(model, fight, id, event, None);
@@ -87,7 +87,11 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
         hears && met(model, fight, trigger.condition.as_ref(), Moment::of(&event))
     };
     // All conditions are judged before any trigger acts.
-    let acting: Vec<TriggerId> = listeners(model, &event).iter().copied().filter(acts).collect();
+    let on_crit = event.crit.map_or(&[][..], |class| &model.listeners.status_crit[class.0]);
+    let mut acting: Vec<TriggerId> = listeners(model, &event).iter().chain(on_crit).copied().filter(acts).collect();
+    if !on_crit.is_empty() {
+        acting.sort_unstable();
+    }
     for id in acting {
         if starts(model, fight, id, event.subject(), by.and_then(|by| by.cast)) {
             act_or_wait(model, fight, id, event, by);

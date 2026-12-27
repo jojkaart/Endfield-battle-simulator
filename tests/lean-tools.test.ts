@@ -131,7 +131,56 @@ describe("same --against", () => {
     }
     const { isSame, said } = against({ ...lean, LeanCore: Telling });
     expect(isSame, said).toBe(true);
-    expect(said).toMatch(/other builds: \d\d+ the same, 0 different;.*\nrandom lists: 2 the same.*\nmade-up kits: 8 the same.*\nnot compared: more \(there alone\)\nthey had: /);
+    expect(said).toMatch(/other builds: \d\d+ the same, 0 different;.*\nrandom lists: 2 the same.*\nmade-up kits: 8 the same.*\nnot compared: more \(there alone\) in \d\d+\nthey had: /);
+  }, testTimeout(30_000));
+
+  /** This version, but for what it tells of a fight's end. */
+  const ending = (change: (state: { readonly schedule: { readonly entries: readonly object[] }; readonly statuses: object }) => object): Player => ({
+    ...lean,
+    LeanCore: class extends lean.LeanCore {
+      override playOne(...args: Parameters<lean.LeanCore["playOne"]>) {
+        const report = super.playOne(...args);
+        return { ...report, endState: change(report.endState as Parameters<typeof change>[0]) };
+      }
+    },
+  });
+
+  // Round 138: three fields only a watched fight uses made every fight another.
+  it("is so for one whose state lacks a field, wherever it is, and names the field", () => {
+    const { isSame, said } = against(ending(({ statuses, ...state }) => ({ ...state, statuses: { ...statuses, only: { there: 1 } } })));
+    expect(isSame, said).toBe(true);
+    expect(said).toMatch(/\nnot compared: statuses at the end\.only \(there alone\) in \d\d+\n/);
+  }, testTimeout(30_000));
+
+  // Round 142: a status's crit, null in nearly every event, made every fight another.
+  it("is so for one whose events lack a field, and says how often there is something in it", () => {
+    const telling = (crit: (nth: number) => boolean | null, damage = 0): Player => ({
+      ...lean,
+      LeanCore: class extends lean.LeanCore {
+        override playOne(...args: Parameters<lean.LeanCore["playOne"]>) {
+          const { statistics, ...report } = super.playOne(...args);
+          const { landings, ...record } = statistics.record as lean.FightRecord;
+          const events = landings.map((landing, i) => ({ ...landing, burstCrit: crit(i), damage: landing.damage + damage }));
+          return { ...report, statistics: { ...statistics, record: { ...record, landings: events } as unknown as lean.FightRecord } };
+        }
+      },
+    });
+    const empty = against(telling(() => null));
+    expect(empty.isSame, empty.said).toBe(true);
+    expect(empty.said).toMatch(/\nnot compared: landings\[\]\.burstCrit \(there alone\) in \d\d+, always empty\n/);
+    let fights = 0;
+    const once = against(telling((nth) => (nth === 0 && fights++ === 0 ? true : null)));
+    expect(once.isSame, once.said).toBe(true);
+    expect(once.said).toMatch(/landings\[\]\.burstCrit \(there alone\) in \d\d+, not empty in 1\n/);
+    expect(against(telling(() => null, 1)).said).toContain("made-up kits: 0 the same, 8 different (landings in 8)");
+  }, testTimeout(60_000));
+
+  it("isn't where a field is called something else, or another differs beside a new one", () => {
+    const renamed = against(ending(({ schedule: { entries, ...schedule }, ...state }) => ({ ...state, schedule: { ...schedule, due: entries } })));
+    expect(renamed.said).toContain("made-up kits: 0 the same, 8 different (schedule at the end in 8)");
+    const both = against(ending(({ statuses, ...state }) => ({ ...state, statuses: { ...statuses, only: 1, vulnerable: { stacks: 1, ends: 9999 } } })));
+    expect(both.said).toContain("made-up kits: 0 the same, 8 different (statuses at the end in 8)");
+    expect([renamed.isSame, both.isSame]).toEqual([false, false]);
   }, testTimeout(30_000));
 
   it("isn't for one that doesn't tell the landings, or calls them something else", () => {

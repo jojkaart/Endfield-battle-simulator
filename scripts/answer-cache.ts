@@ -130,6 +130,13 @@ export function snapshotsAgainstKept(keys: readonly string[], kept: (key: string
   return { logs: keys.length, kept: n, development, holdouts };
 }
 
+/** snapshotsAgainstKept over a commit's logs, by the answers kept at its code; undefined: the cache is off. */
+export function keptAt(ref = "HEAD", root = ROOT, snapshots: Snapshots = readSnapshots()): KeptAgainstSnapshots | undefined {
+  const blobs = commitBlobs(ref, ["fixtures"], root);
+  const cache = commitAnswerCache(ref, {}, (j) => blobs.get(`fixtures/${j.key}`) ?? "none", undefined, root);
+  return cache ? snapshotsAgainstKept(commitLogKeys(blobs), (key) => (cache.get(entryJobOf(key)) as { readonly entry?: Entry } | undefined)?.entry, snapshots) : undefined;
+}
+
 /**
  * Whether tests/snapshots' log verdicts need a snapshots:update at a commit (round 72, the
  * round-71-versions-casts-leadfiles report point 3: a snapshots:update waited 47 minutes in the queue, ran 10 and
@@ -139,11 +146,8 @@ export function snapshotsAgainstKept(keys: readonly string[], kept: (key: string
  * suite's, as always.
  */
 export function snapshotsNeed(ref = "HEAD", root = ROOT, snapshots: Snapshots = readSnapshots()): { readonly need: "matches" | "stale" | "unknown"; readonly line: string } {
-  const blobs = commitBlobs(ref, ["fixtures"], root);
-  const cache = commitAnswerCache(ref, {}, (j) => blobs.get(`fixtures/${j.key}`) ?? "none", undefined, root);
-  if (!cache) return { need: "unknown", line: "snapshots: the answer cache is off (EFSIM_NO_ANSWER_CACHE): premerge's logs suite will tell" };
-  const keys = commitLogKeys(blobs);
-  const c = snapshotsAgainstKept(keys, (key) => (cache.get(entryJobOf(key)) as { readonly entry?: Entry } | undefined)?.entry, snapshots);
+  const c = keptAt(ref, root, snapshots);
+  if (!c) return { need: "unknown", line: "snapshots: the answer cache is off (EFSIM_NO_ANSWER_CACHE): premerge's logs suite will tell" };
   const moved = c.development.length + c.holdouts;
   if (moved) {
     const named = c.development.slice(0, 5).join(", ") + (c.development.length > 5 ? `, … ${c.development.length - 5} more` : "");

@@ -61,7 +61,13 @@
 //        node scripts/premerge.ts --only step,step [--keep-going] [--no-reuse] [--budget <min>]   just those steps (journal,
 //                                                                   typecheck, lint, test, logs, tools): no
 //                                                                   preconditions, no accuracy compare; its line
-//                                                                   `EFSIM-DONE premerge-only …`
+//                                                                   `EFSIM-DONE premerge-only …`. It runs before
+//                                                                   snapshots:update, so a log's verdicts that aren't
+//                                                                   its snapshot's are counted apart, after them what
+//                                                                   else failed (awaitedVerdicts); where a kept measure
+//                                                                   of HEAD's code has the same logs moved, and nothing
+//                                                                   else failed, the step passes, and is run again by
+//                                                                   the whole premerge
 //        node scripts/premerge.ts --preflight [base]   the checks that cost nothing, before anything queues (round 64,
 //                                                                   the round-62-views-kit-checks report point 3): a
 //                                                                   clean tree, a journal entry, docs/journal.md built
@@ -106,9 +112,10 @@ import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { recordedMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory, queueEstimate, type LockHold } from "./testlock.ts";
+import type { KeptAgainstSnapshots } from "./answer-cache.ts";
 import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
-import { readRun, RERUN_ARGS, RERUN_ENV, type RunRecord } from "./vitest-progress.ts";
+import { failingWords, readRun, RERUN_ARGS, RERUN_ENV, type RunRecord, type Failing } from "./vitest-progress.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -420,6 +427,42 @@ export function namedEstimateMs(suite: Suite, named: readonly string[], records:
 /** The lock kind of the suites' hold: `short` when the whole is expected in SHORT_HOLD_MS or less, else `premerge`. */
 export const holdKind = (runMs: number): "short" | "premerge" => (runMs <= SHORT_HOLD_MS ? "short" : "premerge");
 
+/** A log's verdicts that aren't its snapshot's (tests/logs.test.ts, tests/slow/pending.ts): what snapshots:update writes anew. */
+const MOVED_VERDICTS = /^verdict counts (?:or totals moved from|fell behind) the snapshot|^total damage error \S+ → /;
+const VERDICT_TEST = /^tests\/(?:logs|slow\/logs-pending-\d+)\.test\.ts > /;
+
+/** What failed in a run before snapshots:update, sorted by what becomes of it. */
+export interface AwaitedVerdicts {
+  /** Logs whose verdicts moved in a kept measure of the same code too: whoever measured has seen them. */
+  readonly measured: number;
+  /** Moved ones no kept measure has. */
+  readonly unmeasured: number;
+  readonly rest: readonly Failing[];
+  /** Nothing failed but the measured ones. */
+  readonly passes: boolean;
+}
+
+/** `kept`: the logs a measure of this code has moved (answer-cache.ts keptAt); of hold-outs it says only how many. */
+export function awaitedVerdicts({ ended, unhandled, failing }: Pick<RunRecord, "ended" | "unhandled" | "failing">, kept: Pick<KeptAgainstSnapshots, "development" | "holdouts"> | undefined): AwaitedVerdicts {
+  const isMoved = ({ what, error }: Failing) => VERDICT_TEST.test(what) && MOVED_VERDICTS.test(error ?? "");
+  const moved = failing.filter(isMoved);
+  const rest = failing.filter((x) => !isMoved(x));
+  const logs = moved.map(({ what }) => what.replace(VERDICT_TEST, ""));
+  const holdouts = logs.filter((log) => log.startsWith("hold-out log ")).length;
+  const named = logs.filter((log) => !log.startsWith("hold-out log ") && !kept?.development.includes(log.split(" ")[0] as string)).length;
+  const unmeasured = named + Math.max(0, holdouts - (kept?.holdouts ?? 0));
+  return { measured: moved.length - unmeasured, unmeasured, rest, passes: ended && !unhandled.length && moved.length > 0 && unmeasured === 0 && rest.length === 0 };
+}
+
+/** The step's note on them. */
+export function awaitedNote({ measured, unmeasured, rest }: AwaitedVerdicts): string {
+  return [
+    ...(measured ? [`${measured} log(s) await snapshots:update, moved in the kept measure of this code too`] : []),
+    ...(unmeasured ? [`${unmeasured} log(s) moved from the snapshots, and no kept measure of this code says so: npm run measure`] : []),
+    ...(rest.length ? [`${rest.length} other failure(s), named above`] : []),
+  ].join("; ");
+}
+
 /** The context of a run's steps: the scratch folder, the runner, reuse, the budget, and the signal cleanups' registry. */
 interface StepContext {
   readonly scratch: string;
@@ -429,6 +472,8 @@ interface StepContext {
   readonly onKill: (cleanup: () => void) => void;
   /** --stop-if-main-moved: the lock's wait is given up once main has code or snapshot commits the branch lacks. */
   readonly stopIfMainMoved?: boolean;
+  /** --only: snapshots:update is still to come (awaitedVerdicts). */
+  readonly beforeSnapshots?: boolean;
 }
 
 async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepContext): Promise<Outcome> {
@@ -439,6 +484,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   process.stdout.write(`\n=== premerge: ${step.name} (${[...step.command, ...(named.length ? [`<${named.length} files>`] : [])].join(" ")}), load ${before}\n`);
   if (named.length) process.stdout.write(`premerge: ${step.name}: ${files ? files.all - named.length : 0} of ${files?.all ?? 0} files passed at their inputs already (scripts/test-inputs.ts; --no-reuse runs them): running the other ${named.length}\n`);
   let ok: boolean;
+  let awaits = false;
   let partial = false;
   let note = named.length ? `${(files?.all ?? 0) - named.length} of ${files?.all ?? 0} files from earlier passes (same inputs${plan.killed ? `; ${plan.killed} reused from the killed run` : ""}), ${named.length} run` : "";
   // The run's record: at a clean tree where the next premerge finds a killed run's.
@@ -460,6 +506,15 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
       const over = step.name === "test" ? overLimits(report, ROOT) : "";
       if (over) process.stdout.write(`premerge: ${step.name}: ${over}\n`);
     }
+    if (!ok && ctx.beforeSnapshots) {
+      const { keptAt } = await import("./answer-cache.ts");
+      const awaited = awaitedVerdicts(told, tree ? keptAt("HEAD") : undefined);
+      if (awaited.measured + awaited.unmeasured > 0) {
+        awaits = awaited.passes;
+        if (awaited.rest.length) process.stdout.write(`\npremerge: ${step.name}: what snapshots:update won't mend:\n${awaited.rest.map((x) => `  ✗ ${failingWords(x)}`).join("\n")}\n`);
+        note = [note, awaitedNote(awaited)].filter(Boolean).join("; ");
+      }
+    }
     if (names.length) {
       const stop = pastBudget(ctx.budget, stepExpectedMs(step.name, true, readStepRuns(stepRunsFile()), lockHistory()), "the timeout re-run", performance.now());
       if (stop) {
@@ -478,7 +533,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
     }
   }
   const seconds = (performance.now() - start) / 1000;
-  process.stdout.write(`=== premerge: ${step.name} ${ok ? "passed" : partial ? "STOPPED (the budget)" : "FAILED"} in ${seconds.toFixed(0)} s (load ${before} → ${load()})\n`);
+  process.stdout.write(`=== premerge: ${step.name} ${ok || awaits ? "passed" : partial ? "STOPPED (the budget)" : "FAILED"} in ${seconds.toFixed(0)} s (load ${before} → ${load()})\n`);
   // Kept only when the tree was clean before and is the same after (nothing edited while it ran).
   if (ok && tree && cleanTree() === tree) {
     recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
@@ -488,7 +543,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
     takePartial(tree, step.name);
   }
   rmSync(record, { force: true });
-  return { step: step.name, ok, seconds, note, ...(partial ? { partial } : {}) };
+  return { step: step.name, ok: ok || awaits, seconds, note, ...(partial ? { partial } : {}) };
 }
 
 /** HEAD's commit (a StepRun's), or "" outside git. */
@@ -564,9 +619,9 @@ export function verdictOf(outcomes: readonly Outcome[]): number {
  * lock (round 56, the reports' point 1: each suite, and the timeout re-run, queued on its own and went to the back of
  * the queue): their plans first (what reuse leaves to run), one ticket for what is left, released after the last.
  */
-async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void, stopIfMainMoved = false): Promise<number> {
+async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void, { stopIfMainMoved, beforeSnapshots }: Pick<StepContext, "stopIfMainMoved" | "beforeSnapshots"> = {}): Promise<number> {
   const scratch = mkdtempSync(join(tmpdir(), "efsim-premerge-"));
-  const ctx: StepContext = { scratch, run, reuse, budget, onKill, stopIfMainMoved };
+  const ctx: StepContext = { scratch, run, reuse, budget, onKill, ...(stopIfMainMoved && { stopIfMainMoved }), ...(beforeSnapshots && { beforeSnapshots }) };
   let hold: LockHold | null = null;
   try {
     const outcomes: Outcome[] = [];
@@ -765,7 +820,7 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: bo
   if (missingJournal(git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean))) {
     return fail('premerge: the branch changes code, kits or examples but adds no journal entry (npm run journal:new -- "Title")');
   }
-  const status = await runSteps(STEPS, keepGoing, run, reuse, budget, onKill, stopIfMainMoved);
+  const status = await runSteps(STEPS, keepGoing, run, reuse, budget, onKill, { stopIfMainMoved });
   // The branch's accuracy change (docs/accuracy.md, from the verdict snapshots) for the reviewer.
   await run(["node", "scripts/accuracy.ts", "--compare", mergeBase]);
   // Which team pages the branch leaves behind: for whoever fills them, no verdict.
@@ -825,7 +880,7 @@ async function main(argv: string[]): Promise<number> {
     const only = new Set((rest[i + 1] ?? "").split(","));
     const steps = STEPS.filter((s) => only.has(s.name));
     if (steps.length !== only.size) throw new Error(`--only takes steps from: ${STEPS.map((s) => s.name).join(", ")}`);
-    return doneJob("premerge-only", argv.join(" "), (run, onKill) => runSteps(steps, keepGoing, run, reuse, budget, onKill));
+    return doneJob("premerge-only", argv.join(" "), (run, onKill) => runSteps(steps, keepGoing, run, reuse, budget, onKill, { beforeSnapshots: true }));
   }
   const positional = rest.filter((a) => !a.startsWith("--"));
   const unknown = rest.filter((a) => a.startsWith("--") && a !== "--keep-going" && a !== "--no-reuse");

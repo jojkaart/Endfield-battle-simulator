@@ -14,6 +14,11 @@ describe("documentation links", () => {
     expect(brokenLinks().filter(({ past }) => !past).map((b) => `${b.file}:${b.line}: ${b.target} — ${b.why}`)).toEqual([]);
   });
 
+  // Every agent reads it whole, and again after each summary (round 147 B's report point 2). Too long: move detail to a page of docs/design/.
+  it("CLAUDE.md stays short enough to read", () => {
+    expect(readFileSync(join(import.meta.dirname, "../CLAUDE.md")).length).toBeLessThan(125_000);
+  });
+
   // Rounds 100 and 101: a plan's heading and an adopted diff couldn't go, for the entries that linked them.
   it("notes an older journal entry's link to a heading or a tried diff that has gone, and fails any other", () => {
     const repo = tempRepo("efsim-past-links-");

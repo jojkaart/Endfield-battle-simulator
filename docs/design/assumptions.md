@@ -827,7 +827,10 @@ disputed presses one a line). What each option leaves unexplained:
   elimination, the log's first press placed late beside a teammate's stop, one case (4d60) unexplained; no error of the
   cooldown's own on the 475 with no stop there. In the last 0.5 s the two can't be told
   apart (31 presses, 0.67 s after the trigger, 0.47 s after the end): a grace of half a second is as good as our cooldown
-  ending that much late, though the shared key was used past 8 such icons and took 2 first.
+  ending that much late, though the shared key was used past 8 such icons and took 2 first. **Round 146:** where no
+  teammate's stop makes the cooldown's own press uncertain, 6 of the 16 triggers in its last 0.3 s were pressed within 1.5 s
+  and 8 of the 13 in the 0.3 s after it, an ordinary icon four in five: no grace, but our end off by a few tenths of a second
+  either way (open-problems "Time gates" 17).
 - **None of the 78 icons was ever pressed from that window.**
 - **Likelihood** (786 cooldowns with a trigger inside; an icon pressed at the ordinary rate, a dark combo almost
   never), each option allowed cooldowns that end late, the lateness fitted on half the logs (43, by the parity of the

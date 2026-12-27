@@ -218,6 +218,8 @@ scripts/lean-made-up.ts `MEANT`, each with the hash of its differences, and no f
   before them on their event that changes what they read; the first that does changes the core. That would need every
   trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
   (`random --made-up --applying`).
+- **An infliction of the enemy's own element** that a trigger applies is tried for each element in turn. Where it sets off a
+  reaction that leaves an infliction of another element, that one is inflicted too. No kit's trigger does (seed 1717).
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each
@@ -234,6 +236,28 @@ scripts/lean-made-up.ts `MEANT`, each with the hash of its differences, and no f
 - **SP below nothing** comes only of presses made without the SP for them, which no gate lets through. An ultimate then
   counts as one that spent natural SP, and the old engine gives the energy for that before it empties the gauge, the core
   after (`--made-up --paths`). Neither means anything.
+- **Other things without a meaning:** a combo pressed though its cooldown has long to go starts a new one in the old
+  engine, while the core keeps the later of the two ends. A combo window for as long as a buff that is over already stays
+  in the old engine's state, never open. Where two instances of a buff end on one frame, their one event comes at the
+  first's place among the frame's ends in the old engine, at the last's in the core.
+- **A trigger with `maxCount` and `cooldownPer`** acts so often for each operator in the old engine, so often in all in the
+  core. No kit has both.
+
+Found in round 150, when the made-up kits got more of a trigger's options, and **not judged yet**: nothing we have says
+which of the two is right, and no kit we have comes to the first two.
+
+- **Which skill is behind what a teammate's trigger set off.** a's trigger answers b's ultimate hit with an infliction, and
+  b's own trigger answers that infliction with Vulnerable. In the old engine b's ultimate is behind the Vulnerable, in the
+  core no skill is, so b's trigger on it with `fromKinds: ["ultimate"]` acts in one and one with `["none"]` in the other.
+  Many weapons ask for the kind, but no kit answers a status a teammate applied with one of its own.
+- **Combustion's last tick,** which comes on the frame Combustion ends. Where a trigger applies something to the enemy
+  earlier on that frame, the old engine ends Combustion there and the tick is lost; the core still has it. Smallest: a
+  forced Combustion of level 1 at frame 5, a forced burst whose damage comes on frame 305, and a trigger that answers a
+  burst with Vulnerable. No kit applies anything on a burst or a buff's tick or end.
+- **A reaction on the hit that empties the Stagger bar.** The hit applies an infliction that reacts and then a Knock Down
+  whose own Stagger empties the bar: the reaction's damage has the Staggered enemy's ×1.3 in the core and not in the old
+  engine. Smallest: Cryo and all but the last of the bar (270 to 275 of 300) by one hit, Nature and a forced Knock Down by
+  the next (seed 1929). Of our kits only Antal's combo applies statuses of both sorts, and one or the other.
 
 ## The migration
 
@@ -269,7 +293,9 @@ core` stays, a second check of the core beside `lean.ts match`.
   made-up kits. `--lists 200` is the proof for a merge (1674 teams, two or three minutes), fewer are for between two steps.
 - Does a change of the core or the player that is to change nothing change nothing? `same --against <ref>`: every landing,
   gain and press of both commits' fights, exactly equal, over the example teams, `builds`' ones, random lists and made-up
-  kits (546 fights, a minute); a changed rule sees which fights it reaches and in what. The made-up kits are the ones that
+  kits (546 fights, a minute); a changed rule sees which fights it reaches and in what. A field only one of the two tells is
+  no difference: its line "not compared" names it with the number of fights, and of those where it isn't empty: they
+  are the ones a new field says something of. The made-up kits are the ones that
   notice a rule no example team has: tests/slow/lean-same.test.ts takes one out.
 - What is missing? `census` by feature, `--with` for what a feature would free.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy, names the tests that notice, and
@@ -342,7 +368,8 @@ What it takes now, and what is left of it: "Speed" below.
    fights had an error that 10,509 random ones missed.
 5. Its line in the kits made up at random (`Maker` in scripts/lean-made-up.ts, or lean-made-up-paths.ts), so that it meets
    the others: `random --made-up`, which says at its end what the fights had. A new line deals every seed another kit, so
-   the seeds of `MEANT` have to be found again.
+   the seeds of `MEANT` have to be found again; an option of a trigger goes in lean-made-up-options.ts, where it changes
+   one fight in ten.
 6. `node scripts/lean.ts break` on each line of the new rule that decides something, and the mutation test on its new
    entries (`EFSIM_LEAN_PLACES`, in tests/slow/lean-mutations.test.ts's header). Then `lint`, `match`, `builds`, and once a
    kit plays with it `random --kits "<the kit>"`. rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
@@ -359,7 +386,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5499 | 117 | 137 | 300 |
+| 5510 | 117 | 138 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -381,7 +408,9 @@ lines less, some lists stop. They were 5212 and 129 until a logged fight could b
 passed by. The things said were cut again to those a log needs (5545 lines before). The state fields are what such a fight remembers: the path and the last seen frame of a cast, a hit's crit and
 place, the options seen, the enemy's HP and who ends a Stagger. Less was tried: a cast that is cut short without the frame a
 seen hit had brought it to loses what its triggers do before that hit, and a second player that places hits by itself would
-have needed a copy of the cast.
+have needed a copy of the cast. They were 5496 and 137 until a status's own crit could be heard (round 142): fourteen lines
+and the crit an event carries. Tried instead: the crit as an event of its own, one kind and as many lines more, and in
+another order than the old engine's wherever another trigger hears the same status.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -563,7 +592,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A tick of Combustion takes the ATK of the tick before; all else is read as it lands | `combustion-snapshot`, `combustion-snapshot-zones` | logs |
 | Combustion's last tick comes on the frame it ends, a burst on that frame or not | status.ts withDueTicks | logs count 10 ticks |
 | A Lift's or Knock Down's own Stagger comes right after its damage, before what it sets off and before the hit's damage; the hit's own after the statuses' damage; a hit and the reaction it makes are one blow; a Staggered enemy takes none | landing.ts dealStatusStagger, resources.ts dealPoise | logs (the bar), Mechanics 5 |
-| A hit triggers others with its crit; a status's crit is heard by nobody while its damage is the mean of both | landing.ts | **a doubt**, below |
+| A hit triggers others with its crit, and so does a status whose own damage crits, together with what else hears that status: after a hit's own triggers, but a Lift's, Knock Down's or Crush's before the hit. It is rolled only where somebody hears it | landing.ts recordStatus, events.ts statusCritMatches | data (abilityEvent 44), logs; that a reaction's comes after the hit's own is **a choice**: no log shows it |
 | Damage read from an event (a recorded burst) is raised by nothing and recorded by nothing | landing.ts | logs |
 | What a hit sets off acts once the hit is over, its events in the order: the hit, statuses, Stagger, SP | landing.ts landHit, actions.ts runTriggers | **no reason found** for the order of these four |
 
@@ -687,8 +716,6 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 **Doubts**, for the accuracy rounds:
 
 - *SP of a hit whose condition fails.* It comes, and no trigger hears it. No kit has such a hit.
-- *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, in
-  either engine; the logs show that it should ([open-problems.md](../open-problems.md) "Known model errors" 12).
 - *Vulnerable in a stop*: above.
 - *The Stagger bar after a Stagger.* From its end to the next hit that takes any, the player's cue reads the bar as full,
   in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an

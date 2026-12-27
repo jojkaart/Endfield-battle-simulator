@@ -23,6 +23,8 @@ Three points, by what they cost me.
 - **Weight:** 1
 - **Why it helps:** `zmdlogs core` stays as the core's second check, and round 142 will add to what it is told. An input that
   copies the old engine makes the share rise, which looks like success.
+- **Closed by** worktree-agent-ab41b9d6286f873eb, bb74d31f (round 147): tests/old-replay-readers.test.ts lists each
+  line of the driver's files that reads the old replay, with why; the sentence is in docs/review.md, step 1.
 
 ## 2. A new entry of the core's border is judged only by the last premerge
 
@@ -38,6 +40,8 @@ Three points, by what they cost me.
 - **Files:** scripts/lint-changed.ts, tests/slow/lean-mutations.test.ts, packages/lean/core/src/border.rs (read only)
 - **Weight:** 1
 - **Why it helps:** every feature of the core adds such entries, and each is found where a failure costs most.
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 22c7f8f0 (round 147): lint:changed runs the test for the fields and
+  variants a change adds to the border; the narrowed run fails only where the whole one would.
 
 ## 3. `lean.ts same` calls every fight different when the core's state gets a new field
 
@@ -54,6 +58,8 @@ Three points, by what they cost me.
 - **Weight:** 1
 - **Why it helps:** `same` is the proof that rule lists play as before, asked of every change of the core. One that is red for
   a new field teaches to wave it through, and round 142 adds to the state again.
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 8dac7bda (round 147): field by field, at any depth. SP was already
+  written out to the last frame since the round's own dac08c2e.
 
 ## What worked well
 

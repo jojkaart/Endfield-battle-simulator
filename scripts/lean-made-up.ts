@@ -1,7 +1,8 @@
 // Fights of kits made up at random, for the lean core against the engine (`node scripts/lean.ts random --made-up`): what a
 // hit does to the enemy, and what kits give: buffs of every form, stacks, attributes, SP, ultimate energy, cooldowns.
 // Real kits seldom meet in the ways these do. One that differs is made as small as it can be, which is then nearly the
-// test to write. What skills and triggers do to when things happen has fights of its own (lean-made-up-paths.ts).
+// test to write. What skills and triggers do to when things happen has fights of its own (lean-made-up-paths.ts); what
+// kits seldom ask of a trigger is added to some of either (lean-made-up-options.ts).
 //
 // Left out, as the two differ there or may (docs/design/lean-core.md, "Meant differences"):
 // - triggers that apply something to the enemy; `--applying` puts them in;
@@ -16,6 +17,7 @@ import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuff
 import { ComparedFight, USUAL_PLAYER, Unsupported, type Run } from "@efsim/lean";
 import { IDS, fightOf, gives, inflict, never, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
 import { controlFight } from "./lean-made-up-control.ts";
+import { withOptions } from "./lean-made-up-options.ts";
 import { pathsFight } from "./lean-made-up-paths.ts";
 import { drawsFrom, oneOf, playSeeds, type Draw, type Meant, type PlayedFight } from "./lean-random.ts";
 
@@ -90,7 +92,7 @@ class Maker {
       buffs: [...buffs, raises(FOR_ONE, 0.2, { target: "team", maxStacks: 2 })],
       stacks: [{ id: STACK, label: STACK, max: 4, initial: this.one([0, 0, 2]) }],
       triggers,
-      panel: { [Attr.PhysicalAndSpellInflictionEnhance]: this.one([0, 50]) },
+      panel: { [Attr.PhysicalAndSpellInflictionEnhance]: this.one([0, 50]), [Attr.CriticalRate]: 0.5 },
     });
     return { a: kit(), b: kit() };
   }
@@ -213,11 +215,12 @@ class Maker {
       { event: "shatter" },
       { event: "control" },
       { event: "statusConsumed" },
+      { event: "hit", crit: true },
     ]);
     const by = this.one(["self", "self", "anyone"] as const);
     if (this.applying && this.often(40)) return when(buff, on, { kind: "apply", applies: this.arts() }, { by, cooldown: 0.5 });
     const gains = { kind: "gain", gains: [{ stack: STACK, amount: 1 }] } as const;
-    return when(buff, on, this.often(20) ? gains : gives(buff), { by, ...(on.event !== "shatter" && !this.applying && this.often(50) ? { beforeDamage: true } : {}) });
+    return when(buff, on, this.often(20) ? gains : gives(buff), { by, ...(on.event !== "shatter" && on.event !== "hit" && !this.applying && this.often(50) ? { beforeDamage: true } : {}) });
   }
 
   private hit(): Hit {
@@ -320,7 +323,7 @@ function without<T extends object>(of: T, [key, ...rest]: readonly string[]): T 
 }
 
 /** Members nothing works without. */
-const NEEDED = /^(id|label|sp|kind|on|by|do|target|event|zone|value|status|element|stack|buff|scales|from|max|skill)$/;
+const NEEDED = /^(id|label|sp|kind|on|by|target|event|zone|value|status|element|stack|buff|scales|from|max|skill)$/;
 
 function partsOf(of: object, path: readonly string[]): string[][] {
   const keys = Object.keys(of).reverse().filter((key) => !NEEDED.test(key));
@@ -357,18 +360,40 @@ export function kindOf(problem: string): string {
 export function madeUp(seed: number, about: About): MadeUp {
   const draw = drawsFrom(seed);
   if (about === "control") return controlFight(draw);
-  return about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight();
+  return withOptions(about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight(), seed);
 }
 
 const WORTH = "what a buff is worth is read as it is given, after what the triggers before it on the same event did";
+const EACH_ELEMENT = "an infliction of the enemy's element is tried for each element in turn, after what the one before set off";
+const BEHIND = "not judged yet: which skill is behind what a teammate's trigger set off";
+const BREAKING = "not judged yet: whether the hit that empties the Stagger bar has its reaction meet a Staggered enemy";
 /**
- * The fights found so far that differ by something of docs/design/lean-core.md's "Meant differences" or "Changes on their
- * way", each with `keyOf` its differences: any other is an error. A change of what draws the fights deals the seeds anew,
- * and the slow suite then asks for this list's change.
+ * The fights of seeds 1 to 2000 that differ by something of docs/design/lean-core.md's "Meant differences" (the ones not
+ * judged yet are at its end) or "Changes on their way", each with `keyOf` its differences: any other is an error. A change
+ * of what draws the fights deals the seeds anew, but for a new option (lean-made-up-options.ts), which changes one in ten.
+ * To judge one: take what the smallest kit shows (a buff's worth, `fromKinds`, an element) out of the whole kits. If the
+ * two are equal without it, that was all.
  */
 const MEANT: Partial<Record<About, Meant>> = {
-  applying: { 72: [WORTH, "1670bca7"], 195: [WORTH, "e00ea005"] },
+  hits: { 1929: [BREAKING, "ea8984eb"] },
+  applying: {
+    58: [WORTH, "d4b1b7ff"],
+    72: [WORTH, "3b325869"],
+    109: [`${WORTH}; ${EACH_ELEMENT}`, "344e2db4"],
+    291: [WORTH, "29b46d7c"],
+    436: [WORTH, "2a04af42"],
+    545: [WORTH, "62f05356"],
+    1132: ["a combo pressed before its cooldown is over", "0e3ce9d6"],
+    1242: [WORTH, "1d4180c2"],
+    1247: [BEHIND, "cd42dcf4"],
+    1504: [WORTH, "12b3a740"],
+    1523: [EACH_ELEMENT, "35c305da"],
+    1716: [WORTH, "5f1d68b4"],
+    1717: [EACH_ELEMENT, "ac034f6d"],
+    1929: [BREAKING, "ea8984eb"],
+  },
   paths: {
+    749: ["a combo window for as long as a buff that is over already", "2fe6e173"],
     1751: ["SP below nothing", "ef7115ea"],
   },
 };

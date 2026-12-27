@@ -4,9 +4,176 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 503 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 509 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 150: three friction points on the tools
+
+**Goal:** three points of the reports of rounds 147 B, 146 and 142. No kit, engine rule or rule list changes, and no
+verdict moves.
+
+**Done:**
+
+- **The logs' kept answers go by no CLI and no lean core code.** Nothing measure's workers import, read or start is in
+  packages/cli or packages/lean (a traced worker over every job kind, and a test that walks the imports). What is played
+  there, the team pages' cases and smoke's comparison, keeps the whole key. The kept logs go stale once more, by the
+  key's change.
+- **A combo icon's life is read from shut-icons.ts's rows** (icon-life.ts had a collector of its own, longer and wrong in
+  17 presses of 1730: 16 that no log has, and Rossi's third combo counted against another skill's window). `replay
+  --windows` says when a Stagger taken from the log lights no icon.
+- **The made-up kits get 23 options of a trigger that kits use and nothing drew** (scripts/lean-made-up-options.ts), each
+  from a stream of its own and in one fight of ten. The two faults round 142's review found by hand are found by two
+  seeds each, and weren't before.
+
+**How the seeds were judged:** each of seeds 1 to 2000 that differs was played again with one thing taken out of its kits:
+a buff's worth that reads the enemy, `fromKinds`, the enemy's own element. Equal without it, that was the cause. Most
+are differences known already, three mean nothing (a combo pressed on its cooldown, a window that never opens, SP below
+nothing).
+
+**Found, not judged** (lean-core.md "Meant differences", with the smallest kits): the two engines differ on which skill is
+behind what a teammate's trigger set off, on Combustion's last tick when something is applied to the enemy earlier on its
+frame, and on a reaction whose own hit empties the Stagger bar. No kit comes to the first two, and of ours only Antal's
+combo could come near the third.
+
+## 2026-12-26: CLAUDE.md shortened: the diagnosis views on their own page
+
+The owner said yes to shortening CLAUDE.md: 145 KB, read by every agent and again after each summary. Its paragraph
+of views (26 KB) is now [docs/design/diagnosis-views.md](design/diagnosis-views.md), word for word (checked by the
+script that moved it), a point per view. No rule was dropped or reworded; what the paragraph said about builds, pauses
+and `verify-at` stays where it was. CLAUDE.md is at 120 KB.
+
+- **Can they still be found?** 22 questions of past rounds, asked of `efsim zmdlogs which` (first five answers): 18
+  before, 19 now that it reads the page too. Two of the other three get a probe written for that very question; the last
+  is found in the page's own words, not in mine.
+- tests/doc-links.test.ts holds CLAUDE.md under 125 KB, so that a round adding a paragraph sees it.
+- Next in size: "Snapshots …" (39 KB, of which this was a part) and "Tests" (22 KB). Not touched: the owner was asked
+  about the views only.
+
+## 2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built
+
+**Goal:** a simulated enemy stands still and every hit lands. If the real one's walking cost melee operators 15% and ranged
+ones 3%, our team comparisons would lean. Does it?
+
+**Answer:** hardly ([moving-enemy.md](design/moving-enemy.md)). 97 development fights, each number outside a Stagger
+against the same one inside, where the enemy can't move:
+
+- Hits seldom miss: 1.9 ± 0.6% of a melee operator's damage, 1.2 ± 0.3% of a ranged one's, 0.3 ± 0.1% of a far one's.
+- Time: the controlled operator pauses 8.5 ± 1.0% (melee), 6.9 ± 1.6% (ranged) and 3.5 ± 2.4% (far: Typhoeus alone) more
+  of the time before its next attack. Dodges and hits taken are in it, so it is a ceiling.
+- Played on ten teams (a throwaway): −0.6 to −5.3% of DPS for a casual player, Laevatain's teams the most. The gap of two
+  teams moves by 6 points at most, only a tie turns, no slot gets another best operator. For fast reactions one pair ends
+  7% apart after a tie, once its list is searched with the walks: "can't tell" there.
+
+**Decisions:** no mechanism. Typhoeus walks least but three quarters of the damage is her basic attacks, so she loses as
+much as Si. The notes of failed-dodge.md are corrected (below), its answer stands.
+
+**An error of ours found on the way:** Rossi seemed to pause 22% of the time, twice the others. The lock `zmdlogs gates`
+gives after her battle skill lies 5 s before the cast: its jump goes past the frame that frees her. Eight pauses had
+it, round 137's table too; controlled-idle.ts now counts from her last landing, and she is like the others (14.5%). The
+view itself is in the roadmap's small ones.
+
+**Done:** scripts/probes/enemy/missed-hits.ts (the logs' tables) and walking.ts (the teams, with
+docs/tried/2026-12-26-walking.diff).
+
+**Limits:** the far class is one operator, and the players are good ones. How much of a pause is walking, no log says.
+
+## 2026-12-26: Round 147: checks that say which way, which log and whose build
+
+**Goal** (agent B): the points on the checking tools in the reports of
+[round 138](friction/2026-12-26-round-138-an-answer-told-to-its-own-check.md),
+[142](friction/2026-12-26-round-142-a-new-field-hides-what-moved.md) and
+[143](friction/2026-12-26-round-143-moved-casts-with-no-direction.md), and points 2, 3 and 4 of
+[the backlog](friction/2026-12-26-backlog-after-round-140.md). Under each stands how it was closed.
+
+**Done.**
+
+- **The old replay is no quiet input of the core's check.** A test lists every line of the driver's files that reads
+  it, each with why.
+- **A new entry of the core's border** is asked by `lint:changed` whether it matters in a fight, not first by premerge.
+- **`lean.ts same` compares field by field.** What only one version tells is named, with the number of fights and of
+  those where it isn't empty. On round 142's change it now says by itself what took a patched core: 26 random lists and
+  36 made-up fights moved. One more of each differs because a field of the scheduled burst got another name.
+- **`cli-ab --placement --summary`** says by skill kind how many casts start sooner or later and by how much, and prints
+  the `zmdlogs landings` command that checks what a kit times from them. On round 143's change: Si's combo 113 sooner,
+  9 frames in the median; the three battle skills beside it only followed.
+- **`premerge --only`** counts the logs that differ from their snapshots apart, names what else failed, and passes where
+  a kept measure of the commit has the same logs moved. The whole premerge judges as before.
+- **examples/roster.json has `confirmed`**: which weapon and gear the owner named, on which day and in which doc.
+  `efsim slot` says of every other build that it isn't confirmed.
+- **A page's fill stops at SIGTERM**: it played in the process that listens for the signal.
+- docs/review.md: each command a study names is run, and the study's numbers found in it, before it is handed in.
+
+**Decisions.** `premerge --only` asks for the measure's verdict, never only "it is a snapshot test", so a change that
+moves logs is measured before that run. A log is held against the measure by its name, a hold-out by their number
+alone. In `same`, a new field with a value is counted, no difference: the parts only one version tells were that already.
+
+**The docs say more of the owner's builds than the roster marks**; it marks only what this round's brief lists:
+
+- Estella's gear and JET 9/9/5 are "the owner's" on her team's page and in the entries of 2026-11-14 and 2026-11-15.
+- The Endministrator's gear is one "the owner reported" on 2026-12-20, its Push Knives a reading.
+- The scenario of Si's team still calls Mimino's pieces, plain and not T1, "not confirmed".
+
+**Left.** The owner's word on those three.
+
+## 2026-12-26: Round 146: combos pressed without an icon are the log's dating
+
+**Goal:** the logs press combos when our rules say their icon is out. Is a rule wrong, or the press dated wrong? A
+simulation presses only a lit icon, so a wrong rule would cost every team combos.
+
+**Answer:** the dating. No rule changed, no number of a team moves. 100 of 1458 presses have no lit icon:
+
+- 51 have their opener logged just after the press: the log writes both at one moment.
+- 35 come after a trigger that fell inside our cooldown. The cooldown ends where the game's does, a sharp edge, unless a
+  teammate's stop lies around the combo's previous press; then that press was made up to 1.5 s before we place it.
+- 8 come after the icon's 6 s, six of them by at most 0.2 s.
+- 6 have nothing near, on six operators; four known, two unexplained.
+
+The table and what stays possible: [open problems](open-problems.md) "Time gates" 17.
+
+**Done:** scripts/probes/timing/shut-icons.ts lists and groups the presses; cooldown-ends.ts prints the share of triggers
+pressed by their time from our cooldown's end. The game's files say nothing new about the icon: one 6 s setting in native
+code, and nothing that holds its clock.
+
+**Decisions:** no reading and no patch, as data and logs point to no other rule. The lean core shuts these icons
+rightly; for a watched log it needs the icon handed to it, as the old replay opens it.
+
+**Limits:** a grace of a tenth or two at the cooldown's end can't be told from our own error there. Tower 25, fights read
+per target and icons that only an enemy's attack lights are left out.
+
+## 2026-12-26: Round 142: a status's own crit is heard, in both engines
+
+Goal: a Lift's or a reaction's own damage rolls a crit in the game, and the effects "on any crit" of its operator hear it;
+no rule list's fight had that. It could only make Rossi and Chen too weak.
+
+- **Who hears it, by the data** ([engine-rules](engine-rules.md) C4, C11): every status's damage can crit at its
+  operator's Crit Rate, only Combustion's ticks can't. Of the four listeners to a crit (abilityEvent 44) three have no
+  damage mask and hear all of them: Lupine Scarlet's layer, MI Security's ATK and Rossi's `ult_critical_firedamage`, which
+  nothing refers to. Artzy Tyrannical's names battle and combo skills and hears none, nor does Rossi's Seething Blood
+  (event 43, masked). The logs agree where they can: at 51 moments with a Lift Lupine Scarlet gained as
+  many layers as there were crits, every time (scripts/probes/crits/status-crit-layers.ts); MI Security's layers aren't listed.
+- **Built**: a status rolls its crit where rules are played (`distribution`) if a trigger could act on it; the trigger hears it with
+  the others of that status, in the kit's order. A team without such an effect plays every fight as before, to the last draw.
+  In the core the crit is a field of the status's event; as an event of its own it acted in another order.
+- **Why the held-back patch parted on two landings**: its core heard a reaction's crit before the hit's own triggers, the old
+  engine after them, so an extra hit of Rossi's already had the final's bonus. The old order stays: in the logs it only
+  happens at full layers, where nobody can tell.
+- **The teams** (team-ab, 15 lists with Rossi, 256 fights each against round 143): +0.16% ± 0.02 over all, by player
+  tight +0.13, logs +0.15, casual +0.19 (each ± 0.04); no list by more than 0.41. A fight of Rossi's has 26 to 31 crits of
+  statuses beside 610 to 830 of hits: the 16 layers come a little sooner, no more. One cell is a loss beyond twice its
+  error (si-mimino-rossi-akekuri-casual-stronger under the tight player, −0.40% ± 0.17): one of 45, and the same list gains under the
+  other two. No list with Chen exists.
+- **The logs**: no log's verdict moved. The check takes its crits from the log and never rolls, so nothing counts twice.
+  An expected-value run rolls none, `mutedCritTriggers` goes by the team's triggers and named these two already.
+- **Not built**: telling a watched fight on the core which status crits the log shows ([why](design/lean-core-stage5.md)). It
+  rolls them: 82.4% of the hits exact against 82.3% before.
+- **The review** found two faults no kit meets, both fixed with a test: the core put the triggers of every event in the kit's
+  order, a Link's too, whose list goes by who gained it; and it counted an Arts Burst's crit for no cast, where a trigger acts once a cast.
+- **Speed** of the core, against round 144: no slower by count, 31,445 instructions a landing for 31,469
+  (`node scripts/probes/speed/lean-instructions.ts e3d5b194`); by time undecided, on a busy machine
+  (`node scripts/lean.ts speed --against e3d5b194`: a run ×1.011, 0.965 to 1.060, a landing ×1.011, 0.964 to 1.059).
+- A dead end: a second event for the crit in the core, equal on every example team, apart on made-up kits. The kits made at
+  random found it, not the examples.
 
 ## 2026-12-26: Round 144: the Typhoeus teams' fast lists by a start made by hand, and three pieces worth farming
 
@@ -161,237 +328,3 @@ Goal: the three points of round 141's friction report.
   two pages.
 
 Dropped: `flock --no-fork`, the report's own suggestion. It reaches the command itself, and nothing the command started.
-
-## 2026-12-26: Round 141: how much of a search's result is luck
-
-Goal: a search always ends the same way, and nobody knew how far another run of luck would have ended. So which gaps
-between teams, operators and lists mean anything?
-
-**How it was measured.** `GuidedOptions.luck` moves every seed a search decides on, never those of its confirmation; 0
-is the search of before, bit for bit (one whole walked search at both commits: the same edits, list and DPS on every seed). Some 40 whole
-searches of ten questions and five runs of `efsim slot`, about six hours of one thread, scored on seeds nothing was chosen on.
-
-**What came out** (docs/design/rules.md "How much of it is luck"):
-
-- From a finished list a search ends within 1.4% whatever the luck (spread 0.6%). From nothing the spread is 1.8% for the
-  casual player and 4.4% at 0.3 s, where two ends were up to 12.8% apart.
-- A row's gap in `efsim slot` moves by 2.7% (casual) and 5.4% (0.3 s) when it is asked again. Its margin is twice that:
-  5% stays for the casual player, 10% for any other.
-- Paired numbers of given lists (a page's "-stronger" rows, a rule left out) don't depend on it.
-- One of the lists found is 11% better than the page's: Akekuri's in Wulfgard's slot at 0.3 s, which brings her level with
-  Arcane and Liino. It is in scripts/probes/planning/found-round-141/; the page names it and keeps its numbers, for its
-  lists are searched again after round 138.
-
-**One improvement of the search.** From nothing it now goes twice from the three best simple lists, with other luck: 1.2%
-short of the best found instead of 2.6%, for 616 s instead of 426. Six lists once cost 553 s and gained nothing. The
-numbers are of three lucks a question, the pairs of them not independent.
-
-**Not done:** the same for `efsim slot`'s close rows, which would double its hour.
-
-**Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
-to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.
-
-## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
-
-**Goal:** close the reports of rounds 134 to 139 and the last backlog, 44 points. What
-the two agents built is in their entries of today;
-[the round's summary](friction-done/2026-12-26-round-140.md) has the causes.
-
-**Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
-part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
-141's. [The new backlog](friction/2026-12-26-backlog-after-round-140.md) has five
-points of one weight each. Four more are about how the old engine places a log, and wait
-for round 138's decision whether that code stays.
-
-**Decisions.**
-
-- A point is in the backlog only if it keeps a wrong number from passing or saves clearly
-  more than it costs. Dropped so: a helper for calling a command from a test, a list of
-  who names a file, a hint about a job's guessed minutes, one test a list.
-- `friction.ts size` leaves points with a "Closed by" line out of its count, and `--split`
-  refuses them. The folder stood at 44 points by the old count and at 25 by the new one.
-
-**Checks:** scripts/friction.ts and documents alone, so no snapshots run.
-
-## 2026-12-26: Round 140, agent A: numbers that are of what their line says
-
-**Goal.** Six points of the friction reports where a tool said less, or
-something else, than was true.
-
-**What changed.**
-
-- `team-ab` said "unchanged" of the fast player alone. It plays all three now
-  and says how many of 64 fights differ; given lists and several commits go
-  through it too, in place of a script written again each round. Commits
-  before round 123 are refused, and what read them went.
-- `lean.ts same` compares what a fight ends with. Against round 139's base it
-  names 66 of 240 made-up fights as changed, nine of them by a window's end
-  alone and 57 by a status's, which it had called the same.
-- The unaided view drops d9e5's combo no longer (−40.7 → −16.1%; the mean
-  over 97 fights −21.4 → −21.2%).
-- `with-lock --history` reads the hours asked for (72 h: 804 runs, not 500);
-  lean-instructions.ts counts a function by the fight, as the line above it;
-  the modifier census has one name for a stage's factor.
-- A guided search guards the list it *finds*, first by the state itself
-  ("Akekuri isn't in her ultimate"), and holds each rung of its ladder to the
-  verify seeds' checks.
-- A patched `at-commit` copy says what was edited in it, and
-  `tried.ts new --from-copy` keeps that.
-
-**Decisions and why.** The unaided view's rescue was first asked of any
-dropped combo. That moved ten fights, both ways (6271 +7 points, c77c −5),
-for a wrong reason: a combo with no icon of its own counted as behind every
-lit one. Now it is asked where the queue or her cast lock is the gate, and
-one fight moves.
-
-**Dead end.** The guard on "the buff that lasts longest" passed every test,
-their buffs being made up; the Estella team's own list then broke it:
-squad_atk is no state a player sees. It takes only shown ones.
-
-**Not built.** Copies without CLAUDE.md (their suite's link checks read it),
-`refresh --from-copy`, a "cuts" column for the ladder (a rung that cuts more
-isn't on it) or for `rules <a> <b>`.
-
-## 2026-12-26: Round 140, B: a broken timeline taken from the team's lists, a page filled only where it changed
-
-**Goal:** the friction points of rounds 134 to 139 on examples, team pages and
-documents, each the simplest thing that settles it.
-
-- **`efsim repair` plays the team's rule lists too** (16 seeds, three reactions) and
-  keeps the best run where a repaired timeline deals less, or where one that still
-  plays deals over 1% less. The probe that did this apart is gone. Over the examples
-  with a list it raised three 60 s timelines: Ink Melt from zero +20.7%,
-  Typhoeus-Perlica +2.1%, from zero +7.1%. The two Estella ones gain under 1% and
-  Ink Melt's full one is better than its list's: left.
-- **`gamedata find` says what is near** where it finds nothing: how many there are
-  without the filters, or the types with that text in their name; a field asked for
-  is printed whatever it holds. "None" had been taken for an answer.
-- **A page's fill plays only new cases.** What a case came to is kept in measure's
-  answer cache, under all code of packages/, the data, and the case's list, team,
-  player and seeds. Any edit of code voids all of it: judging which edit matters
-  would be the way to a wrong "still today's". Typhoeus-Perlica's page: 5 min 12 s,
-  then 2 s. A 60 s total is played, not read from a snapshot that may be old
-  (round 135: old totals written into the Estella page).
-- **A fill says first** when the branch moves fights and test files have no pass at
-  the code it plays, and goes on. docs/review.md names where fixes start again.
-- **Documents:** a prototype's worse cases in a plan, where two plays of one fight
-  part, what the logs say of the order inside a frame, `efsim slot` after a changed
-  build.
-
-**Not done:** of round 135's point 6 only what `repair` brings. A found list's
-`$schema` path and its old "Found by" sentence are written in guided.ts and rules.ts
-of the CLI, the other agent's files this round. Nor does snapshots:update's
-preflight ask for the suites' pass (round 134's point 4): the fill is the long run,
-and a second place to say it would only repeat it.
-
-## 2026-12-26: Round 139: what is made while a stop runs waits out its rest
-
-**Goal.** One rule, in both engines, for what is made or falls due while time
-is stopped or slowed: known model error 10
-([open-problems](open-problems.md)) and the roadmap's "What is made while a
-stop runs".
-
-**What the logs say.** `scripts/probes/timing/made-in-stop.ts` measured each
-case on the development logs. What an operator does runs free: a cast pressed
-inside a teammate's slow-down (7 of 11 within 2 frames of it, none waiting) and
-a trigger's own hit (11 of 16; Si's four bursts to the frame). For an
-infliction, Vulnerable, a Link and a combo's icon they can't tell: no end is
-listed, and of 134 presses out of such icons none came between the two ends.
-The data gives those timers the clock of the reactions, which do wait.
-
-**What was built.** A timer on the world's clock made while a stop runs (an
-infliction, Vulnerable, a Breach, a control, an icon, the old engine's Link)
-waits out the stop's rest, by the function each engine had for buffs
-([timeline.md](design/timeline.md) "What is made inside a stop"). The guess
-that found the new reactions afterwards (`holdNewStatuses`) and its reading
-`status-in-stop` went. Both engines ended shorter: 13 lines fewer in the
-engine, one in the core.
-
-**What was not, and why.** The whole mapping (what falls due inside a
-slow-down comes by what the stop has held until then) stood in the plan. As a
-prototype in the core it moved the five example teams by −0.3 to +0.3% under
-the fast player, within two standard errors, and in 79 logged landings both
-answers miss by the same 4.8 frames. The lead decided it isn't worth its code;
-the diff is [kept](tried/2026-12-26-due-by-what-was-held.diff). Nor was a
-Stagger whose break comes inside a slow-down, −0.19 to +0.07%, which the logs
-don't settle.
-
-**What it moved.** The log check: nothing. The rule lists on 96 seeds from
-both starts: under the fast player 5 of 960 fights, no mean; under `logs` 74 and
-under `casual` 133, the largest means +0.52 ± 0.26% (Si's team, `logs`) and
-+0.42 ± 0.18% (Estella's, `casual`). The team pages, filled again: every
-list's number −0.1 to +0.35%, no row turned. The unaided simulation −21.2 →
-−21.4%, nearly all of it one 15 s fight, d9e5, and there the view's own flaw:
-it drops a combo that waits behind an icon which outlasts the fight ("The
-unaided simulation of the logs" in open-problems).
-
-**A claim corrected on the way.** "Every seed of every team the same" was true
-of the fast player on 32 seeds only. The prototype did act: 3 to 20 timers a
-fight ended later, but he renews, uses or presses nearly every one before its
-old end. A slower player presses icons in the frames they gain. So a rule on
-an icon's length is measured under all three players.
-
-## 2026-12-26: Round 134: a cut, a jump and a stop take of a cast what has not left it
-
-**Goal.** Make right what a simulation plays where casts are cut, jump or
-are held by a stop: known model errors 8 and 9 and the kit jumps of "Time
-gates" 14 ([open-problems](open-problems.md)).
-
-**1. A shot not yet thrown is lost with its cast.** 100 hits outlived every
-cut, also one before they were thrown. Now each has the frame it leaves its
-cast on (`launch`), read from the data's first hop: the projectile's launch,
-the entity's spawn, the buff. The kit load fails where neither the kit nor
-the data says it. Cuts, jumps and the operator's own hit-stops go by that one
-frame in both engines (schedule.ts `castBound`, the core's `OfCast.leaves`).
-The logs agree: of 32 shots of 8 casts due over 15 frames after a cut none
-landed (`scripts/probes/timing/cut-shots.ts`); of 29 due 10 to 15 frames
-after it 6 did, about what a cut placed a flight too early leaves.
-
-**2. A skill is on the frame a stop found it on.** A stop moves an action's
-start at once by all it takes, and windows, the exclusive frame, jumps and
-counters read the frame off that start: too low while the stop runs. All ask
-timing.ts `skillFrameAt` now (`Fight::skill_frame`), as the channels had since
-round 129. It also mended known error 6.
-
-**3. No kit jump is judged too early** but Rossi's, mended in round 77: the
-data sets the flag the others read on frame 0. `efsim kit` now says when each
-jump's `if` is judged.
-
-**What it moved.** The log check: one development log worse by 0.1 points and
-one hold-out by two verdicts, no group's mean by more than 0.1 points. The
-unaided simulation −20.6 → −21.2%: two fights, af7b and db87, whose log puts a
-combo of Arcane's too late (below), so that her ultimate cuts it. The teams,
-against main on both starts: Typhoeus-Kay −2.9 ± 0.5%, Ink Melt −1.9 ± 0.5%,
-Typhoeus-Perlica −1.8 ± 0.4%; Si's −0.6 and Estella's +0.3% are within the
-noise. Their order stays. They lose no hits: a player waits for the last shot
-to leave before pressing on, and that waiting costs.
-
-**The review's findings.** Both mechanisms stood.
-
-- Arcane's combo had been given `launch` 0, for three logs whose touch lands
-  though her ultimate comes at once. Wrong: her combo's own Susceptibility is
-  listed before those ultimates, so the casts began about 11 frames sooner
-  than we place them. The data's 9 is back, the placement in open-problems.
-- Three delayed triggers of hers and Si's belonged to no cast, marked
-  `detached` without a launch. They have one now, and that can't happen again:
-  `detached` said nothing `launch` doesn't, so the field is gone from kits and
-  engines, and two of its four exceptions with it.
-- "0 of 53" counted 21 shots of one misplaced cast. Said right everywhere.
-- In a combo's slow-down a launch still falls due too late, so a cut there can
-  lose a shot already thrown, and a teammate's next attack waits too long:
-  known error 10 says so now. It is the next step on this path.
-- Tests for what two planted faults had not been noticed by, and for a jump
-  that brings a launch forward.
-
-**Dead ends.** Zhuang Fangyi's attack 2 (held back in round 128) isn't made
-right by the general rule: measured again, one hold-out fight still gets worse
-([diff](tried/2026-12-25-zhuangfy-attack2-flight.diff)). Taking the field
-`detached` off Tangtang's waterspouts made six logs worse: they are a
-trigger's hits, and the log placement alone read it there; they say `launch` 0.
-So does the made-over Laevatain of the synchronized loop's slow test, whose hits no
-cut ever took: on her real ones that search finds no exact loop within 12 rounds
-(beams 6 and 8), as before this round with her projectiles in flight.
-The 60 s timelines of the Estella and the Typhoeus-Perlica team lost 5 and 17%
-to steps that no longer fit; a search from nothing found worse ones. After the merge
-`timeline-from-list.ts` (scripts/probes/planning/) found better ones for Typhoeus-Perlica
-in seconds, taken: 5,654,203 full, 3,888,692 from zero.

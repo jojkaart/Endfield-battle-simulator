@@ -21,7 +21,7 @@ import { framesOf } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
 /** A team's scenario and the list a casual player plays, both under examples/. */
-const TEAMS: readonly (readonly [string, string])[] = [
+export const TEAMS: readonly (readonly [string, string])[] = [
   ["estella-si-akekuri-arcane", "estella-si-akekuri-arcane"],
   ["ink-melt", "ink-melt"],
   ["si-mimino-rossi-akekuri", "variants/si-mimino-rossi-akekuri-casual"],
@@ -35,7 +35,7 @@ const TEAMS: readonly (readonly [string, string])[] = [
 ];
 
 /** The part of `efsim rules --json --by-kind`'s record read here. */
-interface Played {
+export interface Played {
   readonly controlled: string;
   readonly perSeed: readonly number[];
   readonly secondStart?: readonly number[];
@@ -49,19 +49,22 @@ interface Row {
   readonly played: Played;
 }
 
-function play(at: string, scenario: string, rules: string, down: string, seeds: string): Played {
+/** A list's fights by the patched copy's core, which reads its throwaway's sizes from the environment. */
+export function play(at: string, scenario: string, rules: string, sizes: Readonly<Record<string, string>>, seeds: string, player = "casual"): Played {
   const file = (name: string) => resolve("examples", name);
-  const args = [resolve(at, "packages/cli/src/main.ts"), "rules", file(`${scenario}.scenario.json`), file(`${rules}.rules.json`), "--json", "--by-kind", "--player", "casual", "--seeds", seeds, "--first-seed", "1001"];
-  const run = spawnSync("node", args, { encoding: "utf8", env: { ...process.env, KNOCK: down.split(":").map((s) => framesOf(Number(s))).join(",") }, maxBuffer: 1 << 28 });
-  if (run.status !== 0) throw new Error(`${scenario} ${down}: ${run.stderr.slice(0, 2000)}`);
+  const args = [resolve(at, "packages/cli/src/main.ts"), "rules", file(`${scenario}.scenario.json`), file(`${rules}.rules.json`), "--json", "--by-kind", "--player", player, "--seeds", seeds, "--first-seed", "1001"];
+  const run = spawnSync("node", args, { encoding: "utf8", env: { ...process.env, ...sizes }, maxBuffer: 1 << 28 });
+  if (run.status !== 0) throw new Error(`${scenario} ${JSON.stringify(sizes)}: ${run.stderr.slice(0, 2000)}`);
   return JSON.parse(run.stdout.trim().split("\n").at(-1) as string) as Played;
 }
 
+/** Each seed's DPS, the mean of both starts. */
+export const bothStarts = (p: Played): readonly number[] => p.perSeed.map((x, i) => (x + (p.secondStart?.[i] ?? x)) / 2);
+
 /** A case's paired change against none, in percent of none's DPS, and its standard error. */
-function change(none: Played, down: Played): readonly [number, number] {
-  const both = (p: Played) => p.perSeed.map((x, i) => (x + (p.secondStart?.[i] ?? x)) / 2);
+export function change(none: Played, down: Played): readonly [number, number] {
   const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const [before, after] = [both(none), both(down)];
+  const [before, after] = [bothStarts(none), bothStarts(down)];
   const diffs = after.map((x, i) => x - (before[i] as number));
   const m = mean(diffs);
   const se = Math.sqrt(mean(diffs.map((x) => (x - m) ** 2)) / (diffs.length - 1));
@@ -98,7 +101,7 @@ function main(argv: readonly string[]): number {
     const cases = ["0:0", ...(given("--down") ?? "10:0.5,10:1,10:2,10:4,30:2").split(",")];
     for (const [team, rules] of TEAMS.filter(([t]) => only.test(t))) {
       for (const down of cases) {
-        appendFileSync(out, `${JSON.stringify({ team, down, played: play(at, team, rules, down, given("--seeds") ?? "128") })}\n`);
+        appendFileSync(out, `${JSON.stringify({ team, down, played: play(at, team, rules, { KNOCK: down.split(":").map((s) => framesOf(Number(s))).join(",") }, given("--seeds") ?? "128") })}\n`);
         process.stderr.write(`${team} ${down}\n`);
       }
     }

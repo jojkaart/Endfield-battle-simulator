@@ -178,8 +178,8 @@ await doneJob("test-hold", undefined, async (run, register) => { await holdLock(
     delete process.env.EFSIM_TEST_LOCK_HELD;
     const commands = [1, 2].map((n) => [process.execPath, "-p", `${n}`]);
     const each = { commands, name: "chain", options: [], outDir: join(dir, "logs"), pollMs: 100 };
-    // Its first line waits behind the holder until nothing fits: taken back, its ticket out of the queue.
-    expect(await runEach({ ...each, budgetMs: 1500 })).toEqual({ failed: 0, left: 2 });
+    // Its first line waits behind the holder until nothing fits: taken back, its ticket out of the queue. (Time enough to queue on a busy machine.)
+    expect(await runEach({ ...each, budgetMs: 6000 })).toEqual({ failed: 0, left: 2 });
     expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(1);
     await other.release();
     expect(await runEach(each)).toEqual({ failed: 0, left: 0 });
@@ -199,7 +199,9 @@ await doneJob("test-hold", undefined, async (run, register) => { await holdLock(
     expect(await runEach({ ...each, lanes: 1 })).toEqual({ failed: 0, left: 0 });
     expect(readFileSync(times, "utf8")).toBe("<><><>");
     rmSync(times);
-    await runEach(each);
+    // Each ends once two have run side by side, however long a busy machine takes to start the second; else after 20 s.
+    const meet = `const f = require("node:fs"), t = ${JSON.stringify(times)}, end = Date.now() + 20000; f.appendFileSync(t, "<"); const wait = () => (f.readFileSync(t, "utf8").includes("<<") || Date.now() > end ? f.appendFileSync(t, ">") : setTimeout(wait, 50)); wait()`;
+    await runEach({ ...each, commands: [1, 2, 3].map(() => [process.execPath, "-e", meet]) });
     expect(readFileSync(times, "utf8")).toContain("<<");
   }, testTimeout(60_000));
 
