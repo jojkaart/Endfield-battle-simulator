@@ -84,6 +84,16 @@ describe("a list in the short notation", () => {
     expect(row("build: Si.level=90")).toThrow(/build: Si\.level=90 changes nothing/);
   });
 
+  // Round 154: 14 gear cases `= list.si` played with Estella controlled, and one's gain came out as a loss.
+  it("is refused where the case it copies has another fight and it doesn't say which it means", () => {
+    const copy = (settings: string, ...lines: string[]) => () => parseForms(`${FOUR}# x\n= four\n${settings}\n# y\n= x\n${lines.join("\n")}`);
+    expect(copy("controlled: Si", "-1 Si.c")).toThrow(/^line 9, case y: takes x's list alone, not its controlled: Si: /);
+    expect(copy("without: Si\nbuild: Rossi.weapon.id=a", "-1 Si.c")).toThrow(/not its without: Si, build: Rossi\.weapon\.id=a: /);
+    expect(copy("build: Rossi.level=1", "build: Rossi.potential=1")).toThrow(/not its build: Rossi\.level=1: /);
+    for (const own of ["controlled: Si", "controlled: Rossi"]) expect(copy("controlled: Si", own, "-1 Si.c")).not.toThrow();
+    expect(copy("build: Rossi.level=1", "build: Rossi.level=2")).not.toThrow();
+  });
+
   it("refuses a line it can't read whole, by its number", () => {
     const refused = (line: string) => () => parseForms(`${FOUR}# x\n= four\n${line}`);
     expect(refused("c:Si > Si.c Rossi")).toThrow(/line 8, .*no press is written "Rossi"/);

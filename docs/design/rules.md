@@ -1036,7 +1036,7 @@ c:Si|c:Laevatain > Si.c
 |---|---|
 | `# <name>` | starts a case |
 | `file: <x.rules.json>` | its list from a file; `<ref>:<path>`: as it was at a commit |
-| `= <case>` | the list of a case above, and only that: not its scenario, seeds, build or controlled operator |
+| `= <case>` | the list of a case above, and only that; where that case has a `controlled:`, `without:` or `build:`, this one says its own |
 | `opener: <presses>` | the opener; without presses none |
 | `<conditions> > <presses>` | one more rule at the end |
 | `<n> <its presses>: <rule>` | rule n replaced: `7 Si.b: sp>=200 > Si.b` |
@@ -1052,7 +1052,10 @@ A line that means a rule by its number names its presses as well, and is
 refused when another rule stands there: a searched list put into the file
 would otherwise turn an ablation into another experiment under its old
 name. The numbers are the list's as the lines above left it. A case that
-plays what the case it copies plays is refused too.
+plays what the case it copies plays is refused too, and so is one that
+leaves that case's operator, empty slot or build behind without a word: the
+two would be compared in different fights (round 154: a gain came out as a
+loss).
 
 A press is `Si.b`, `Si.c` or `Si.u`, with `Si.b[<name>]` where the button
 has to show a certain skill. Conditions: `c:Si` the combo is lit, `u:Si`
