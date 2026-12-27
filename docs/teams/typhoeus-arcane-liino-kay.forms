@@ -160,3 +160,29 @@ controlled: Kay
 # casual.liino-controlled
 = casual
 controlled: Liino
+
+// Who fits the slots
+@scenario examples/typhoeus-arcane-liino-perlica
+@seeds 512 from 400001
+# perlica
+file: examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json
+# perlica-fast
+file: examples/typhoeus-arcane-liino-perlica.rules.json
+@scenario examples/variants/typhoeus-arcane-liino-ardelia
+@seeds 32 from 500001 for shares
+# ardelia
+file: examples/variants/typhoeus-arcane-liino-ardelia.rules.json
+# ardelia-plain
+file: examples/variants/typhoeus-arcane-liino-ardelia-precise.rules.json
+# ardelia-fast
+file: examples/variants/typhoeus-arcane-liino-ardelia-precise-stronger.rules.json
+@scenario examples/variants/typhoeus-arcane-si-kay
+# si-l
+file: examples/variants/typhoeus-arcane-si-kay.rules.json
+# si-l-plain
+file: examples/variants/typhoeus-arcane-si-kay-precise.rules.json
+# si-l-fast
+file: examples/variants/typhoeus-arcane-si-kay-precise-stronger.rules.json
+@scenario examples/variants/typhoeus-si-liino-kay
+# si-a
+file: examples/variants/typhoeus-si-liino-kay.rules.json
