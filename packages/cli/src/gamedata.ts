@@ -2,11 +2,12 @@
 // tools. `tree <id>`: a file as a compact event → action → condition tree, presentation and default values left out,
 // value fields read as "key k (default v)", known enum numbers named (docs/game-data-format.md "Known enum values").
 // `who <id>`: every file that names a buff or skill id, with the JSON path and the action around it (who creates,
-// finishes or checks a buff); an integer id (a tag) as a JSON number too: its applyTags and tagQuery places.
+// finishes or checks a buff); an integer id (a tag) as a JSON number too: its applyTags and tagQuery places. What gives
+// the tags of one of the game's queries: gametags.ts.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { dilationCurve, parseJsonExact, sourceDir } from "@efsim/data";
+import { dilationCurve, isConditionAction, parseJsonExact, sourceDir } from "@efsim/data";
 
 export type DataFolder = "BuffData" | "SkillData";
 
@@ -389,14 +390,16 @@ export function targetedDilations(opts: { readonly file?: RegExp; readonly folde
   return out;
 }
 
+/** Whom a selector's targetSource means: in a buff its holder, in a skill whoever runs it. */
+const targetWord = (t: number): string => (t === 4 ? "holder" : t === 1 ? "source" : t === 0 ? "context target" : `targetSource ${t}`);
+
 /** `efsim gamedata dilations --targeted`'s text: the counts by layer and folder, then a line per dilation. */
 export function formatTargetedDilations(rows: readonly TargetedDilation[]): string {
   const byLayer = new Map<string, number>();
   for (const r of rows) byLayer.set(`layer ${r.layer ?? "none"} (${r.folder})`, (byLayer.get(`layer ${r.layer ?? "none"} (${r.folder})`) ?? 0) + 1);
-  const who = (t: number) => (t === 4 ? "holder" : t === 1 ? "source" : t === 0 ? "context target" : `targetSource ${t}`);
   return [
     `${rows.length} enabled targeted TimeDilationAction(s): ${[...byLayer].sort().map(([k, n]) => `${n} ${k}`).join(", ") || "none"}; held: Σ(1 − scale) over its frames, sampled mid-frame (efsim gamedata curve <file> --path <path> for one)`,
-    ...rows.map((r) => `${r.folder}/${r.file}${r.path}: ${r.folder === "SkillData" && r.frame !== null ? `frame ${r.frame}, ` : ""}layer ${r.layer ?? "none"}, ${r.frames !== null ? `${r.frames} frames` : "no length"}${r.finishByAction ? " (finishByAction)" : ""}, ${r.curve}${r.held !== null ? `, holds ${r.held.toFixed(1)} frames (lowest ×${Number((r.lowest ?? 1).toPrecision(2))})` : ""}, on ${r.targets.map(who).join(" + ")}${r.priority !== null ? `, priority ${r.priority}` : ""}${r.slot !== null ? `, slot ${r.slot}` : ""}${r.countAsControlled ? ", countAsControlled" : ""}`),
+    ...rows.map((r) => `${r.folder}/${r.file}${r.path}: ${r.folder === "SkillData" && r.frame !== null ? `frame ${r.frame}, ` : ""}layer ${r.layer ?? "none"}, ${r.frames !== null ? `${r.frames} frames` : "no length"}${r.finishByAction ? " (finishByAction)" : ""}, ${r.curve}${r.held !== null ? `, holds ${r.held.toFixed(1)} frames (lowest ×${Number((r.lowest ?? 1).toPrecision(2))})` : ""}, on ${r.targets.map(targetWord).join(" + ")}${r.priority !== null ? `, priority ${r.priority}` : ""}${r.slot !== null ? `, slot ${r.slot}` : ""}${r.countAsControlled ? ", countAsControlled" : ""}`),
   ].join("\n");
 }
 
@@ -417,6 +420,41 @@ export interface Mention {
   /** The innermost action around it ($type, short) and the buff event or frame it sits under. */
   readonly action: string | null;
   readonly context: string | null;
+  /** The last frame of the timeline action around it. */
+  readonly until?: number;
+  /** Whom the action gives its tag or its buff (its tagOwner's or targetSettings' targetSource, targetWord). */
+  readonly to?: string;
+  /** The checks that must pass first, each a type: those before it in its sequences, and an IfElse's, "not" in its other branch. */
+  readonly behind: readonly string[];
+  /** It, or something above it, is switched off (isEnable false). */
+  readonly off: boolean;
+}
+
+/** What surrounds a place in a data file. */
+type Around = Pick<Mention, "action" | "context" | "until" | "to" | "behind" | "off">;
+
+/** `around`, going into an object. */
+function into(v: Record<string, unknown>, around: Around): Around {
+  const owner = v["tagOwner"] ?? v["targetSettings"];
+  const [event, frame, end] = [v["buffEvent"], v["_startFrame"], v["_endFrame"]];
+  return {
+    ...around,
+    ...(typeof v["$type"] === "string" ? { action: shortType(v["$type"]), off: around.off || v["isEnable"] === false } : {}),
+    ...(typeof event === "number" ? { context: `buffEvent ${event}${ENUMS["buffEvent"]?.[event] ? ` (${ENUMS["buffEvent"][event]})` : ""}` } : typeof frame === "number" ? { context: `frame ${frame}` } : {}),
+    ...(typeof end === "number" ? { until: end } : {}),
+    ...(isObj(owner) && typeof owner["targetSource"] === "number" ? { to: targetWord(owner["targetSource"]) } : {}),
+  };
+}
+
+/** The checks of a list of actions that aren't switched off. */
+const checksOf = (actions: unknown): string[] =>
+  (Array.isArray(actions) ? actions : []).flatMap((a: unknown) => (isObj(a) && a["isEnable"] !== false && typeof a["$type"] === "string" && isConditionAction(a["$type"]) ? [shortType(a["$type"])] : []));
+
+/** The checks that a member of an object is behind: a whole sequence's flags, and those by which an IfElse picks a branch. */
+function checksBefore(v: Record<string, unknown>, member: string): string[] {
+  if (member === "actionData") return ["onlyExecuteWhenSourceIsMainChar", "onlyExecuteWhenSourceIsGuard"].filter((flag) => v[flag] === true);
+  const own = isObj(v["conditionAction"]) ? checksOf(v["conditionAction"]["actionData"]).join(" + ") : "";
+  return !own ? [] : member === "succeedActions" ? [own] : member === "failActions" ? [`not ${own}`] : [];
 }
 
 /** Every place a BuffData or SkillData file names `id` (a string value equal to it), but the file's own `id`. */
@@ -435,24 +473,18 @@ export function whoMentions(id: string): Mention[] {
       const text = readFileSync(join(dir, name), "utf8");
       if (!text.includes(needle)) continue;
       const file = name.replace(/\.json$/, "");
-      const visit = (v: unknown, path: string, action: string | null, context: string | null) => {
+      const visit = (v: unknown, path: string, around: Around) => {
         if (v === id || (asNumber !== null && v === asNumber)) {
-          if (!(file === id && (path === ".id" || path === ".skillId"))) out.push({ folder: f, file, path, action, context });
+          if (!(file === id && (path === ".id" || path === ".skillId"))) out.push({ folder: f, file, path, ...around });
           return;
         }
-        if (Array.isArray(v)) v.forEach((x, i) => visit(x, `${path}[${i}]`, action, context));
+        if (Array.isArray(v)) v.forEach((x, i) => visit(x, `${path}[${i}]`, path.endsWith(".actionData") ? { ...around, behind: [...around.behind, ...checksOf(v.slice(0, i))] } : around));
         else if (isObj(v)) {
-          const a = typeof v["$type"] === "string" ? shortType(v["$type"]) : action;
-          const c =
-            typeof v["buffEvent"] === "number"
-              ? `buffEvent ${v["buffEvent"]}${ENUMS["buffEvent"]?.[v["buffEvent"]] ? ` (${ENUMS["buffEvent"][v["buffEvent"]]})` : ""}`
-              : typeof v["_startFrame"] === "number"
-                ? `frame ${v["_startFrame"]}`
-                : context;
-          for (const [k, x] of Object.entries(v)) visit(x, `${path}.${k}`, a, c);
+          const inside = into(v, around);
+          for (const [k, x] of Object.entries(v)) visit(x, `${path}.${k}`, { ...inside, behind: [...inside.behind, ...checksBefore(v, k)] });
         }
       };
-      visit(parseJsonExact(text), "", null, null);
+      visit(parseJsonExact(text), "", { action: null, context: null, behind: [], off: false });
     }
   }
   return out;
@@ -509,8 +541,11 @@ export function buffCreators(): Map<string, Creators> {
 /** `efsim gamedata who <id>`. */
 export function formatMentions(id: string, ms: readonly Mention[]): string {
   if (!ms.length) return `${id}: no fetched BuffData or SkillData file names it (only packages/data/tables.json's globs are fetched; whether the source has one: node scripts/data-ls.ts ${id})`;
-  return [`${id}: named in ${new Set(ms.map((m) => m.file)).size} file(s), ${ms.length} place(s):`, ...ms.map((m) => `  ${m.folder}/${m.file}  ${m.action ?? "-"}${m.context ? `  [${m.context}]` : ""}  ${m.path}`)].join("\n");
+  return [`${id}: named in ${new Set(ms.map((m) => m.file)).size} file(s), ${ms.length} place(s):`, ...ms.map((m) => `  ${m.folder}/${m.file}  ${m.action ?? "-"}${m.context ? `  [${m.context}]` : ""}${conditionsOf(m)}  ${m.path}`)].join("\n");
 }
+
+/** What a mention hangs on, as text: switched off, or behind which checks. */
+export const conditionsOf = (m: Mention): string => `${m.off ? "  DISABLED" : ""}${m.behind.length ? `  behind ${m.behind.join(", ")}` : ""}`;
 
 export interface Found {
   readonly folder: DataFolder;

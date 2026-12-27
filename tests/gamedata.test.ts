@@ -2,6 +2,7 @@
 // index of who names a buff.
 import { describe, expect, it } from "vitest";
 import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActions, formatFound, formatHandlers, formatTargetedDilations, gamedataTree, noneFound, parseJsonPath, renderTree, shortType, targetedDilations, whoMentions } from "../packages/cli/src/gamedata.ts";
+import { formatTagQuery, queriesNear, queriesOfTag } from "../packages/cli/src/gametags.ts";
 import { deadKitBuffs } from "../packages/cli/src/commands/kit-census.ts";
 import { actionsOfType, buffActions, dilationCurve, loadEnemyAliases, loadGameData, type EnemyAlias } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
@@ -160,6 +161,39 @@ describe("the game's files", () => {
     expect(ms.find((m) => m.file === "buff_chr_0035_liino_normalskill_music_tag")?.path).toBe(".applyTags[0].tagId");
     expect(ms.find((m) => m.file === "buff_chr_0035_liino_chrdung_combo_teammate")?.action).toBe("CheckBuffStackNumAdvanced");
     expect(whoMentions("438154626")).toEqual([]);
+  });
+
+  it("says behind which checks a place is: those before it in its sequence, and an IfElse's by the branch", () => {
+    const placesIn = (id: string, file: string) => whoMentions(id).filter((m) => m.file === file);
+    // The game's own: Typhoeus's fifth attack in the air forbids a combo only while she is controlled.
+    expect(placesIn("-496376350", "chr_0034_typhoea_floating_attack5")).toMatchObject([{ behind: ["CheckMainCharacterCondition"], context: "frame 0", until: 20, to: "holder", off: false }]);
+    const sword = placesIn("buff_chr_0030_zhuangfy_normal_skill_trigger_sword", "chr_0030_zhuangfy_normal_skill");
+    expect(sword.map((m) => [m.action, m.behind.length])).toEqual([["CheckBuffStackNumAdvanced", 0], ["FinishBuffAdvanced", 1], ["CreateBuffAction", 1]]);
+  });
+});
+
+describe("gamedata who <query>", () => {
+  const view = formatTagQuery("DisableNormalSkill", (id) => ({ chr_0022_bounda: "Bounda", chr_0034_typhoea: "Typhoeus" })[id]);
+  /** An operator's lines. */
+  const of = (name: string) => (view.split(/^(?=\S)/m).find((part) => part.startsWith(name)) ?? "").split("\n").slice(1);
+
+  it("names a skill's frames and whom it gives the tag, and a buff with what creates it", () => {
+    expect(of("Typhoeus").find((line) => line.includes("floating_attack4"))).toBe("  SkillData/chr_0034_typhoea_floating_attack4  AddTagAction  [frame 45 to 57] to its holder");
+    const [buff, creator] = of("Bounda");
+    expect(buff).toMatch(/^ {2}BuffData\/buff_chr_0022_bounda_normal_skill_onlymark {2}as long as it is on$/);
+    expect(creator).toMatch(/^ {4}SkillData\/chr_0022_bounda_normal_skill {2}CreateBuffAction {2}\[frame 10\] to its source/);
+  });
+
+  it("counts a buff's creators where they are many, and leaves out who only asks for the tag", () => {
+    expect(view).toMatch(/power_attack_disable_cast_skill.*\n {4}37 places create it/);
+    expect(view).not.toMatch(/mimino_normal_skill_projectile/);
+    expect(view).toMatch(/^named otherwise .*CheckTagMatch/m);
+  });
+
+  it("is found from a tag, and from a part of its name", () => {
+    expect(queriesOfTag("-496376350")).toEqual(["in the game's queries DisableCastComboSkill (efsim gamedata who <query>: what gives a tag of it)"]);
+    expect(queriesOfTag("buff_x")).toEqual([]);
+    expect(queriesNear("NormalSkill").join()).toContain("DisableNormalSkill");
   });
 });
 

@@ -7,6 +7,7 @@ import type { GameData } from "@efsim/engine";
 import { enemyView, stageCensusView, stagesView } from "../enemyview.ts";
 import { textView } from "../textview.ts";
 import { gameDataDiff } from "../gamedatadiff.ts";
+import { formatTagQuery, queriesNear, queriesOfTag, tagQueries } from "../gametags.ts";
 import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, formatTargetedDilations, gamedataTree, heldFrames, noneFound, targetedDilations, whoMentions, type FindOptions } from "../gamedata.ts";
 
 /** `gamedata dilations`: each skill's time-dilation actions and what the compiler made of them (RawSkillFile.dilations). */
@@ -71,8 +72,12 @@ const gamedataCommand: Command = command({
                                           starting with it) or naming it, each text resolved to English
                                           (I18nTextTable_EN: skill, talent and potential descriptions; round 26)
   efsim gamedata who <id>                 Every BuffData / SkillData file that names a buff or skill id: the action
-                                          around it (who creates, finishes or checks it), its buff event or frame; a
-                                          number (a tag: who -- -438154626) its applyTags and tagQuery places
+                                          around it (who creates, finishes or checks it), its buff event or frame,
+                                          the checks before it; a number (a tag: who -- -438154626) its applyTags
+                                          and tagQuery places, and the game's queries it is in
+  efsim gamedata who <query>              What gives a tag of one of the game's queries (DisableNormalSkill: no battle
+                                          skill under it), operator by operator: a skill on which frames and to
+                                          whom, a buff and what creates it, behind which checks
   efsim gamedata find <type>              Every action of a type (a regex the whole short $type fits, its "Action"
                                           aside: HitStop, TimeDilation, Slow|Seal, .*Armor.*) in the BuffData /
                                           SkillData files: file, buff / ability event or frame, its own fields (no
@@ -175,7 +180,11 @@ const gamedataCommand: Command = command({
       if (!found.length) return noneFound(asked);
       return formatFound(found, { fields, ...(values.count !== undefined ? { count: values.count } : {}) });
     }
-    if (sub === "who") return formatMentions(id, whoMentions(id));
+    if (sub === "who") {
+      if (tagQueries().has(id)) return formatTagQuery(id, (operator) => ctx.data().operators[operator]?.name);
+      const found = whoMentions(id);
+      return [formatMentions(id, found), ...queriesOfTag(id), ...(found.length ? [] : queriesNear(id))].join("\n");
+    }
     const depth = values.depth === undefined ? undefined : Number(values.depth);
     if (depth !== undefined && !(Number.isInteger(depth) && depth >= 0)) throw new Error("--depth must be a whole number ≥ 0");
     return gamedataTree(id, { ...(values.grep !== undefined ? { grep: values.grep } : {}), ...(depth !== undefined ? { depth } : {}), ...(values.path !== undefined ? { path: values.path } : {}) });
