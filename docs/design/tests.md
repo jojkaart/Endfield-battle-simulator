@@ -760,7 +760,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   merge's related tests) counts as arriving 15 min earlier. A premerge
   suite step that passed at the same clean tree before (any worktree's
   premerge or verify-at: the git directory's efsim-premerge-passes.jsonl)
-  isn't run again (`--no-reuse` runs it). snapshots:update writes into a
+  isn't run again (`--no-reuse` runs it). An edit while a suite runs costs
+  the passes of the test files that read what was edited, whether they ran
+  before it or after, and premerge says which paths; every file's, where
+  one was written and put back (premerge.ts `standingPasses`; round 157).
+  snapshots:update writes into a
   staging directory and replaces tests/snapshots/ by renames at the end,
   so a job reading the tree meanwhile (a snapshot commit, accuracy
   --compare) never sees an emptied file.

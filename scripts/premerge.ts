@@ -94,9 +94,12 @@
 // - Each file that passes is noted as it finishes (round 71, the round-70-measure-records report point 2: a container
 //   restart killed a final premerge's suite after about 140 of 358 files, and the rerun queued again and ran all 358):
 //   the suite's record is scratch/premerge-partial/<tree>-<suite>.jsonl (vitest-progress.ts readRun). A suite
-//   that ends (failed, or stopped by the budget) at a tree still clean keeps those files' passes at their keys; a
+//   that ends, passed, failed or stopped by the budget, keeps those files' passes at their keys; a
 //   premerge at the same clean tree within PARTIAL_HOURS of a killed run takes the killed run's passes before it plans,
 //   and its table says "n files reused from the killed run".
+// - An edit while a suite runs costs the passes of the files that read what was edited, and the suite's own pass at the
+//   tree; the step says how many files and which paths (round 157, the round-155-passes-thrown-away report point 1: an edit of
+//   two test files had thrown away 15 others' passes, 16 minutes, without a word; standingPasses).
 // Exit code 0 only when every precondition and step passed; 75 (done-line.ts PARTIAL) when the budget stopped it.
 
 import { spawnSync } from "node:child_process";
@@ -110,6 +113,7 @@ import { testNumberClashes } from "./check-links.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
 import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
+import { snapshotCommit } from "./at-commit.ts";
 import { recordedMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory, queueEstimate, type LockHold } from "./testlock.ts";
 import type { KeptAgainstSnapshots } from "./answer-cache.ts";
@@ -476,10 +480,42 @@ interface StepContext {
   readonly beforeSnapshots?: boolean;
 }
 
+/** The tracked files written since a time (ms), a deleted one left out. */
+function writtenSince(since: number, root: string): string[] {
+  const files = spawnSync("git", ["ls-files", "-z", "--", ".", ...HOLDOUT_PATHSPECS], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 }).stdout.split("\0");
+  return files.filter((f) => f !== "" && (statSync(join(root, f), { throwIfNoEntry: false })?.mtimeMs ?? 0) >= since);
+}
+
+/**
+ * The passes of a suite's run since `since` that stand though the tree isn't the clean `tree` any more it was planned at:
+ * each at a key its file has on the disk now too. A file that differs now may have done so before the test file that reads
+ * it began, or not: either way its key is another. One that was written and put back leaves no such trace, so then nobody
+ * knows what was read, and none stands. `lost`: the line on the others.
+ */
+export function standingPasses(suite: SuiteName, tree: string, passes: readonly FilePass[], since: number, root = ROOT): { readonly stand: readonly FilePass[]; readonly lost?: string } {
+  const files = (of: readonly FilePass[]) => new Set(of.map(({ file }) => file)).size;
+  let now: string;
+  try {
+    now = snapshotCommit(root, { quiet: true }).commit;
+  } catch (e) {
+    return { stand: [], lost: `the passes of ${files(passes)} files aren't kept: the tree was edited while they ran, and git can't say how (${e instanceof Error ? e.message.split("\n")[0] : String(e)})` };
+  }
+  const changed = spawnSync("git", ["diff", "--name-only", "--no-renames", tree, now, "--", ".", ...HOLDOUT_PATHSPECS], { cwd: root, encoding: "utf8" }).stdout.split("\n").filter(Boolean);
+  const putBack = writtenSince(since, root).filter((f) => !changed.includes(f));
+  const keyed = putBack.length > 0 ? undefined : fileReuse(suite, root, now);
+  const there = new Set(keyed ? filePassRecords(keyed.keys, keyed.narrow, 0, "").map(({ file, key }) => `${file} ${key}`) : []);
+  const stand = passes.filter(({ file, key }) => there.has(`${file} ${key}`));
+  const lost = files(passes) - files(stand);
+  if (lost === 0) return { stand };
+  const [paths, how] = putBack.length > 0 ? [putBack, "written and put back"] : [changed, "changed"];
+  const named = paths.length > 5 ? `${paths.slice(0, 5).join(", ")} and ${paths.length - 5} more` : paths.join(", ") || "a hold-out's file or the game data";
+  return { stand, lost: `the passes of ${lost} of ${files(passes)} files aren't kept: ${named} ${how} while they ran` };
+}
+
 async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepContext): Promise<Outcome> {
   const { step, tree, files, named } = plan;
   const { scratch, run } = ctx;
-  const start = performance.now();
+  const [start, since] = [performance.now(), Date.now()];
   const before = load();
   process.stdout.write(`\n=== premerge: ${step.name} (${[...step.command, ...(named.length ? [`<${named.length} files>`] : [])].join(" ")}), load ${before}\n`);
   if (named.length) process.stdout.write(`premerge: ${step.name}: ${files ? files.all - named.length : 0} of ${files?.all ?? 0} files passed at their inputs already (scripts/test-inputs.ts; --no-reuse runs them): running the other ${named.length}\n`);
@@ -534,13 +570,16 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   }
   const seconds = (performance.now() - start) / 1000;
   process.stdout.write(`=== premerge: ${step.name} ${ok || awaits ? "passed" : partial ? "STOPPED (the budget)" : "FAILED"} in ${seconds.toFixed(0)} s (load ${before} → ${load()})\n`);
-  // Kept only when the tree was clean before and is the same after (nothing edited while it ran).
-  if (ok && tree && cleanTree() === tree) {
-    recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
-    if (files) recordFilePasses(testFilePassesFile(), filePassRecords(files.todo, files.narrow, Date.now(), basename(ROOT)));
-  } else if (step.vitest && tree && cleanTree() === tree) {
-    // A failed or stopped suite: the files that passed are kept at their keys all the same (round 71).
-    takePartial(tree, step.name);
+  if (step.vitest && tree) {
+    // The suite's pass only when the tree was clean before and is the same after (nothing edited while it ran).
+    const still = cleanTree() === tree && writtenSince(since, ROOT).length === 0;
+    if (ok && still) recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
+    // A failed or stopped suite's files that passed all the same (round 71).
+    const passed = new Set(ok ? files?.todo.map(({ file }) => file) : readRun(record).passed);
+    const passes = files ? filePassRecords(files.keys.filter(({ file }) => passed.has(file)), files.narrow, Date.now(), basename(ROOT)) : [];
+    const { stand, lost } = still || passes.length === 0 ? { stand: passes } : standingPasses(step.name as SuiteName, tree, passes, since);
+    recordFilePasses(testFilePassesFile(), stand);
+    if (lost !== undefined) process.stdout.write(`premerge: ${step.name}: ${lost}\n`);
   }
   rmSync(record, { force: true });
   return { step: step.name, ok: ok || awaits, seconds, note, ...(partial ? { partial } : {}) };

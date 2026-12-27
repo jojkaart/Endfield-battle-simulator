@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LABELS_CLEAN_SINCE } from "../scripts/test-times.ts";
-import { awaitedNote, awaitedVerdicts, filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, stepRunOf, STEPS, stopsForMain, table, type VitestReport } from "../scripts/premerge.ts";
+import { awaitedNote, awaitedVerdicts, cleanTree, filePassRecords, fileReuse, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, standingPasses, stepRunOf, STEPS, stopsForMain, table, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
@@ -20,6 +20,75 @@ describe("premerge's file passes", () => {
       { file: "tests/slow/logs-pending-1.test.ts", key: "logcheck:n1", at: 5, worktree: "w" },
       { file: "tests/slow/other.test.ts", key: "k2", at: 5, worktree: "w" },
     ]);
+  });
+
+  describe("after an edit while the suite ran", () => {
+    let dir = "";
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    const write = (path: string, text: string) => {
+      mkdirSync(join(dir, dirname(path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    };
+    const [A, B] = ["tests/a.test.ts", "tests/b.test.ts"];
+    /** What a run planned now keeps of both files' passes, once `edit` was made while it ran. */
+    const standing = (edit: () => void) => {
+      const tree = cleanTree(dir) as string;
+      const files = fileReuse("test", dir) as NonNullable<ReturnType<typeof fileReuse>>;
+      expect(files.keys.map(({ file }) => file)).toEqual([A, B]);
+      // The files are older than the run, as they are by the time a suite starts.
+      for (const f of git("ls-files").split("\n")) utimesSync(join(dir, f), 1, 1);
+      const since = Date.now() - 1000;
+      edit();
+      const { stand, lost } = standingPasses("test", tree, filePassRecords(files.keys, files.narrow, 5, "w"), since, dir);
+      for (const { file, key } of stand) expect(files.keys.find((k) => k.file === file)?.key).toBe(key);
+      return [stand.map(({ file }) => file), lost];
+    };
+    beforeEach(() => {
+      vi.stubEnv("EFSIM_DATA_DIR", "");
+      dir = mkdtempSync(join(tmpdir(), "premerge-passes-"));
+      git("init", "-q");
+      git("config", "user.email", "t@example.invalid");
+      git("config", "user.name", "t");
+      const versions = JSON.stringify({ newest: "9.9", versions: [{ id: "9.9", released: { after: "2026-01-01T00:00:00Z", by: "2026-01-02T00:00:00Z" }, pins: { rmxlinux: "a".repeat(40), "555me": "b".repeat(40) } }] });
+      write("packages/data/versions.json", versions);
+      write("packages/data/tables.json", JSON.stringify({ tables: [], json: {} }));
+      for (const x of ["a", "b"]) {
+        write(`packages/x/src/${x}.ts`, `export const ${x} = 1;\n`);
+        write(`tests/${x}.test.ts`, `import { ${x} } from "../packages/x/src/${x}.ts";\nconsole.log(${x});\n`);
+      }
+      write("notes.md", "a doc\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("a file that reads nothing of it keeps its pass, one that does loses it, though it may have begun after the edit and passed only for it", () => {
+      const lost = "the passes of 1 of 2 files aren't kept: packages/x/src/b.ts changed while they ran";
+      expect(standing(() => write("packages/x/src/b.ts", "export const b = 2;\n"))).toEqual([[A], lost]);
+    });
+
+    it("the same where the edit was committed before the suite ended; the file's new inputs have no pass", () => {
+      expect(standing(() => {
+        write("packages/x/src/b.ts", "export const b = 3;\n");
+        git("commit", "-q", "-a", "-m", "mended");
+      })[0]).toEqual([A]);
+    });
+
+    it("a new file counts too; one that no test file reads costs nothing and gets no line", () => {
+      expect(standing(() => write("notes.md", "another\n"))).toEqual([[A, B], undefined]);
+      git("commit", "-q", "-a", "-m", "a doc");
+      expect(standing(() => write("package.json", "{}\n"))).toEqual([[], "the passes of 2 of 2 files aren't kept: package.json changed while they ran"]);
+    });
+
+    it("none stands where a file was written and put back: which text a test read isn't known", () => {
+      expect(standing(() => {
+        write("packages/x/src/b.ts", "export const b = 2;\n");
+        write("packages/x/src/b.ts", "export const b = 1;\n");
+      })).toEqual([[], "the passes of 2 of 2 files aren't kept: packages/x/src/b.ts written and put back while they ran"]);
+    });
   });
 });
 
