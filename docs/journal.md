@@ -4,9 +4,37 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 507 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 508 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 150: three friction points on the tools
+
+**Goal:** three points of the reports of rounds 147 B, 146 and 142. No kit, engine rule or rule list changes, and no
+verdict moves.
+
+**Done:**
+
+- **The logs' kept answers go by no CLI and no lean core code.** Nothing measure's workers import, read or start is in
+  packages/cli or packages/lean (a traced worker over every job kind, and a test that walks the imports). What is played
+  there, the team pages' cases and smoke's comparison, keeps the whole key. The kept logs go stale once more, by the
+  key's change.
+- **A combo icon's life is read from shut-icons.ts's rows** (icon-life.ts had a collector of its own, longer and wrong in
+  17 presses of 1730: 16 that no log has, and Rossi's third combo counted against another skill's window). `replay
+  --windows` says when a Stagger taken from the log lights no icon.
+- **The made-up kits get 23 options of a trigger that kits use and nothing drew** (scripts/lean-made-up-options.ts), each
+  from a stream of its own and in one fight of ten. The two faults round 142's review found by hand are found by two
+  seeds each, and weren't before.
+
+**How the seeds were judged:** each of seeds 1 to 2000 that differs was played again with one thing taken out of its kits:
+a buff's worth that reads the enemy, `fromKinds`, the enemy's own element. Equal without it, that was the cause. Most
+are differences known already, three mean nothing (a combo pressed on its cooldown, a window that never opens, SP below
+nothing).
+
+**Found, not judged** (lean-core.md "Meant differences", with the smallest kits): the two engines differ on which skill is
+behind what a teammate's trigger set off, on Combustion's last tick when something is applied to the enemy earlier on its
+frame, and on a reaction whose own hit empties the Stagger bar. No kit comes to the first two, and of ours only Antal's
+combo could come near the third.
 
 ## 2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built
 
@@ -315,25 +343,3 @@ numbers are of three lucks a question, the pairs of them not independent.
 
 **Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
 to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.
-
-## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
-
-**Goal:** close the reports of rounds 134 to 139 and the last backlog, 44 points. What
-the two agents built is in their entries of today;
-[the round's summary](friction-done/2026-12-26-round-140.md) has the causes.
-
-**Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
-part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
-141's. [The new backlog](friction/2026-12-26-backlog-after-round-140.md) has five
-points of one weight each. Four more are about how the old engine places a log, and wait
-for round 138's decision whether that code stays.
-
-**Decisions.**
-
-- A point is in the backlog only if it keeps a wrong number from passing or saves clearly
-  more than it costs. Dropped so: a helper for calling a command from a test, a list of
-  who names a file, a hint about a job's guessed minutes, one test a list.
-- `friction.ts size` leaves points with a "Closed by" line out of its count, and `--split`
-  refuses them. The folder stood at 44 points by the old count and at 25 by the new one.
-
-**Checks:** scripts/friction.ts and documents alone, so no snapshots run.
