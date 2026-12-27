@@ -3,7 +3,7 @@
 // replayrecord.ts WindowTrace, windowsview.ts windowLines) and the COOLDOWN record (replayrun.ts cooldownEarly,
 // MadeCast.early).
 import { describe, expect, it } from "vitest";
-import { loadGameData } from "@efsim/data";
+import { loadGameData, operatorId } from "@efsim/data";
 import { logBuffReplay, pressLogged, readLogFixture, windowLines, windowPresses, windowPressesJson } from "@efsim/logs";
 
 const data = loadGameData();
@@ -58,6 +58,19 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
     const json = windowPressesJson(data, [{ short: "3f78", fx }], ARCANE).split("\n").map((l) => JSON.parse(l) as { log: string; pressFrame: number });
     expect(json.length).toBe(presses.length);
     expect(json[0]?.log).toBe("3f78");
+  });
+
+  // Round 150 (the round-146-three-replays-for-one-question report point 2): two later Staggers of the fight the
+  // replay's own bar reaches, and they light her icon.
+  it("458b's Akekuri combo at 87.47 s without an icon: the Stagger at 85.67 s is set from the log, which her trigger doesn't hear", () => {
+    const [akekuri, si] = [operatorId(data, "Akekuri"), operatorId(data, "Si")];
+    const r = logBuffReplay(data, fixture("pending/zmdlogs-458b03609665.json")).replay;
+    const [first, ...others] = r.staggerHolds;
+    expect(first).toEqual({ frame: 2570, engineUntil: null });
+    expect(others.filter((h) => h.engineUntil === null)).toEqual([]);
+    const text = (operator: string) => windowLines(data, r, operator, [`${operator}_combo_skill`]).map((l) => l.text).filter((l) => l.includes("Stagger"));
+    expect(text(akekuri)).toEqual(["WINDOW Akekuri: the log's Stagger begins at 85.67 s with the replay's own bar not yet empty: set from the log's hits, it is no event, so trigger combo_window_staggered doesn't hear it"]);
+    expect(text(si)).toEqual([]);
   });
 
   // Round 30 (the round-31 Arcane report point 3): with the log, a press line names the logged press, how far the cast

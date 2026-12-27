@@ -1638,7 +1638,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
       if (s.through !== undefined) {
         const running = isStaggered(st, st.frame);
         const until = st.stagger.until;
-        if ((!running || (until as number) < s.through) && until !== heldUntil) staggerHolds.push({ frame: st.frame, engineUntil: running ? until : null });
+        if (!running || ((until as number) < s.through && until !== heldUntil)) staggerHolds.push({ frame: st.frame, engineUntil: running ? until : null });
         st = holdStagger(st, st.frame, s.through);
         if (st.stagger.until !== until) heldUntil = st.stagger.until;
         continue;

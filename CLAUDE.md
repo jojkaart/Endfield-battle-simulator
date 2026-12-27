@@ -764,7 +764,8 @@ run keeps its code, a later fix means stopping it and queueing again):
 (about a minute for every log, writes only `scratch/measure/`; a
 measure of at most three logs named with `--logs` runs at once, outside
 the test lock; a measure whose answers are kept (scripts/answer-cache.ts,
-packages/logs answercache.ts: by code, fixture, readings and job, every
+packages/logs answercache.ts: by code (a change to packages/cli or
+packages/lean alone keeps them, round 150), fixture, readings and job, every
 worktree's; a new job kind is a scripts/measure-jobs/context.ts
 JOB_KIND_SPECS entry (its module, identity's checks, its view's job
 builder; tests/answer-cache.test.ts names each piece it lacks, round

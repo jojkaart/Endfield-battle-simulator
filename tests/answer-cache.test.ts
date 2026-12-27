@@ -15,7 +15,9 @@ import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
 import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { unaidedJob } from "../scripts/measure-jobs/unaided.ts";
 import { cleanTree } from "../scripts/premerge.ts";
-import { inputKeys, treeAt } from "../scripts/test-inputs.ts";
+import { ImportGraph, inputKeys, treeAt } from "../scripts/test-inputs.ts";
+import { codeLines } from "./helpers/code-text.ts";
+import { diskCommit } from "./helpers/disk.ts";
 import * as measuredRecords from "../packages/logs/src/measuredrecords.ts";
 import { lastMovedLogs, LONG_WAIT_MS, narrowerLines, smallMeasure } from "../scripts/measure-queue.ts";
 import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, namedLogs, readingReachLine, readVariantLines, readVariants, teamReaches } from "../scripts/measure.ts";
@@ -188,6 +190,42 @@ describe("the answer cache", () => {
     const own = new Set([...KEY_LEFT_OUT].map((f) => f.replace(/^packages\//, "")));
     const importers = ["logs/src", "engine/src", "data/src"].flatMap((d) => readdirSync(new URL(d, src), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts")).map((f) => `${d}/${f}`)).filter((f) => !own.has(f) && f !== "logs/src/index.ts" && /from "\.\/(answercache|measuredrecords)\.ts"/.test(readFileSync(new URL(f, src), "utf8")));
     expect(importers).toEqual([]);
+  });
+
+  // Round 150 (the round-147b-a-replay-for-a-tool-no-replay-reads report point 1): half the changes under packages/ are
+  // to the CLI or the lean core alone, and each made every log's kept answer stale.
+  it("keys a log's answer without packages/cli and packages/lean, and a played fight's with them", () => {
+    const t = tree("export const A = 1;\n");
+    const of = (key: "log" | "fight") => treeCodeKey(t, key);
+    const [log, fight] = [of("log"), of("fight")];
+    expect(fight).toBe(log);
+    const seen = ["cli/src/main.ts", "lean/core/src/lib.rs"].map((file) => {
+      mkdirSync(join(t, "packages", file, ".."), { recursive: true });
+      writeFileSync(join(t, "packages", file), "1\n");
+      expect(of("log"), file).toBe(log);
+      return of("fight");
+    });
+    expect(new Set([fight, ...seen]).size).toBe(3);
+    // A package of another name isn't left out.
+    mkdirSync(join(t, "packages/client"));
+    writeFileSync(join(t, "packages/client/a.ts"), "1\n");
+    expect(of("log")).not.toBe(log);
+  });
+
+  it("reaches nothing of packages/cli and packages/lean from the measure workers, by an import, a path or a process", () => {
+    const disk = treeAt(diskCommit());
+    const graph = new ImportGraph(disk);
+    // What the worker loads of a tree by its path (context.ts loadTree), which no import names.
+    const loaded = [...disk.text("scripts/measure-jobs/context.ts").matchAll(/import\(pathToFileURL\(join\(tree, "([^"]+)"\)\)/g)].map((m) => m[1] as string);
+    expect(loaded).toEqual(["packages/logs/src/index.ts", "packages/data/src/index.ts", "packages/engine/src/index.ts"]);
+    const reached = new Set(["scripts/measure-worker.ts", ...loaded]);
+    for (const file of reached) for (const next of graph.deps(file, false)) reached.add(next);
+    expect(reached.size).toBeGreaterThan(200);
+    // Every way to name one: an import's "@efsim/cli", a path's "packages/cli/…", a joined path's "cli" alone.
+    const names = /["'`/](?:cli|lean)(?:["'`/]|$)/;
+    const naming = [...reached].filter((file) => !KEY_LEFT_OUT.has(file)).flatMap((file) => codeLines(disk.text(file), names).map(({ i, line }) => `${file}:${i + 1}: ${line.trim().slice(0, 160)}`));
+    expect(naming).toEqual([]);
+    expect([...reached].filter((file) => /^packages\/(?:cli|lean)\//.test(file))).toEqual([]);
   });
 
   // Round 33 (round 32's own report point 1): a kind's own format, so reworking one job kind keeps the others' answers.

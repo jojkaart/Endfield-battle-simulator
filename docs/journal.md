@@ -4,9 +4,37 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 509 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 510 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 150: three friction points on the tools
+
+**Goal:** three points of the reports of rounds 147 B, 146 and 142. No kit, engine rule or rule list changes, and no
+verdict moves.
+
+**Done:**
+
+- **The logs' kept answers go by no CLI and no lean core code.** Nothing measure's workers import, read or start is in
+  packages/cli or packages/lean (a traced worker over every job kind, and a test that walks the imports). What is played
+  there, the team pages' cases and smoke's comparison, keeps the whole key. The kept logs go stale once more, by the
+  key's change.
+- **A combo icon's life is read from shut-icons.ts's rows** (icon-life.ts had a collector of its own, longer and wrong in
+  17 presses of 1730: 16 that no log has, and Rossi's third combo counted against another skill's window). `replay
+  --windows` says when a Stagger taken from the log lights no icon.
+- **The made-up kits get 23 options of a trigger that kits use and nothing drew** (scripts/lean-made-up-options.ts), each
+  from a stream of its own and in one fight of ten. The two faults round 142's review found by hand are found by two
+  seeds each, and weren't before.
+
+**How the seeds were judged:** each of seeds 1 to 2000 that differs was played again with one thing taken out of its kits:
+a buff's worth that reads the enemy, `fromKinds`, the enemy's own element. Equal without it, that was the cause. Most
+are differences known already, three mean nothing (a combo pressed on its cooldown, a window that never opens, SP below
+nothing).
+
+**Found, not judged** (lean-core.md "Meant differences", with the smallest kits): the two engines differ on which skill is
+behind what a teammate's trigger set off, on Combustion's last tick when something is applied to the enemy earlier on its
+frame, and on a reaction whose own hit empties the Stagger bar. No kit comes to the first two, and of ours only Antal's
+combo could come near the third.
 
 ## 2026-12-27: Round 149: Rossi's lock after her battle skill is right; no combo on the frames a tag forbids it
 
@@ -332,26 +360,3 @@ that loses something without it, or it goes. The rule lists play as before,
 every landing, and as fast. The counting that the decision needed is
 [kept as a patch](tried/2026-12-26-core-check-inputs-off.diff), not in the
 code.
-
-## 2026-12-26: Round 145: a stop that stops, and gaps no page should rank
-
-Goal: the three points of round 141's friction report.
-
-- **A stopped job ends with all it started.** The signal went to the direct child alone, `flock` or npx, and what that had
-  started went on without a ticket. scripts/stop-started.ts now finds every process under the stopped one, holds them still
-  until the list is whole, sends SIGTERM to each and waits for their ends; what is left after 5 s is killed. with-lock and
-  every job with a done line (premerge, smoke, snapshots: those that hold the lock over several steps) use it, and the
-  ticket goes only then.
-- **Why that and not a lock held while something runs:** Node doesn't hand the locked file on to what it starts, so under
-  npm or vitest the lock would have been free with half of the job running. And whoever stops a job wants it gone.
-- **Tried** on queue files of their own: `npm run efsim` in a guided search, the same in a copy (`--at`), `npx vitest` while
-  it built the core with cargo (16 processes), smoke, and a shell that ignores SIGTERM (gone after 5.1 s). Each time nothing
-  was left and the locks were free. Two tests hold it; both fail on the code before.
-- **What it can't do:** a with-lock ended by SIGKILL stops nothing, as before. The lock then stays held while its command
-  runs, though its ticket is gone.
-- **`with-lock --each --lanes <n>`** runs at most n of its lines at once.
-- **The team pages' script names the gaps no words should rank**, after a fill and with `--check`: between two teams, within
-  `marginFor`, a table's rows included. Today 21, eight on Ink Melt's page and 13 on Mimino's. It doesn't see a gap between
-  two pages.
-
-Dropped: `flock --no-fork`, the report's own suggestion. It reaches the command itself, and nothing the command started.

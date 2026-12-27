@@ -25,6 +25,11 @@ Two points, by what they cost me.
 - **Weight:** 3
 - **Why it helps:** rounds 94, 95, 102, 143 and 146 all asked about the same icons. The next one starts from one file. If no
   further icon question is expected it isn't worth it: the old probes work.
+- **Closed by** worktree-agent-a0743e2db211a9f6a, 0f835ada (round 150), in part: icon-life.ts reads shut-icons.ts's rows
+  and has no collector of its own (60 lines fewer), so the question takes two replays. The rest is declined.
+  cooldown-triggers.ts replays under other readings, so one collector would still replay each log twice; its rows need
+  the running replay (which rivals could start at each press), five other probes read them, and cooldown-ends.ts reads
+  the placement, which takes no replay. One file for all would be longer than what there is.
 
 ## 2. A Stagger taken from the log lights no icon, and no view says so
 
@@ -43,6 +48,9 @@ Two points, by what they cost me.
 - **Weight:** 1
 - **Why it helps:** a missing opener then isn't mistaken for a missing rule. It is one press of the 1458 I read, so
   the line is worth having only because it is small.
+- **Closed by** worktree-agent-a0743e2db211a9f6a, 940a8c8a (round 150). The case wasn't recorded: `staggerHolds` had only
+  the Staggers of the engine's own that the log's end moved, so `zmdlogs stagger 458b` told an end the engine never had.
+  Both are right now, and `replay 458b --windows Akekuri` names the trigger. Only hers waits for a break.
 
 ## What worked well
 

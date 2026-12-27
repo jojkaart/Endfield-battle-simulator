@@ -741,7 +741,8 @@ export function staggerRuns(data: GameData, fx: LogFixture, opts: { readonly ass
     while (k + 1 < hits.length && isStaggered(hits[k + 1] as LogHit)) k++;
     const [a, b] = [(hits[i] as LogHit).t, (hits[k] as LogHit).t];
     const holds = replay.staggerHolds.filter((h) => msOf(h.frame) >= a - 100 && msOf(h.frame) <= b);
-    const own = holds.find((h) => h.engineUntil !== null);
+    // The first alone: a Stagger the log began is the log's to its end, and a stop moves that end too.
+    const own = holds[0]?.engineUntil ?? null;
     const seen = new Set<string>();
     let dealt = 0;
     for (const x of hits.slice(i, k + 1)) {
@@ -756,7 +757,7 @@ export function staggerRuns(data: GameData, fx: LogFixture, opts: { readonly ass
       last: b,
       next: hits[k + 1]?.t ?? null,
       replay: spans.filter((w) => w.end > a - 2000 && w.start < b),
-      engineEnd: own ? msOf(own.engineUntil as number) : holds.length ? "none" : null,
+      engineEnd: own !== null ? msOf(own) : holds.length ? "none" : null,
       engineCut: ((c) => (c ? msOf(c.engineUntil) : null))(replay.staggerCuts.find((c) => msOf(c.frame) >= b && msOf(c.frame) <= (hits[k + 1]?.t ?? b) + 100)),
       dealt,
     });
