@@ -42,8 +42,20 @@ lists were searched without the rule):
 | Si, Arcane, Rossi, Akekuri | +1.2 ± 0.5 | +1.1 ± 1.1 | −0.4 ± 0.9 |
 | the same, precise | −0.1 ± 0.4 | −2.1 ± 0.9 | −1.1 ± 0.8 |
 | the same, precise and stronger | +0.9 ± 0.9 | −0.5 ± 1.3 | −1.9 ± 1.1 |
-| Typhoeus, Arcane, Liino, Kay | −0.8 ± 0.3 | −1.7 ± 0.6 | −1.7 ± 0.8 |
-| Typhoeus, Arcane, Liino, Perlica | −1.4 ± 0.4 | −3.0 ± 0.9 | −2.8 ± 0.7 |
+| Si, Gilberta, Rossi, Akekuri | −1.2 ± 0.7 | +0.6 ± 0.9 | −1.0 ± 0.9 |
+| the same, stronger | −1.1 ± 0.4 | −1.2 ± 0.9 | −2.2 ± 1.0 |
+| the same, precise | −0.3 ± 0.5 | −1.7 ± 1.2 | +0.3 ± 1.3 |
+| the same, precise and stronger | −3.3 ± 0.8 | −1.6 ± 1.1 | −1.1 ± 1.3 |
+| Typhoeus, Arcane, Liino, Kay (fast) | −0.8 ± 0.3 | −1.8 ± 0.6 | −1.7 ± 0.8 |
+| the same, casual | +0.2 ± 0.2 | −0.5 ± 0.2 | −0.5 ± 0.7 |
+| the same, casual and stronger | 0.0 ± 0.1 | −0.4 ± 0.5 | −0.5 ± 0.4 |
+| Typhoeus, Arcane, Liino, Perlica (fast) | −1.3 ± 0.4 | −3.4 ± 0.9 | −3.0 ± 0.8 |
+| the same, casual | −1.4 ± 0.4 | −0.7 ± 0.6 | −2.2 ± 0.7 |
+| the same, casual and stronger | −1.2 ± 0.5 | −2.1 ± 1.0 | −0.7 ± 0.7 |
+
+No page's recommendation turns. Closest: beside Gilberta the stronger list for fast reactions now leads the plain one by
+2.6% where it led by 5.8%, for half as much complexity again; and Perlica's stronger casual list leads her plain one by
+1.7%, under the 2.8% its complexity asks. Both are worth a new search.
 
 **Decisions:** four more buffs and entities carry the battle skill's tag (Bounda's, Last Rite's, two of Zhuang Fangyi's):
 left as a known model error in [open problems](../open-problems.md), since none is in an example team. The first version of
