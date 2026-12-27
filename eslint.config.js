@@ -104,7 +104,7 @@ export default tseslint.config(
     rules: {
       "no-restricted-properties": [
         "error",
-        ...["mock", "doMock"].map((property) => ({ object: "vi", property, message: "It outlives this file. vi.spyOn and afterEach(vi.restoreAllMocks), or stand-ins that call the real function again after mockReset in afterAll, with an eslint-disable (tests/slot.test.ts)." })),
+        ...["mock", "doMock"].map((property) => ({ object: "vi", property, message: "It outlives this file, and does nothing where an earlier file of the worker loaded the module. vi.spyOn on the module (import * as) and afterEach(vi.restoreAllMocks): tests/slot.test.ts." })),
       ],
     },
   },
