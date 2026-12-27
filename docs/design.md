@@ -135,6 +135,7 @@ The design by subsystem (2026-11-16: design.md was one 2,700-line file; its sect
 - [Rule-based rotations](design/rules.md): the rule driver's speed (rounds 55, 57); Hot-path shapes (what a record's shape costs: a speed brief reads it first)
 - [Damage](design/damage.md): Damage distributions
 - [Fixtures and tests](design/tests.md)
+- [Diagnosis views](design/diagnosis-views.md): which command answers a question about a log
 - [Code layout, lessons and open questions](design/notes.md): Code layout (proposed); Lessons from the reference simulators; Open questions
 
 A citation like `docs/design.md "Payoffs and chains"` in older text (the journal) names a section now in one of these files: the list above says which.

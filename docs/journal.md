@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 508 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 509 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -35,6 +35,20 @@ nothing).
 behind what a teammate's trigger set off, on Combustion's last tick when something is applied to the enemy earlier on its
 frame, and on a reaction whose own hit empties the Stagger bar. No kit comes to the first two, and of ours only Antal's
 combo could come near the third.
+
+## 2026-12-26: CLAUDE.md shortened: the diagnosis views on their own page
+
+The owner said yes to shortening CLAUDE.md: 145 KB, read by every agent and again after each summary. Its paragraph
+of views (26 KB) is now [docs/design/diagnosis-views.md](design/diagnosis-views.md), word for word (checked by the
+script that moved it), a point per view. No rule was dropped or reworded; what the paragraph said about builds, pauses
+and `verify-at` stays where it was. CLAUDE.md is at 120 KB.
+
+- **Can they still be found?** 22 questions of past rounds, asked of `efsim zmdlogs which` (first five answers): 18
+  before, 19 now that it reads the page too. Two of the other three get a probe written for that very question; the last
+  is found in the page's own words, not in mine.
+- tests/doc-links.test.ts holds CLAUDE.md under 125 KB, so that a round adding a paragraph sees it.
+- Next in size: "Snapshots …" (39 KB, of which this was a part) and "Tests" (22 KB). Not touched: the owner was asked
+  about the views only.
 
 ## 2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built
 
@@ -314,32 +328,3 @@ Goal: the three points of round 141's friction report.
   two pages.
 
 Dropped: `flock --no-fork`, the report's own suggestion. It reaches the command itself, and nothing the command started.
-
-## 2026-12-26: Round 141: how much of a search's result is luck
-
-Goal: a search always ends the same way, and nobody knew how far another run of luck would have ended. So which gaps
-between teams, operators and lists mean anything?
-
-**How it was measured.** `GuidedOptions.luck` moves every seed a search decides on, never those of its confirmation; 0
-is the search of before, bit for bit (one whole walked search at both commits: the same edits, list and DPS on every seed). Some 40 whole
-searches of ten questions and five runs of `efsim slot`, about six hours of one thread, scored on seeds nothing was chosen on.
-
-**What came out** (docs/design/rules.md "How much of it is luck"):
-
-- From a finished list a search ends within 1.4% whatever the luck (spread 0.6%). From nothing the spread is 1.8% for the
-  casual player and 4.4% at 0.3 s, where two ends were up to 12.8% apart.
-- A row's gap in `efsim slot` moves by 2.7% (casual) and 5.4% (0.3 s) when it is asked again. Its margin is twice that:
-  5% stays for the casual player, 10% for any other.
-- Paired numbers of given lists (a page's "-stronger" rows, a rule left out) don't depend on it.
-- One of the lists found is 11% better than the page's: Akekuri's in Wulfgard's slot at 0.3 s, which brings her level with
-  Arcane and Liino. It is in scripts/probes/planning/found-round-141/; the page names it and keeps its numbers, for its
-  lists are searched again after round 138.
-
-**One improvement of the search.** From nothing it now goes twice from the three best simple lists, with other luck: 1.2%
-short of the best found instead of 2.6%, for 616 s instead of 426. Six lists once cost 553 s and gained nothing. The
-numbers are of three lucks a question, the pairs of them not independent.
-
-**Not done:** the same for `efsim slot`'s close rows, which would double its hour.
-
-**Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
-to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.

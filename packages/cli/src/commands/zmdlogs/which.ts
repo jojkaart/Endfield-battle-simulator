@@ -7,7 +7,7 @@ const which = subcommand({
   name: "which",
   replaying: false,
   usage: `  efsim zmdlogs which "<question>"        Which view answers a question: its words against docs/design/data.md's
-                                          question table and these usage entries, the closest few with their
+                                          question table, diagnosis-views.md and these usage entries, the closest few with their
                                           commands (--top n): before suggesting a view, or writing a probe
 `,
   options: { top: { type: "string" } },
