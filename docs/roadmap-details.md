@@ -90,10 +90,15 @@ the words in quotes.
 `efsim slot` ([rules.md](design/rules.md#who-fits-this-slot-round-125)); its usage
 says how long it takes.
 
-- Which slots: Mimino's in the owner's Si team, Wulfgard's in Ink Melt (round 151) and the
-  three beside Estella (round 154) are ranked for both players, so the Typhoeus pages' are left.
+- Which slots: Mimino's in the owner's Si team, Wulfgard's in Ink Melt (round 151), the
+  three beside Estella (round 154) and the three beside Typhoeus (round 153) are ranked for both players. None is left
+  that a page recommends. Of the Perlica team's only the eleven who came nearest beside Kay were tried.
 - **Two at once**: Rossi and Last Rite both beat whoever they replace beside Estella and Si, each alone;
   the four together were not tried, nor who then belongs in Estella's place.
+- **A row over 10% behind gets no search from simple lists**, and that hides some: beside Typhoeus one by hand
+  brought Si 4 to 5% more for the casual player and 8 to 9% at 0.3 s in Kay's slot and Arcane's, and there Si now can't
+  be told from Arcane (round 153); Gilberta, Rossi and Ardelia got 2% at most. A row 10 to 20% behind that matters is worth
+  one: a guided search without a rules file.
 - **A sweep plays one controlled operator, the scenario's.** For Estella's team that hid 7% (casual):
   Si controlled with the same list. No other page's sweep asked it either; Mimino's page has the
   table for its own teams. A `--controlled-variant` of the best list takes seconds.

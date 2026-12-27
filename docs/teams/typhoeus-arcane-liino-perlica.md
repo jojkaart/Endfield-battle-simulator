@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 9b606fdf with uncommitted changes; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=47409fa8ab builds=e5d3749bef player=b4c416fd1a kits=570ecedaa4 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 1abc74a5; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=8c5cb4b90d builds=eadeb28269 player=b4c416fd1a kits=7d44f96dc5 core=62018dcb15 -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
 **In short** (round 151, 2026-12-27; the lists are round 144's and before, searched again). For a casual player
@@ -264,7 +264,7 @@ nothing):
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
 | **Liino** | **61,218<!--casual casual-->** | **64,230<!--casual logs-->** | **78,118<!--fast tight-->** |
-| **Gilberta** | 1,000<!--gilberta casual--> (0.0% ± 0.0<!--gilberta/casual casual-->) | 1,000<!--gilberta logs--> (0.0% ± 0.0<!--gilberta/casual logs-->) | 1,000<!--gilberta-fast tight--> (0.0% ± 0.0<!--gilberta-fast/fast tight-->) |
+| **Gilberta** | 60,071<!--gilberta casual--> (−1.9% ± 0.2<!--gilberta/casual casual-->) | 62,997<!--gilberta logs--> (−1.9% ± 0.2<!--gilberta/casual logs-->) | 76,691<!--gilberta-fast tight--> (−1.8% ± 0.1<!--gilberta-fast/fast tight-->) |
 
 **[Gilberta's list for a casual player](../../examples/variants/typhoeus-arcane-gilberta-perlica.rules.json) is the one above
 without Liino's presses.** The two units stay: Perlica's combo with Typhoeus's battle skill, Typhoeus's combo with

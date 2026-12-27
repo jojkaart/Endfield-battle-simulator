@@ -4,9 +4,50 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 515 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 516 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 153: who fits the slots beside Typhoeus
+
+**Goal:** roadmap step 3's last part: rank who fits the slots of Kay (Perlica's too), Liino and Arcane beside Typhoeus, for the
+casual player and at 0.3 s. No engine, kit or core change.
+
+**Done:** ten sweeps (`efsim slot`). In the owner's team the whole roster in each of the three slots, for both players; in the
+Perlica team Liino's and Arcane's, with the eleven who came nearest beside Kay (ten in Liino's). Then some thirty searches of their
+own for the rows that stood near. Winners judged on 256 seeds from 1700001, the pages' numbers on 512 from 400001.
+
+**Nobody clearly beats one of the owner's four.** Best stand-ins, against the team's own list for that player:
+
+| Slot | Casual | At 0.3 s |
+|---|---|---|
+| Kay's | Ardelia −9.2% | Ardelia −4.1% (can't tell) |
+| Liino's | Si −2.0% (can't tell) | Si −4.0% (can't tell) |
+| Arcane's | Si −9.7% | Si −7.1% (can't tell) |
+| Liino's, beside Perlica | Gilberta −1.9% (can't tell) | Gilberta −1.8% (can't tell) |
+
+Beside Perlica Kay is level with Liino and Arcane too (+5.0% and −1.9% casual), and does more still in Perlica's
+place. The tables, the lists in words and why are on the two pages. Eight rule lists and four teams are new in
+examples/variants/, a list for each row of the table above.
+
+**The teams' own lists stay.** The sweeps found nothing better for Kay's team. For Perlica's one 1.1% better
+at 0.3 s for 3 points of complexity: under the 0.4% a point.
+
+**What a sweep hides.** `efsim slot` gives a row that is over 10% behind no search from simple lists. By hand that
+search brought Si 4 to 5% (casual) and 8 to 9% (0.3 s) more in Kay's and Arcane's slots, and turned Arcane's slot at 0.3 s
+into "can't tell". For Gilberta, Rossi and Ardelia it found at most 2%. The Laevatain rows and those further down
+never had one.
+
+**Decisions:**
+
+- Ardelia's fast list is the steady one. A plainer one (complexity 58) won by the price at 0.3 s, but for a player as in the
+  logs it was 20% behind her casual list; one 0.7% stronger lost 4% to it at 0.45 s.
+- Si in Arcane's slot has one list for every player: the casual one found was 0.9% better for 3 points more.
+- The rough tables stand on the pages as plain numbers with their seeds, as Ink Melt's does; the lists behind the rows further
+  down aren't kept.
+
+**New:** `scripts/probes/planning/judge-lists.ts` picks among many found lists: 96 seeds to choose, the finalists on 256
+fresh ones and under the other players, the lists in words.
 
 ## 2026-12-27: Round 155: a tool refuses what it would have ignored
 
@@ -336,41 +377,3 @@ view itself is in the roadmap's small ones.
 docs/tried/2026-12-26-walking.diff).
 
 **Limits:** the far class is one operator, and the players are good ones. How much of a pause is walking, no log says.
-
-## 2026-12-26: Round 147: checks that say which way, which log and whose build
-
-**Goal** (agent B): the points on the checking tools in the reports of
-[round 138](friction-done/2026-12-26-round-138-an-answer-told-to-its-own-check.md),
-[142](friction-done/2026-12-26-round-142-a-new-field-hides-what-moved.md) and
-[143](friction-done/2026-12-26-round-143-moved-casts-with-no-direction.md), and points 2, 3 and 4 of
-[the backlog](friction-done/2026-12-26-backlog-after-round-140.md). Under each stands how it was closed.
-
-**Done.**
-
-- **The old replay is no quiet input of the core's check.** A test lists every line of the driver's files that reads
-  it, each with why.
-- **A new entry of the core's border** is asked by `lint:changed` whether it matters in a fight, not first by premerge.
-- **`lean.ts same` compares field by field.** What only one version tells is named, with the number of fights and of
-  those where it isn't empty. On round 142's change it now says by itself what took a patched core: 26 random lists and
-  36 made-up fights moved. One more of each differs because a field of the scheduled burst got another name.
-- **`cli-ab --placement --summary`** says by skill kind how many casts start sooner or later and by how much, and prints
-  the `zmdlogs landings` command that checks what a kit times from them. On round 143's change: Si's combo 113 sooner,
-  9 frames in the median; the three battle skills beside it only followed.
-- **`premerge --only`** counts the logs that differ from their snapshots apart, names what else failed, and passes where
-  a kept measure of the commit has the same logs moved. The whole premerge judges as before.
-- **examples/roster.json has `confirmed`**: which weapon and gear the owner named, on which day and in which doc.
-  `efsim slot` says of every other build that it isn't confirmed.
-- **A page's fill stops at SIGTERM**: it played in the process that listens for the signal.
-- docs/review.md: each command a study names is run, and the study's numbers found in it, before it is handed in.
-
-**Decisions.** `premerge --only` asks for the measure's verdict, never only "it is a snapshot test", so a change that
-moves logs is measured before that run. A log is held against the measure by its name, a hold-out by their number
-alone. In `same`, a new field with a value is counted, no difference: the parts only one version tells were that already.
-
-**The docs say more of the owner's builds than the roster marks**; it marks only what this round's brief lists:
-
-- Estella's gear and JET 9/9/5 are "the owner's" on her team's page and in the entries of 2026-11-14 and 2026-11-15.
-- The Endministrator's gear is one "the owner reported" on 2026-12-20, its Push Knives a reading.
-- The scenario of Si's team still calls Mimino's pieces, plain and not T1, "not confirmed".
-
-**Left.** The owner's word on those three.

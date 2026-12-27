@@ -172,10 +172,8 @@ file: examples/typhoeus-arcane-liino-perlica.rules.json
 @seeds 32 from 500001 for shares
 # ardelia
 file: examples/variants/typhoeus-arcane-liino-ardelia.rules.json
-# ardelia-plain
-file: examples/variants/typhoeus-arcane-liino-ardelia-precise.rules.json
 # ardelia-fast
-file: examples/variants/typhoeus-arcane-liino-ardelia-precise-stronger.rules.json
+file: examples/variants/typhoeus-arcane-liino-ardelia-precise.rules.json
 @scenario examples/variants/typhoeus-arcane-si-kay
 # si-l
 file: examples/variants/typhoeus-arcane-si-kay.rules.json

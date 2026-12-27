@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 9b606fdf with uncommitted changes; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=3585bcaabc builds=f4bc3cc95b player=459e0d3fa6 kits=4c26ed3b2f core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 1abc74a5 with uncommitted changes; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=dd045a97dd builds=238706edf6 player=be5155373a kits=d7b4146c93 core=62018dcb15 -->
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
 **In short** (round 151, 2026-12-27; the lists are round 144's and before, searched again). For a casual player
@@ -299,8 +299,8 @@ list above in the first two columns and to the fast one in the third.
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
 | **Kay** | **73,027<!--casual casual-->** | **77,026<!--casual logs-->** | **92,411<!--fast tight-->** |
-| Ardelia | 1,000<!--ardelia casual--> (0.0% ± 0.0<!--ardelia/casual casual-->) | 1,000<!--ardelia logs--> (0.0% ± 0.0<!--ardelia/casual logs-->) | 1,000<!--ardelia-fast tight--> (0.0% ± 0.0<!--ardelia-fast/fast tight-->) |
-| Perlica (P5) | 1,000<!--perlica casual--> (0.0% ± 0.0<!--perlica/casual casual-->) | 1,000<!--perlica logs--> (0.0% ± 0.0<!--perlica/casual logs-->) | 1,000<!--perlica-fast tight--> (0.0% ± 0.0<!--perlica-fast/fast tight-->) |
+| Ardelia | 66,301<!--ardelia casual--> (−9.2% ± 0.3<!--ardelia/casual casual-->) | 70,300<!--ardelia logs--> (−8.7% ± 0.2<!--ardelia/casual logs-->) | 88,627<!--ardelia-fast tight--> (−4.1% ± 0.1<!--ardelia-fast/fast tight-->) |
+| Perlica (P5) | 61,218<!--perlica casual--> (−16.2% ± 0.2<!--perlica/casual casual-->) | 64,230<!--perlica logs--> (−16.6% ± 0.2<!--perlica/casual logs-->) | 78,118<!--perlica-fast tight--> (−15.5% ± 0.1<!--perlica-fast/fast tight-->) |
 
 **[Ardelia's list for a casual player](../../examples/variants/typhoeus-arcane-liino-ardelia.rules.json) is Kay's with three changes:**
 
@@ -308,12 +308,11 @@ list above in the first two columns and to the fast one in the third.
 2. Ardelia's ultimate goes where Kay's went, right behind Liino's, at about three quarters of the Stagger bar.
 3. Typhoeus's ultimate waits for that bar too, and until she stands on the ground without arrows.
 
-For fast reactions [her list](../../examples/variants/typhoeus-arcane-liino-ardelia-precise-stronger.rules.json) has much to watch
-(complexity 1<!--ardelia-fast complexity-->): Ardelia's battle skill only on Corrosion, while Liino's stance from her battle skill runs and
-with the Stagger bar half full; Liino's ultimate with 4 Hunting Arrows; Ardelia's and Typhoeus's ultimates while Liino
-sings. [A plainer one](../../examples/variants/typhoeus-arcane-liino-ardelia-precise.rules.json) (1<!--ardelia-plain complexity-->)
-deals 1,000<!--ardelia-plain tight-->, but only for someone who really does see everything in 0.3 s: as in the logs it is
-0.0% ± 0.0<!--ardelia-plain/ardelia logs--> against her casual list.
+For fast reactions [her list](../../examples/variants/typhoeus-arcane-liino-ardelia-precise.rules.json) has as much to watch
+as Kay's (complexity 74<!--ardelia-fast complexity-->). What differs from it: Liino's ultimate waits until Typhoeus has fewer than 8
+Signs; **the second part of Arcane's ultimate goes on Corrosion, with Ardelia's battle skill right behind it**; Typhoeus's
+ultimate goes while Liino sings and Ardelia's combo is lit, before that combo; Ardelia's ultimate as soon as it is ready;
+Liino's battle skill only below 150 SP; and what SP is left goes to Typhoeus's battle skill, from 200 SP.
 
 **Why she comes near.** Like Kay she makes Typhoeus's shots hit harder: her battle skill spends the
 Corrosion and leaves the enemy taking more Physical and Arts damage, and her weapon (Dreams of the Starry
@@ -324,13 +323,13 @@ nothing better for her here than what she wears in the Ink Melt team.
 
 ### Who fits Liino's slot?
 
-**Liino or Si: it can't be told**, for either player. Without Liino there is no stance and no song to
-watch, and Si's team is the easier one to play.
+**Liino or Si: it can't be told**, for either player. The two lists ask about as much of you: with Si
+there is no song and no Stagger bar to watch, but Kay's weapons and the Cryo on the enemy.
 
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
 | **Liino** | **73,027<!--casual casual-->** | **77,026<!--casual logs-->** | **92,411<!--fast tight-->** |
-| **Si** | 1,000<!--si-l casual--> (0.0% ± 0.0<!--si-l/casual casual-->) | 1,000<!--si-l logs--> (0.0% ± 0.0<!--si-l/casual logs-->) | 1,000<!--si-l-fast tight--> (0.0% ± 0.0<!--si-l-fast/fast tight-->) |
+| **Si** | 71,579<!--si-l casual--> (−2.0% ± 0.2<!--si-l/casual casual-->) | 76,120<!--si-l logs--> (−1.2% ± 0.2<!--si-l/casual logs-->) | 88,688<!--si-l-fast tight--> (−4.0% ± 0.1<!--si-l-fast/fast tight-->) |
 
 **[Si's list for a casual player](../../examples/variants/typhoeus-arcane-si-kay.rules.json)**, the first that
 applies; else Typhoeus's basic attacks:
@@ -343,15 +342,15 @@ applies; else Typhoeus's basic attacks:
 4. Kay has a weapon in hand: Typhoeus's battle skill. (Also at 250 SP, whatever Kay holds.)
 5. The enemy has a Cryo infliction: Kay's battle skill.
 
-[The one for fast reactions](../../examples/variants/typhoeus-arcane-si-kay-precise.rules.json) (1,000<!--si-l-plain tight--> at 0.3 s) adds
+[The one for fast reactions](../../examples/variants/typhoeus-arcane-si-kay-precise.rules.json) (85,939<!--si-l-plain tight--> at 0.3 s) adds
 three things: Si's battle skill only while there is no Nature infliction on the enemy, Typhoeus's
 ultimate right behind the second part of Arcane's when both are ready, and Kay's ultimate right behind her combo.
 [A stronger one](../../examples/variants/typhoeus-arcane-si-kay-precise-stronger.rules.json), the table's, saves Si's ultimate
 for Arcane's combo or a nearly full Stagger bar, and Typhoeus's battle skill for when Si's combo is on
-cooldown or Kay has all three weapons: 0.0% ± 0.0<!--si-l-fast/si-l-plain tight--> on it at 0.3 s, 0.0% ± 0.0<!--si-l-fast/si-l-plain casual-->
+cooldown or Kay has all three weapons: +3.2% ± 0.1<!--si-l-fast/si-l-plain tight--> on it at 0.3 s, −6.5% ± 0.3<!--si-l-fast/si-l-plain casual-->
 for the casual player.
 
-**What changes with Si:** Liino makes the others stronger, Si hits: 0.0%<!--si-l casual Si own--> of the team's
+**What changes with Si:** Liino makes the others stronger, Si hits: 26.2%<!--si-l casual Si own--> of the team's
 damage is Si's own, against 3.5%<!--casual casual Liino own--> with Liino. And Si feeds Kay. Si's battle skill puts Cryo on
 the enemy, Kay's battle skill turns it into Corrosion. So Si fits only beside Kay: with Perlica in her
 place Si is far behind Liino ([there](typhoeus-arcane-liino-perlica.md#who-fits-the-other-slots-2026-12-27)). Typhoeus has to stand
@@ -365,7 +364,7 @@ team. Si's weapon and gear are the owner's own; Liino's are ours. The numbers co
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
 | **Arcane** | **73,027<!--casual casual-->** | **77,026<!--casual logs-->** | **92,411<!--fast tight-->** |
-| Si | 1,000<!--si-a casual--> (0.0% ± 0.0<!--si-a/casual casual-->) | 1,000<!--si-a logs--> (0.0% ± 0.0<!--si-a/casual logs-->) | 1,000<!--si-a tight--> (0.0% ± 0.0<!--si-a/fast tight-->) |
+| Si | 65,914<!--si-a casual--> (−9.7% ± 0.2<!--si-a/casual casual-->) | 71,262<!--si-a logs--> (−7.5% ± 0.2<!--si-a/casual logs-->) | 85,850<!--si-a tight--> (−7.1% ± 0.1<!--si-a/fast tight-->) |
 
 **[Si's list](../../examples/variants/typhoeus-si-liino-kay.rules.json)** is one for every player, the first that applies:
 
@@ -414,9 +413,12 @@ more for whoever came near, 64 seeds, both starts, against the best list found f
 | Avywenna | −32.5% | −39.1% | −28.5% | −33.0% | −35.8% | −43.3% |
 | nobody | −34.3% | −38.6% | −29.7% | −34.7% | −35.8% | −42.1% |
 
-Bold: can't be told from the one who stands there. From Akekuri down most add little to an
+Bold: can't be told from the one who stands there. The lower half of the table does hardly more than an
 empty place: the team lives on what the three do for Typhoeus's shots. The team's own lists were searched along
 with the others in all six sweeps, and nothing better was found.
+
+Control Typhoeus whoever stands beside her: with Si controlled, the lists above for the two teams with Si deal
+over a third less.
 
 ## Who to control
 
