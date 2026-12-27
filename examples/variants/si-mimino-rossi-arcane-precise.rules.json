@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Mimino, Rossi and Arcane in the Endministrator's slot (docs/teams/si-mimino-rossi-endmin.md \"Searched again (round 151)\"), the list for a player with fast reactions. A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Round 151 (2026-12-27), searched again after round 149's rule on combos inside an operator's own skills. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"staggered": true}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"infliction": {"atLeast": 1}}, {"staggered": true}]}]}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"sp": {"below": 250}}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}

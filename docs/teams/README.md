@@ -20,7 +20,7 @@ means something from about 5% for a casual player and 10% with fast reactions
 
 | Team | What to play |
 |---|---|
-| [Si, Gilberta, Rossi, Akekuri](si-mimino-rossi-akekuri.md) (on Mimino's page) | [the rotation](si-mimino-rossi-akekuri.md#with-gilberta), with fast reactions [six plain rules](si-mimino-rossi-akekuri.md#the-plain-one-six-rules) or [the stronger list](si-mimino-rossi-akekuri.md#if-you-react-fast-beside-gilberta) |
+| [Si, Gilberta, Rossi, Akekuri](si-mimino-rossi-akekuri.md) (on Mimino's page) | [the rotation](si-mimino-rossi-akekuri.md#with-gilberta), with fast reactions [six plain rules](si-mimino-rossi-akekuri.md#the-plain-one-six-rules); [a better one is found](si-mimino-rossi-akekuri.md#if-you-react-fast-beside-gilberta) |
 | [Si, Mimino, Rossi, Akekuri](si-mimino-rossi-akekuri.md) | [the rotation](si-mimino-rossi-akekuri.md#with-mimino), [with fast reactions](si-mimino-rossi-akekuri.md#if-you-react-fast-beside-mimino) |
 | [Typhoeus, Arcane, Liino, Kay](typhoeus-arcane-liino-kay.md) | [for a casual player](typhoeus-arcane-liino-kay.md#for-a-casual-player), [with fast reactions](typhoeus-arcane-liino-kay.md#with-fast-reactions) |
 | [Typhoeus, Arcane, Liino, Perlica](typhoeus-arcane-liino-perlica.md) | [for a casual player](typhoeus-arcane-liino-perlica.md#for-a-casual-player), [with fast reactions](typhoeus-arcane-liino-perlica.md#with-fast-reactions) |

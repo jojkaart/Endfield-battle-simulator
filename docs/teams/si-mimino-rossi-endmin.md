@@ -2,18 +2,11 @@
 
 **Replaced (the owner, 2026-12-21):** the team is now Si, Mimino, Rossi and
 Akekuri: [si-mimino-rossi-akekuri.md](si-mimino-rossi-akekuri.md), with the
-sweep of Mimino's slot. This page keeps this team's history; "the example"
-below is this team's list, in examples/variants/ since round 86. Its
-numbers are those of their day: on the engine since round 91 and with the
-casual player since round 93 the list plays 69,218 precisely and 54,430
-casually (32 seeds from 1001). Under the rules since round 106 the list,
-unchanged, plays 60,506 and 49,609 (128 seeds from 40001), and since round 124
-(over the whole fight) 60,662 and 53,158 (from 70001); the sweep wasn't
-played again. This list and those of the sweep were found when two operators'
-ultimates could overlap, and nobody searched them again when round 126 did
-the other teams' (2026-12-25): with lists of their own for one ultimate at a
-time they would deal more. For what the team deals, who contributes what and
-whom to control today, see the Akekuri page.
+sweep of Mimino's slot. What the team plays and deals today, and Arcane's and
+Perlica's teams in the Endministrator's slot, is in the
+[next section](#searched-again-round-151). **The rest of this page is history**: its lists
+and numbers are those of their day, before the rules of rounds 91 to 149, and "the
+example" there is this team's list of then.
 
 **Mimino is P5** (the owner: every 5-star is). Until 2026-12-25 the files had
 her at P0, and every number on this page was played so. In the team with Akekuri
@@ -29,10 +22,45 @@ example teams. Files:
 (no timeline rotation: the rule list plays the team),
 [si-mimino-rossi-endmin.rules.json](../../examples/variants/si-mimino-rossi-endmin.rules.json).
 
-Round 80: Akekuri in the Endministrator's slot plays the team +12% (her
-SP feeds Rossi's battle skill); Perlica, Arcane and Pogranichnik +2–3%,
-Da Pan ties her, the other 21 of the owner's operators do worse:
-[Who could take the Endministrator's slot](#who-could-take-the-endministrators-slot-round-80).
+## Searched again (round 151)
+
+The three lists that had never been searched for one ultimate at a time, nor (Arcane's and
+Perlica's) for a casual player, each searched two to four times for both players, 2026-12-27. DPS over
+300 s, both starts, 256 seeds from 400001 on which nothing was chosen, everybody in the owner's gear:
+
+| In the slot | casual | against the Endministrator | fast (0.3 s) | against the Endministrator | Lists |
+|---|---|---|---|---|---|
+| **Akekuri** (P5) | **68,384** | **+18.7% ± 0.5** | **89,694** | **+37.1% ± 0.2** | [the team's page](si-mimino-rossi-akekuri.md) |
+| Arcane (P0) | 61,050 | +6.0% ± 0.4 | 72,100 | +10.2% ± 0.2 | [casual](../../examples/variants/si-mimino-rossi-arcane.rules.json), [fast](../../examples/variants/si-mimino-rossi-arcane-precise.rules.json) |
+| Perlica (P5) | 60,769 | +5.5% ± 0.4 | 70,258 | +7.4% ± 0.2 | [one for both](../../examples/variants/si-mimino-rossi-perlica.rules.json) |
+| Endministrator (P4) | 57,622 | | 65,427 | | [casual](../../examples/variants/si-mimino-rossi-endmin.rules.json), [fast](../../examples/variants/si-mimino-rossi-endmin-precise.rules.json) |
+
+**Akekuri stays the answer, by far**, by more than round 80 found. Arcane and Perlica are level with each other and a little better than
+the Endministrator, for a casual player just enough to tell (under 5% can't be told, under 10%
+for a fast one).
+
+Arcane's and Perlica's lists gained 12% for a casual player and 16 to 21% for a fast one on those of
+round 80. The Endministrator's casual list deals what the one before did, with fewer signs
+to watch; the fast one gains 7% in the gear it was searched in and nothing in the owner's.
+
+**The Endministrator's list for a casual player**, the first that applies; else the basic attacks of Si,
+the operator you control:
+
+1. An ultimate is ready: press it, Si's first, then Rossi's, the Endministrator's, Mimino's.
+2. A combo lights up: press it.
+3. 100 SP and Mimino's button shows Zone Marking: Mimino's battle skill.
+4. Si's button offers the battle skill: press it.
+5. It shows Initial Stroke and there are 100 SP: Rossi's battle skill.
+
+Perlica's is the same with two differences: it opens with Mimino's ultimate, and Rossi's ultimate goes right
+behind Si's, which waits until no element is on the enemy. Arcane's puts Mimino's battle skill
+right behind Si's combo, and gives Rossi's battle skill every 100 SP while Arcane's combo is on
+cooldown, else only 200.
+
+*The fast lists:* the Endministrator's ultimate goes right behind Si's, Rossi's ultimate waits for Si's combo to
+light up, and Rossi's combo waits for two Vulnerable stacks. Arcane's never presses Mimino's
+battle skill; Rossi's goes at 100 SP while an element is on the enemy or the enemy is Staggered, Si's
+only from 200 SP, and Si's ultimate waits for the Stagger.
 
 ## Builds
 
@@ -74,10 +102,9 @@ talent's ATK, half of it to the team at P2). Rossi deals about half the
 damage, Si a third (round-70 list, 5 seeds, full energy: Rossi 53.4%, Si 36.5%,
 Mimino 5.3%, the Endministrator 4.8%).
 
-## The list since round 88
+## The list of rounds 88 to 150
 
-[The list](../../examples/variants/si-mimino-rossi-endmin.rules.json) is
-round 85's, the next section's rules with three conditions added:
+The list was round 85's, the next section's rules with three conditions added:
 
 - Rossi's ultimate only when Si's combo is lit or has just been used,
   that is right after Rossi's second combo, whose crit buff it needs;
@@ -397,6 +424,8 @@ Mimino's 0.2% Lift, where until round 75 such hits were one "triggered"
 row per operator.
 
 ## Who could take the Endministrator's slot (round 80)
+
+*Of 2026-12-21; for Akekuri, Perlica and Arcane the numbers above replace these.*
 
 The owner (2026-12-21): "there's other operators Endmin can be swapped
 with who will give significant boosts for both Rossi and Si." Every
