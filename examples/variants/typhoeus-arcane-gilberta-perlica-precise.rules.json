@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The Typhoeus team beside Perlica with Gilberta in Liino's slot, for the player with fast reactions (docs/teams/typhoeus-arcane-liino-perlica.md \"Who fits the other slots?\"). Round 153 (2026-12-27). The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"combo": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Perlica"}, "do": [{"operator": "Perlica", "cast": "combo"}, {"operator": "Typhoeus", "cast": "battle"}]},
+    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"infliction": {"below": 3}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}]}, "do": {"operator": "Gilberta", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The Typhoeus team with Ardelia in Kay's slot, for the player with fast reactions (docs/teams/typhoeus-arcane-liino-kay.md \"Who fits Kay's slot?\"). Round 153 (2026-12-27). The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 4}}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stacks": {"operator": "Typhoeus", "stack": "signs", "below": 8}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"status": "corrosion"}]}, "do": [{"operator": "Arcane", "cast": "ultimate", "shows": "Ultimate sequence 2 (Gloompurge Arcana)"}, {"operator": "Ardelia", "cast": "battle"}]},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"combo": "Ardelia"}, {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"ultimate": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "ultimate"}},
+    {"when": {"sp": {"below": 150}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate", "shows": "Ultimate (Gloompurger Array)"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"stacks": {"operator": "Typhoeus", "stack": "signs", "below": 8}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}}
+  ]
+}

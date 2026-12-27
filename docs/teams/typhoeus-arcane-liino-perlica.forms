@@ -144,3 +144,11 @@ file: examples/variants/typhoeus-arcane-liino-kay-casual.rules.json
 @scenario examples/variants/typhoeus-arcane-int
 # arcane-int
 file: examples/variants/typhoeus-arcane-int.rules.json
+
+// Who fits Liino's slot
+@scenario examples/variants/typhoeus-arcane-gilberta-perlica
+@seeds 512 from 400001
+# gilberta
+file: examples/variants/typhoeus-arcane-gilberta-perlica.rules.json
+# gilberta-fast
+file: examples/variants/typhoeus-arcane-gilberta-perlica-precise.rules.json

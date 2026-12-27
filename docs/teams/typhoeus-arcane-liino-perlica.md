@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 9b606fdf with uncommitted changes; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=47409fa8ab builds=e5d3749bef player=b4c416fd1a kits=570ecedaa4 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 1abc74a5; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=8c5cb4b90d builds=eadeb28269 player=b4c416fd1a kits=7d44f96dc5 core=62018dcb15 -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
 **In short** (round 151, 2026-12-27; the lists are round 144's and before, searched again). For a casual player
@@ -8,7 +8,8 @@ who reacts to everything in 0.3 s [three things more](#with-fast-reactions), 78,
 [Worth farming](#gear-what-to-farm-next) first, whoever plays: two pieces for
 Typhoeus. Control Typhoeus: [nobody else comes near](#who-to-control).
 Kay in Perlica's place plays 73,027<!--kay casual--> casually, +19.3%<!--kay/casual casual-->
-([that team](typhoeus-arcane-liino-kay.md)).
+([that team](typhoeus-arcane-liino-kay.md)). Without Liino, [Gilberta](#who-fits-the-other-slots-2026-12-27) does about
+as well.
 
 The owner asked for this team next to the other two, under the same
 conditions: Rhodagn Lv90, 60 s, expected crits, with full ultimate energy at
@@ -249,6 +250,55 @@ others' hits included):
 | Perlica | 8.6%<!--casual casual Perlica own--> | 16.2%<!--casual casual Perlica credited--> | 8.2%<!--fast tight Perlica own--> | 15.5%<!--fast tight Perlica credited--> |
 
 SP: 12.9<!--casual casual SP--> a second (casual), 13.1<!--fast tight SP--> (fast).
+
+## Who fits the other slots? (2026-12-27)
+
+**Perlica's own place is Kay's**, for either player, by 15% and more
+([everyone in it](typhoeus-arcane-liino-kay.md#who-fits-the-slots-2026-12-27)). Beside Perlica nobody is clearly better
+than Liino and Arcane but Kay, who for a casual player is a little ahead of Liino. Kay does more still in Perlica's place.
+
+**Who fits Liino's slot? Liino or Gilberta: it can't be told.** DPS over 300 s, both starts, 512 seeds from
+400001, against this page's casual list and, at 0.3 s, the fast one (a gap under 5% and under 10% says
+nothing):
+
+| In the slot | Casual | As in the logs | At 0.3 s |
+|---|---|---|---|
+| **Liino** | **61,218<!--casual casual-->** | **64,230<!--casual logs-->** | **78,118<!--fast tight-->** |
+| **Gilberta** | 60,071<!--gilberta casual--> (−1.9% ± 0.2<!--gilberta/casual casual-->) | 62,997<!--gilberta logs--> (−1.9% ± 0.2<!--gilberta/casual logs-->) | 76,691<!--gilberta-fast tight--> (−1.8% ± 0.1<!--gilberta-fast/fast tight-->) |
+
+**[Gilberta's list for a casual player](../../examples/variants/typhoeus-arcane-gilberta-perlica.rules.json) is the one above
+without Liino's presses.** The two units stay: Perlica's combo with Typhoeus's battle skill, Typhoeus's combo with
+Arcane's battle skill. It begins with Perlica's battle skill, once. Gilberta's combo goes as it lights up, her ultimate
+and Perlica's while Typhoeus is in the air, Arcane's battle skill at 200 SP. Gilberta's battle skill is never pressed.
+[With fast reactions](../../examples/variants/typhoeus-arcane-gilberta-perlica-precise.rules.json) Typhoeus's combo waits until
+her arrows are gone and her ultimate until she stands on the ground; Arcane's ultimate goes while fewer than
+three stacks of an Arts infliction are on the enemy, and Arcane's battle skill at 250 SP.
+
+**Why she comes near:** her ultimate's field makes the enemy take more Arts damage, and her weapon (Delivery
+Guaranteed) raises the Arts damage the team deals. Those two are over two thirds of what she is worth here. Her weapon
+and gear are the owner's own. Beside Kay she is 13% behind Liino. The numbers count no healing.
+
+The others, from the same sweeps as on the Kay team's page (64 seeds; only those who came nearest there), against
+the best list found for the one who stands there:
+
+| | Liino's slot: casual | 0.3 s | Arcane's slot: casual | 0.3 s |
+|---|---|---|---|---|
+| Kay | +5.0% | **−2.1%** | **−1.9%** | **−2.5%** |
+| Gilberta | **−4.0%** | **−3.0%** | −5.7% | **−5.8%** |
+| Ardelia | −9.0% | −15.8% | −12.1% | −20.4% |
+| Si | −8.6% | −13.2% | −16.6% | −24.1% |
+| Rossi | −12.9% | −14.1% | −19.7% | −23.1% |
+| Akekuri | −10.0% | −13.6% | −25.2% | −29.6% |
+| Purrchena | – | – | −18.6% | −23.1% |
+| Endministrator | −19.0% | −26.1% | −29.4% | −33.1% |
+| Xaihi | −20.4% | −22.5% | −29.6% | −35.4% |
+| Laevatain | −21.7% | −28.1% | −27.5% | −35.5% |
+| Wulfgard | −20.6% | −27.1% | −30.5% | −39.4% |
+| nobody | −28.8% | −32.3% | −36.5% | −43.2% |
+
+Bold: can't be told from the one who stands there. For this team's own lists the sweeps found one 1.1% better at
+0.3 s (Arcane's ultimate only while fewer than three stacks of an Arts infliction are on the enemy), too little for one
+more thing to watch, so the lists stay.
 
 ## Who to control
 

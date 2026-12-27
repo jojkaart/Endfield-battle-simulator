@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "The Typhoeus team with Si in Liino's slot, for the casual player (docs/teams/typhoeus-arcane-liino-kay.md \"Who fits Liino's slot?\"). Round 153 (2026-12-27). The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"not": {"combo": "Typhoeus"}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"ultimate": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Kay"}, {"stacks": {"operator": "Kay", "stack": "weapons", "atLeast": 3}}]}, "do": {"operator": "Kay", "cast": "ultimate"}},
+    {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"any": [{"stacks": {"operator": "Kay", "stack": "weapons", "atLeast": 1}}, {"sp": {"atLeast": 250}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"infliction": {"element": "cryo"}}]}, "do": {"operator": "Kay", "cast": "battle"}}
+  ]
+}
