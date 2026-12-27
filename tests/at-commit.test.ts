@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { applyPatch, atDir, editedSince, patchesHash, pinnedDir, runInTree, snapshotCommit, snapshotLines } from "../scripts/at-commit.ts";
+import { applyPatch, atDir, commandLine, editedSince, patchesHash, pinnedDir, runInTree, snapshotCommit, snapshotLines } from "../scripts/at-commit.ts";
 import { SUBMODULES } from "../scripts/fetch-data.ts";
 import { setsPatchFile } from "../scripts/set-constants.ts";
 
@@ -30,6 +30,21 @@ describe("at-commit --run", () => {
     expect(runInTree(tree, join(root, "scratch/s.ts"), [], root)).toBe(3);
     expect(existsSync(join(tree, "scratch/s.ts"))).toBe(false);
     expect(() => runInTree(tree, join(dir, "elsewhere.ts"), [], root)).toThrow(/not a file of this checkout/);
+  });
+});
+
+// Round 152: `at-commit <ref> node scripts/team-pages.ts --check` made the copy, ran nothing, and "BEHIND" wasn't in its output.
+describe("at-commit's command line", () => {
+  it("refuses a command that isn't behind --run, naming the form that runs it", () => {
+    for (const words of ["abc node scripts/team-pages.ts --check", "abc npx vitest", "abc --run scripts/team-pages.ts --check", "abc --run scripts/team-pages.ts docs"]) expect(() => commandLine(words.split(" ")), words).toThrow(/^nothing was run: .*--run <script> -- <its args>\nusage: /);
+    expect(() => commandLine(["abc", "--patch"])).toThrow(/patch/);
+    for (const words of [[], ["abc", "--remove", "x"]]) expect(() => commandLine(words)).toThrow(/^usage: /);
+  });
+
+  it("hands what stands behind the -- to the script, options of its own names too", () => {
+    const { ref, values, scriptArgs } = commandLine("abc --patch a --patch b --run x.ts -- --patch c --check".split(" "));
+    expect([ref, values.patch, values.run, scriptArgs]).toEqual(["abc", ["a", "b"], "x.ts", ["--patch", "c", "--check"]]);
+    expect(commandLine(["--remove", "x"]).values.remove).toBe("x");
   });
 });
 

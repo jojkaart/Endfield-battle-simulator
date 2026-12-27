@@ -2,8 +2,12 @@
 // for the test lock, then failed with "Unknown option '--help'"; the help was the file's header all along). The locked
 // scripts (measure, snapshots, premerge, team-ab, verify-at) print it for --help / -h and check their options before
 // they queue, so a typo or a help request costs a second.
+//
+// Every script's and probe's entry calls printHelp (tests/script-help.test.ts), so it is also where an option the
+// script doesn't have is refused: some 250 of them look for the words they know and never at what is left.
 
 import { readFileSync } from "node:fs";
+import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Whether the arguments ask for help. */
@@ -75,9 +79,34 @@ export function printSubcommandHelp(argv: readonly string[], file: string): bool
   return true;
 }
 
-/** For a script's entry: with --help / -h, print the usage and say so (the caller exits 0). */
-export function printHelp(argv: readonly string[], file: string): boolean {
-  if (!wantsHelp(argv)) return false;
-  process.stdout.write(headerUsage(file) + "\n");
-  return true;
+/**
+ * The first option before a bare `--` that a script's text (its header or its code) names nowhere, as `--name` or as a
+ * parseArgs key: it would be ignored without a word. What the text names for another reason passes.
+ */
+export function strangeOption(argv: readonly string[], text: string): string | undefined {
+  const end = argv.indexOf("--");
+  return argv.slice(0, end < 0 ? undefined : end).find((word) => {
+    const name = /^--(?:no-)?([a-z][\w-]*)(?:=|$)/.exec(word)?.[1];
+    return name !== undefined && !new RegExp(`--(?:no-)?${name}(?![\\w-])|["'\\s{,]${name}["']?\\s*:`).test(text);
+  });
+}
+
+/**
+ * For a script's entry: with --help / -h, print the usage and say so (the caller exits 0). An option the script doesn't
+ * have ends the run here, exit 2 (strangeOption); `command`: a command follows the script's options without a `--`, whose
+ * words aren't the script's (with-lock.ts, which refuses its own).
+ */
+export function printHelp(argv: readonly string[], file: string, { command = false } = {}): boolean {
+  if (wantsHelp(argv)) {
+    process.stdout.write(headerUsage(file) + "\n");
+    return true;
+  }
+  const path = file.startsWith("file:") ? fileURLToPath(file) : file;
+  const given = process.argv.slice(2);
+  // Its own command line alone: a test calls this for a file that isn't running, and `<sub> --help` is still to be answered.
+  if (command || wantsHelp(given) || resolve(process.argv[1] ?? "") !== path) return false;
+  const strange = strangeOption(given, readFileSync(path, "utf8"));
+  if (strange === undefined) return false;
+  process.stderr.write(`${basename(path)} has no option ${strange}, so nothing was run; its own: --help\n`);
+  process.exit(2);
 }

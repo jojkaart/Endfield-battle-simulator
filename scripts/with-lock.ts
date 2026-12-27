@@ -602,6 +602,6 @@ async function main(argv: string[]): Promise<number> {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  if (printHelp(process.argv.slice(2, 3), import.meta.url, { command: true })) process.exit(0);
   void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }
