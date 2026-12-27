@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found, not taken: Estella, Si, Rossi, Arcane for the player with fast reactions. +1.6% on the page's fast list, a plainer version of this one, for 9 points of complexity more (53 against 44): it presses Estella's ultimate behind Rossi's battle skill at 200 SP. Round 156 (2026-12-27), both starts, 256 seeds nothing was chosen on. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"ultimate": "Estella"}]}, "do": [{"operator": "Rossi", "cast": "battle"}, {"operator": "Estella", "cast": "ultimate"}]},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Si"}, {"stagger": {"atLeast": 85}}]}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"not": {"infliction": {"element": "heat"}}}]}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Rossi", "cast": "combo"}]},
+    {"when": {"sp": {"atLeast": 100}}, "do": [{"operator": "Rossi", "cast": "battle"}, {"operator": "Rossi", "cast": "combo"}]}
+  ]
+}

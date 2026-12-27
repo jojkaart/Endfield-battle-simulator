@@ -4,10 +4,10 @@
   "opener": [],
   "rules": [
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
-    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Last Rite", "cast": "battle"}]},
-    {"when": {"sp": {"atLeast": 200}}, "do": [{"operator": "Last Rite", "cast": "battle"}, {"operator": "Estella", "cast": "battle"}]},
     {"when": {"all": [{"sp": {"below": 150}}, {"combo": "Last Rite"}]}, "do": {"operator": "Last Rite", "cast": "battle"}},
     {"when": {"combo": "Last Rite"}, "do": [{"operator": "Last Rite", "cast": "combo"}, {"operator": "Si", "cast": "combo"}, {"operator": "Last Rite", "cast": "ultimate"}]},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Last Rite", "cast": "battle"}]},
+    {"when": {"sp": {"atLeast": 200}}, "do": [{"operator": "Last Rite", "cast": "battle"}, {"operator": "Estella", "cast": "battle"}]},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
     {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Estella", "cast": "ultimate"}]}
   ]

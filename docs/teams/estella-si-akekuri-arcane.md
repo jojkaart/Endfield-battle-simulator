@@ -1,12 +1,17 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at ba3cde97; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=81332682ac builds=198aa8b2ac player=b4c416fd1a kits=a82779e314 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at b0a93f70 with uncommitted changes; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=6782df1453 builds=8a90142a76 player=6205de0bb1 kits=526e75e70b core=62018dcb15 -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
-**In short** (round 154, 2026-12-27): one rule list for everybody,
+**In short** (rounds 154 and 156, 2026-12-27): one rule list for everybody,
 [below](#what-to-play). It deals 43,971<!--list casual--> DPS over 300 s to
 a casual player, and **47,352<!--list.si casual--> if you control Si instead of Estella** ([why](#who-to-control)). For a player who
 reacts to everything in 0.3 s there is [a second list](#if-you-react-fast), with 54,393<!--fast tight--> (Estella
-controlled). **Rossi in Arcane's place brings over a third more** ([who fits the slots](#who-fits-the-slots)), but then it is hardly
-Estella's team any more. The first piece [to farm](#what-to-farm) is Estella's Grizzled Edge Gauntlets.
+controlled).
+
+**Three other teams with Estella and Si deal a quarter to nearly a half more**, but then hardly any of it is Estella's: Rossi in
+Arcane's or Akekuri's slot, or Last Rite in Akekuri's. [Which one to play](#the-better-teams-and-which-one-to-play): for a
+fast player the one with Rossi and Akekuri; for a casual one that, or Last Rite's with Last Rite controlled. Rossi and Last Rite
+together are worse than either alone. The first piece [to farm](#what-to-farm) is Estella's Grizzled Edge Gauntlets for
+this team, and Rossi's LYNX Slab for [the others](#what-to-farm-for-the-better-teams).
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -165,30 +170,51 @@ stays at about 10%.
 Whoever isn't in one of the owner's teams wears gear chosen for another team or a default, Last Rite and
 Laevatain too: for them the gaps are less sure than for Rossi, whose build is the owner's.
 
-**Rossi beats whoever stands there in every slot.** In Akekuri's, Last Rite does as well, and at 0.3 s Laevatain too. The three
-better teams played again on fresh seeds, 512 from 400001, both starts, Estella controlled:
+**Rossi beats whoever stands there in every slot**, and Last Rite does as well in Akekuri's. (Last Rite's row
+is from fights with Estella controlled. Last Rite controlled deals much more, below.)
 
-| Team | Casual | As in the logs | At 0.3 s |
-|---|---|---|---|
-| Estella, Si, Akekuri, **Rossi** | **60,064<!--rossi casual-->** | 63,481<!--rossi logs--> | **72,275<!--rossi-fast tight-->** |
-| Estella, Si, Arcane, **Last Rite** | 57,099<!--lastrite casual--> | 59,306<!--lastrite logs--> | 64,133<!--lastrite-fast tight--> |
-| Estella, Si, Arcane, **Rossi** | 56,613<!--rossi-for-akekuri casual--> | 59,296<!--rossi-for-akekuri logs--> | 67,336<!--rossi-for-akekuri-fast tight--> |
-| Estella, Si, Akekuri, Arcane | 43,971<!--list casual--> | 46,318<!--list logs--> | 54,393<!--fast tight--> |
+### The better teams, and which one to play
 
-For a casual player Rossi in Arcane's place is just far enough ahead of the other two to say so; at 0.3 s it can't be told from
-Rossi in Akekuri's. With Si controlled today's team is at 47,352<!--list.si casual-->, so the lead shrinks to about a quarter:
-beside Rossi it is Estella who is better controlled, by 1 to 4% for a casual player and 7 to 11% at 0.3 s (128 seeds).
+Round 156 (2026-12-27) searched the three better teams again and tried Rossi and Last Rite together. 512 fresh seeds
+from 400001, both starts, each team with its own list for either player and the operator controlled who does best:
+
+| Team | Controlled | Casual | As in the logs | At 0.3 s | Estella's share of the damage |
+|---|---|---|---|---|---|
+| Arcane, **Last Rite**, Si, Estella | Last Rite | **63,841<!--lastrite casual-->** | 65,930<!--lastrite logs--> | 71,644<!--lastrite-fast tight--> | 5.4%<!--lastrite casual Estella credited--> |
+| the same team | Estella | 57,960<!--lastrite.estella casual--> | 60,477<!--lastrite.estella logs--> | 66,643<!--lastrite-fast.estella tight--> | 8.9%<!--lastrite.estella casual Estella credited--> |
+| Akekuri, Si, Estella, **Rossi** | Estella | 60,064<!--rossi casual--> | 63,481<!--rossi logs--> | **76,501<!--rossi-fast tight-->** | 10.6%<!--rossi casual Estella credited--> |
+| **Rossi**, Si, Estella, Arcane | Estella | 58,449<!--rossi-for-akekuri casual--> | 61,764<!--rossi-for-akekuri logs--> | 70,380<!--rossi-for-akekuri-fast tight--> | 10.4%<!--rossi-for-akekuri casual Estella credited--> |
+| **Rossi**, Si, Estella, **Last Rite** | Last Rite | 53,259<!--both casual--> | 56,182<!--both logs--> | 63,047<!--both-fast tight--> | 4.4%<!--both casual Estella credited--> |
+| Akekuri, Si, Estella, Arcane | Si / Estella | 47,352<!--list.si casual--> / 43,971<!--list casual--> | 46,318<!--list logs--> | 55,656<!--fast.si tight--> / 54,393<!--fast tight--> | 25.9%<!--list casual Estella credited--> (Estella controlled) |
+
+The team is written in its slot order: whose element Si's battle skill takes is decided by slot 1.
+
+**Which one to play:**
+
+- **To play Estella: the team this page is about.** Only there Estella's own skills matter, with about a quarter of the
+  damage. In the three better teams little is left to press for Estella but the ultimate, and Estella deals 5 to 11%.
+- **The most damage for a casual player: with Last Rite and Arcane, or with Rossi and Akekuri.**
+  Last Rite's is about 6% ahead, just over the 5% that say something. But you control Last Rite there, not
+  Estella (with Estella controlled it is level with Rossi's teams), and Last Rite's weapon and set are ones we chose, not the
+  owner's. With another 6★ weapon than Khravengger it is 13% less, and then behind Rossi's teams. Rossi's build is the
+  owner's. So **if Last Rite has Khravengger and you like to control Last Rite, take that team, else Rossi and Akekuri**.
+- **At 0.3 s: with Rossi and Akekuri**, 7 to 9% ahead of the other two. That is under the 10% that say something for
+  a fast player, so it is a favourite and not a proof.
+- **Not Rossi and Last Rite together.** It is 9 to 18% behind each of the other three, for either player. Both live off
+  the same SP. The best lists give all of it to Rossi: Last Rite's battle skill is never pressed, so Last Rite's ultimate
+  doesn't fill again, and Rossi's combo uses up the Cryo that Last Rite's combo waits for. Last Rite is left with basic
+  attacks. With the SP for Last Rite instead it is worse still.
+- Whoever wants the most from Si, Akekuri and Rossi, with or without Estella, puts
+  [Gilberta or Mimino](si-mimino-rossi-akekuri.md) beside them: both deal more still.
 
 **What it does to Estella.** The new damage is Rossi's or Last Rite's, not Estella's. With Rossi the SP goes into Rossi's
 battle skill: Estella's is never pressed, so hardly anything freezes solid, and that is what lights Estella's
-combo. What is left of Estella are the basic attacks and the ultimate, with Rossi 10.6%<!--rossi casual Estella credited--> of the
-damage instead of 25.9%<!--list casual Estella credited-->. Whoever wants to play Estella keeps the team above; whoever
-wants the most from Si, Akekuri and Rossi puts [Gilberta or Mimino](si-mimino-rossi-akekuri.md) beside them, not
-Estella: both deal more still.
+combo. What is left of Estella are the basic attacks and the ultimate.
 
 ### With Rossi in Arcane's slot
 
-[The list](../../examples/variants/estella-si-akekuri-rossi.rules.json) for everybody. No opener. The first that
+[The list](../../examples/variants/estella-si-akekuri-rossi.rules.json) for everybody. Control Estella; Si does as well for
+a casual player (−1.7% ± 0.5<!--rossi.si/rossi casual-->), not for a fast one (−14.1% ± 0.4<!--rossi-fast.si/rossi-fast tight-->). No opener. The first that
 applies; else Estella's basic attacks:
 
 1. The combos as they light up: Akekuri's (not during Akekuri's ultimate, which it would end), Si's, Rossi's.
@@ -197,40 +223,69 @@ applies; else Estella's basic attacks:
 4. **At every 100 SP: Rossi's battle skill.**
 
 Without Estella's ultimate it is simpler still and costs about 2%.
-[The fast one](../../examples/variants/estella-si-akekuri-rossi-precise.rules.json) is worth
-+11.8% ± 0.1<!--rossi-fast/rossi tight--> to a player who reacts in 0.3 s, for hardly more to watch (complexity
-45<!--rossi-fast complexity--> against 42<!--rossi complexity-->), and −1.8% ± 0.2<!--rossi-fast/rossi casual--> to a casual one. Three things differ:
+[The fast one](../../examples/variants/estella-si-akekuri-rossi-precise.rules.json) is new in round 156. It is worth
++18.4% ± 0.2<!--rossi-fast/rossi tight--> to a player who reacts in 0.3 s, for hardly more to watch (complexity
+44<!--rossi-fast complexity--> against 42<!--rossi complexity-->), and −4.1% ± 0.3<!--rossi-fast/rossi casual--> to a casual one:
 
-- **Rossi's and Si's ultimates go together**: when both are ready, Rossi's, then Si's.
-- Akekuri's ultimate waits until SP is below 100.
-- Right behind Si's combo: Rossi's battle skill.
-
-The ultimates come before the combos there.
+1. Si's ultimate when it is ready.
+2. The combos as they light up: Rossi's, Si's, Akekuri's (not during Akekuri's ultimate).
+3. **Akekuri's ultimate, then Rossi's right behind it**, when there is no Heat on the enemy. Rossi's is pressed only there.
+4. Estella's ultimate when it is ready.
+5. Si's battle skill when the button offers it and there is no Heat on the enemy, then Rossi's combo if it lights up.
+6. At every 100 SP: Rossi's battle skill.
 
 ### With Last Rite in Akekuri's slot
 
-Last Rite in slot 1, so Si's battle skill puts Cryo on the enemy.
-[The list](../../examples/variants/estella-si-lastrite-arcane.rules.json) for everybody:
+**Control Last Rite**, and put Arcane in slot 1: Si's ultimate then shortens the cooldown of Arcane's combo, and Si's battle
+skill puts Cryo on the enemy, as it does for every slot-1 operator who isn't a Heat one. Last Rite's basic attacks are the
+biggest part of the damage here, and only the controlled operator lands the whole chain.
+[The list](../../examples/variants/estella-si-lastrite-arcane.rules.json) for everybody (complexity 30<!--lastrite complexity-->, the
+plainest on this page); else Last Rite's basic attacks:
 
-1. Every ultimate when it is ready: Si's, Arcane's, Last Rite's.
-2. The combos as they light up, and **right after Arcane's: Last Rite's battle skill**.
-3. Si's battle skill when the button offers it.
-4. At every 100 SP: Last Rite's battle skill.
+1. The combos as they light up: Arcane's, Last Rite's, Si's. **Right after Last Rite's: Last Rite's ultimate**, if it
+   is ready.
+2. **Save up to 200 SP, then two battle skills in a row**: Si's and Last Rite's when Si's button offers it, else Last Rite's
+   and Estella's.
+3. Arcane's ultimate when it is ready.
+4. Si's ultimate when it is ready, then Estella's.
 
-Estella only attacks here. Estella's ultimate when it is ready adds about 1% for a casual player.
-Control Si instead of Estella for +1.6% ± 0.4<!--lastrite.si/lastrite casual--> (casual).
-[The fast one](../../examples/variants/estella-si-lastrite-arcane-precise.rules.json) (+3.1% ± 0.1<!--lastrite-fast/lastrite tight-->
-at 0.3 s, −5.3% ± 0.2<!--lastrite-fast/lastrite casual--> casual) starts with Arcane's ultimate and saves: Last Rite's ultimate
-first; Si's and Last Rite's battle skills only from 200 SP, Estella's at 250; the combos before all of these;
-Arcane's and Si's ultimates when nothing else is due.
+[The fast one](../../examples/variants/estella-si-lastrite-arcane-precise.rules.json) is the same list with one rule more:
+when Last Rite's combo lights up below 150 SP, Last Rite's battle skill comes first and the combo behind it. That is
++2.6% ± 0.1<!--lastrite-fast/lastrite tight--> at 0.3 s and nothing for a casual player (+0.1% ± 0.2<!--lastrite-fast/lastrite casual-->).
+
+If you want to control Estella in this team, take [a list of its
+own](../../examples/variants/controlled/estella-si-lastrite-arcane-estella.rules.json) (−9.2% ± 0.2<!--lastrite.estella/lastrite casual--> for a
+casual player): every ultimate and every combo as it comes, right after Arcane's combo Last Rite's battle skill, Si's battle
+skill when the button offers it, Last Rite's at every 100 SP. [For a fast
+one](../../examples/variants/controlled/estella-si-lastrite-arcane-estella-precise.rules.json) (−7.0% ± 0.1<!--lastrite-fast.estella/lastrite-fast tight-->):
+Arcane's ultimate first, the battle skills only from 200 SP, no ultimate of Estella's.
 
 ### With Rossi in Akekuri's slot
 
-[The list](../../examples/variants/estella-si-rossi-arcane.rules.json) is that of Arcane's slot with Arcane in place of
-Akekuri: every ultimate when it is ready, the combos as they light up, Si's battle skill when the button offers
-it, Rossi's at every 100 SP. [The fast one](../../examples/variants/estella-si-rossi-arcane-precise.rules.json)
-(+6.9% ± 0.2<!--rossi-for-akekuri-fast/rossi-for-akekuri tight--> at 0.3 s) holds Si's ultimate until the enemy's Stagger bar is 85% full
-and Rossi's while there is Cryo on the enemy, and puts Estella's ultimate right behind Si's combo.
+[The list](../../examples/variants/estella-si-rossi-arcane.rules.json) for everybody, new in round 156. Control Estella (Si: −1.8% ± 0.6<!--rossi-for-akekuri.si/rossi-for-akekuri casual-->
+for a casual player, −19.4% ± 0.5<!--rossi-for-akekuri-fast.si/rossi-for-akekuri-fast tight--> at 0.3 s):
+
+1. The combos as they light up: Rossi's, Si's, Arcane's. **Right after Si's: Si's ultimate**, if it is ready; it is pressed
+   only there.
+2. Rossi's ultimate when it is ready and there is no Cryo on the enemy.
+3. Si's battle skill when the button offers it and there is no Heat on the enemy.
+4. Arcane's ultimate when it is ready.
+5. At every 100 SP: Rossi's battle skill.
+6. Estella's ultimate when it is ready.
+
+[The fast one](../../examples/variants/estella-si-rossi-arcane-precise.rules.json)
+(+5.0% ± 0.1<!--rossi-for-akekuri-fast/rossi-for-akekuri tight--> at 0.3 s, −7.0% ± 0.3<!--rossi-for-akekuri-fast/rossi-for-akekuri casual--> for a casual player) presses Si's ultimate only when the enemy's
+Stagger bar is 85% full, and still right after Si's combo. At 200 SP Rossi's battle skill goes before everything, and behind each battle
+skill comes Rossi's combo if it lights up. Estella's ultimate is not pressed.
+
+### Rossi and Last Rite together
+
+For comparison, not to play (above): [a list for a casual
+player](../../examples/variants/estella-si-rossi-lastrite.rules.json) and [one for a fast
+one](../../examples/variants/estella-si-rossi-lastrite-precise.rules.json), Rossi in slot 1, Last Rite controlled. Two orders
+of the team and each of the four controlled were searched (Si only for a casual player), 19 searches in all, also from the
+list that makes Last Rite strong beside Arcane. With Estella controlled it is 4 to 7% less. Better gear adds 9% for a casual
+player and 4% at 0.3 s, about as much as to the other teams, so it stays behind.
 
 ## Who contributes what
 
@@ -280,12 +335,38 @@ Gains with every piece fully artificed, both starts, 128 seeds from 400001, agai
   casual player 1% and costs a fast one more.
 - **The four AIC pieces pay only complete**, but for the gloves; each of the others alone loses 1.5 to 3%. For what they add on
   the gauntlets, three pieces more, they come last.
-- **Pieces for several teams.** The LYNX Slab for Si is the one the Rossi teams want on Si too; the rest of Si's set for those
-  teams doesn't suit this one. The best single piece of the owner's whole roster stays Rossi's LYNX Slab: with Rossi in
-  Arcane's slot +3.4% ± 0.0<!--rossi.slab/rossi casual-->, in Akekuri's +3.1% ± 0.0<!--rossi-for-akekuri.slab/rossi-for-akekuri casual-->, and about as much in the Gilberta and Mimino
-  teams.
-- **Only for this team.** Once Rossi or Last Rite is in it, Estella's gauntlets bring nothing (−0.3% ± 0.0<!--rossi.gauntlets/rossi casual--> and
-  0.0% ± 0.0<!--lastrite.gauntlets/lastrite casual-->), because Estella's damage is then mostly basic attacks. Decide on the team before farming.
+- **Decide on the team before farming.** The gauntlets are for this one alone: with Rossi or Last Rite in it, Estella only
+  attacks, and they bring nothing.
+- The LYNX Slab for Si is the one the Rossi teams want on Si too; the rest of Si's set for those teams doesn't suit this one.
+
+### What to farm for the better teams
+
+The same loop over the three better teams for both players (round 156), 128 seeds from 400001, each piece alone against today's
+gear, casual / at 0.3 s. The lists stay the same with these too.
+
+| Change (one piece each) | Rossi for Arcane | Rossi for Akekuri | Last Rite for Akekuri |
+|---|---|---|---|
+| **Rossi: LYNX Slab** for the Type 50 Yinglung Radar T1 | **+3.4% ± 0.0<!--rossi.slab/rossi casual-->** / +2.3% ± 0.0<!--rossi-fast.slab/rossi-fast tight--> | **+3.0% ± 0.0<!--rossi-for-akekuri.slab/rossi-for-akekuri casual-->** / +2.4% ± 0.0<!--rossi-for-akekuri-fast.slab/rossi-for-akekuri-fast tight--> | – |
+| **Estella: Swordmancer TAC Gloves** for the Æthertech Light Gloves | +1.9% ± 0.0<!--rossi.tac-gloves/rossi casual--> / +1.5% ± 0.0<!--rossi-fast.tac-gloves/rossi-fast tight--> | +1.7% ± 0.0<!--rossi-for-akekuri.tac-gloves/rossi-for-akekuri casual--> / +1.4% ± 0.0<!--rossi-for-akekuri-fast.tac-gloves/rossi-for-akekuri-fast tight--> | 0.0% ± 0.0<!--lastrite.tac-gloves/lastrite casual--> / 0.0% ± 0.0<!--lastrite-fast.tac-gloves/lastrite-fast tight--> |
+| Estella: Grizzled Edge Gauntlets for the same | −0.3% ± 0.0<!--rossi.gauntlets/rossi casual--> / −0.3% ± 0.0<!--rossi-fast.gauntlets/rossi-fast tight--> | −0.2% ± 0.0<!--rossi-for-akekuri.gauntlets/rossi-for-akekuri casual--> / 0.0% ± 0.0<!--rossi-for-akekuri-fast.gauntlets/rossi-for-akekuri-fast tight--> | −0.2% ± 0.0<!--lastrite.gauntlets/lastrite casual--> / −0.1% ± 0.0<!--lastrite-fast.gauntlets/lastrite-fast tight--> |
+| Arcane: Eternal Xiranite Bracing Slab for one Auxiliary Arm | – | −0.2% ± 0.5<!--rossi-for-akekuri.bracing-slab/rossi-for-akekuri casual--> / −4.2% ± 0.3<!--rossi-for-akekuri-fast.bracing-slab/rossi-for-akekuri-fast tight--> | +1.5% ± 0.3<!--lastrite.bracing-slab/lastrite casual--> / 0.0% ± 0.2<!--lastrite-fast.bracing-slab/lastrite-fast tight--> |
+| *Last Rite without the signature weapon: Amaranthine Tassel for Khravengger* | – | – | −13.3% ± 0.0<!--lastrite.amaranthine/lastrite casual--> / −13.7% ± 0.0<!--lastrite-fast.amaranthine/lastrite-fast tight--> |
+
+- **Rossi: the LYNX Slab, before anything else.** One piece, 2 to 4% in every team Rossi is in, the Gilberta and Mimino teams too.
+  Rossi's other three pieces, MI Security, stay. A second Scope T1 in that place is worth 0.5 to 1% less. The Frontiers
+  Armor T2 pays only beside that second Scope, and in the Gilberta team not even then (−9 to −20%): leave it.
+- **Estella: which gloves depends on the team.** The gauntlets are for this page's team alone (+4 to 5% there); there the TAC
+  Gloves give +2.5% ± 0.0<!--list.tac-gloves/list casual--> / +2.3% ± 0.0<!--fast.tac-gloves/fast tight-->. With Rossi the gauntlets bring nothing and the TAC Gloves 1.4 to 1.9%, because Estella then only
+  attacks. **If you change between the teams, the TAC Gloves are the pair that helps in all of them.** With Last Rite
+  controlled neither matters.
+- **Last Rite: Tide Surge stays.** Wave Swell Heavy Armor, Gauntlets, Hanging River O2 Tube and the LYNX Slab, a set of ours and
+  not the owner's. The loops tried 41 builds, from every set, for both players, with Estella and with Last Rite controlled: the nearest other
+  mixture of Tide Surge pieces is 1% behind, the nearest other set (AIC Fieldwork or Type 50 Yinglung) 8 to 10%. The weapon matters
+  more: without Khravengger the team deals 13% less with the next best 6★ (Amaranthine Tassel, Sundered Prince) and 19% less with the best
+  5★ (Seeker of Dark Lung at full dupes).
+- **Arcane's slab** is for the team with Last Rite only, and small there: +2% (casual) and +1% (at 0.3 s) with both Auxiliary Arms
+  replaced. Beside Rossi, and in this page's team, it costs a fast player 4%.
+- **Si**: nothing that helps everywhere. The two pieces of the table above give 1% (casual) and cost a fast player 3 to 7%.
 
 (The two gear sections of November 2026, measured with older lists and rules, are gone; `git show
 337c6e26:docs/teams/estella-si-akekuri-arcane.md` has them.)

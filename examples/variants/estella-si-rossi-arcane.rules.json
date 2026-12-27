@@ -5,10 +5,10 @@
   "rules": [
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
     {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
     {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"not": {"infliction": {"element": "heat"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}},
     {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}}
   ]

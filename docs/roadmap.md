@@ -32,9 +32,8 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    and the three of Estella's team are ranked by today's rules for both players. It also finds the team's
    own list better starts: Ink Melt's gained 5% so
    ([details](roadmap-details.md#the-team-pages-slots)).
-4. **What the gear loop hasn't looked at**: every page's team has been through it for the casual
-   player; left are Rossi's and Last Rite's gear in the better teams round 154 found beside Estella,
-   foods, and loops from lists that wait for the ultimates
+4. **What the gear loop hasn't looked at**: every page's team, and the better ones beside Estella, have
+   been through it; left are foods, and loops from lists that wait for the ultimates
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
 5. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch

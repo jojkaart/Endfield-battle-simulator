@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found, not taken: Estella, Si, Rossi, Arcane for the casual player with Si controlled (`--controlled-variant Si`). 60,535 DPS at complexity 45, against about 58,600 at 40 for the page's list with Estella controlled: +3%, which two searches can't tell apart. Round 156 (2026-12-27), both starts, 256 seeds nothing was chosen on. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"not": {"infliction": {"element": "heat"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 200}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}}
+  ]
+}
