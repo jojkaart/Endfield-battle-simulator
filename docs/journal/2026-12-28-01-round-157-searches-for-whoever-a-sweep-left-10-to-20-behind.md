@@ -20,7 +20,8 @@ deleted during a run, nor an edit put back in a run that was killed: both left s
 | the same, 0.3 s | 3 | Ardelia −19.5 → −13.1% |
 | Wulfgard's in Ink Melt, 0.3 s | 11 | Antal −13.5 → −7.4% |
 
-No recommendation turned, so no list was added. Two rows moved from "behind" into "can't tell". Rossi in Liino's place, at the edge,
+No recommendation turned, so no list was added. Two rows moved from "behind" into "can't tell", Alesh and Antal, neither of whom the
+owner plays (said after the searches). Rossi in Liino's place, at the edge,
 was searched twice more with other luck: from nothing 5% worse, from the list there +0.3%. So it stays behind.
 
 **What it says of `--reach`:** worth it at 0.3 s, seldom for a casual player (13 rows, at most 2 points). The simple lists help where the
