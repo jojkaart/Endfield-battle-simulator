@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, the Endministrator, Rossi and Akekuri, Endministrator controlled, for a casual player (docs/teams/estella.md \"Is she the right one for the place?\"). Round 159 (2026-12-28), one whole search. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "ultimate"}},
+    {"when": {"ultimate": "Rossi"}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

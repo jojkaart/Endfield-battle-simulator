@@ -1,0 +1,166 @@
+// A good team for Estella
+// What the page's numbers are of (scripts/team-pages.ts; the notation: docs/design/rules.md "Many lists in one file").
+
+@seeds 512 from 400001
+@seeds 32 from 500001 for shares
+
+// Today's team, the row all are compared with
+@scenario examples/estella-si-akekuri-arcane
+# today
+file: examples/estella-si-akekuri-arcane.rules.json
+# today-fast
+file: examples/variants/estella-si-akekuri-arcane-precise.rules.json
+# today.si
+= today
+controlled: Si
+
+// The strongest: with Rossi and Akekuri; the lists that leave her battle skill and combo out beside those that press them
+@scenario examples/variants/estella-si-akekuri-rossi
+# rossi
+file: examples/variants/estella-si-akekuri-rossi-kit.rules.json
+# rossi-fast
+file: examples/variants/estella-si-akekuri-rossi-kit-precise.rules.json
+# rossi-without
+file: examples/variants/estella-si-akekuri-rossi.rules.json
+# rossi-without-fast
+file: examples/variants/estella-si-akekuri-rossi-precise.rules.json
+
+// In between: with Arcane and Kay
+@scenario examples/variants/estella-si-arcane-kay
+# kay
+file: examples/variants/estella-si-arcane-kay.rules.json
+
+// The most of Estella: with the Endministrator, as they are and with the other sword
+@scenario examples/variants/estella-si-akekuri-endmin
+# endmin
+file: examples/variants/estella-si-akekuri-endmin.rules.json
+# endmin-fast
+file: examples/variants/estella-si-akekuri-endmin-precise.rules.json
+# endmin.sword
+= endmin
+build: Endministrator.weapon.id=wpn_sword_0013
+build: Endministrator.weapon.skillLevels=[9,9,6]
+# endmin-fast.sword
+= endmin-fast
+build: Endministrator.weapon.id=wpn_sword_0013
+build: Endministrator.weapon.skillLevels=[9,9,6]
+
+// Is she the right one for the place? The best without her
+@scenario examples/variants/si-gilberta-rossi-akekuri
+# gilberta
+file: examples/variants/si-gilberta-rossi-akekuri.rules.json
+@scenario examples/variants/si-arcane-rossi-akekuri
+# arcane-rossi
+file: examples/variants/si-arcane-rossi-akekuri.rules.json
+@scenario examples/variants/typhoeus-arcane-si-kay
+# typhoeus
+file: examples/variants/typhoeus-arcane-si-kay.rules.json
+@scenario examples/variants/si-endmin-rossi-akekuri
+# endmin-rossi
+file: examples/variants/si-endmin-rossi-akekuri.rules.json
+
+// What each part is worth
+@seeds 160 from 31001
+@scenario examples/variants/estella-si-akekuri-rossi
+# no-estella-battle
+= rossi
+-3 Rossi.c Estella.b
+# after-second
+= rossi
+3 Rossi.c Estella.b: c:Rossi & sp>=100 > Rossi.c Estella.b
+# below-100
+= rossi
+3 Rossi.c Estella.b: c:Rossi > Rossi.c[Moment of Blazing Shadow: sequence 1] Estella.b
+# no-estella-ult
+= rossi
+-8 Estella.u
+# rossi-each
+= rossi
+6 Rossi.u Si.u: u:Rossi > Rossi.u
++7 Akekuri.u: u:Si > Si.u
+# rossi-si-first
+= rossi
+6 Rossi.u Si.u: u:Rossi & u:Si > Si.u Rossi.u
+# akekuri-combo-any
+= rossi
+1 Akekuri.c: c:Akekuri > Akekuri.c
+@scenario examples/variants/estella-si-arcane-kay
+# kay-at-4
+= kay
+5 Kay.b: inf>=4 > Kay.b
+# kay-at-2
+= kay
+5 Kay.b: inf>=2 > Kay.b
+# kay-empty
+= kay
+5 Kay.b: stk:Kay.weapons<1 > Kay.b
+# kay-none
+= kay
+-5 Kay.b
+# kay-estella-150
+= kay
+11 Estella.b: sp>=150 > Estella.b
+# kay-only-freeze
+= kay
+11 Estella.b: sp>=100 & (inf:nature|inf:electric|inf:heat) > Estella.b
+@scenario examples/variants/estella-si-akekuri-endmin
+# endmin-no-pair
+= endmin
+7 Endministrator.c Endministrator.b: c:Endministrator > Endministrator.c
+# endmin-estella-any
+= endmin
+9 Estella.b: sp>=100 > Estella.b
+# endmin-no-akekuri
+= endmin
+-10 Akekuri.b
+
+// Who to control
+@seeds 128 from 400001
+@scenario examples/variants/estella-si-akekuri-rossi
+# rossi.si
+= rossi
+controlled: Si
+# rossi.rossi
+= rossi
+controlled: Rossi
+# rossi.akekuri
+= rossi
+controlled: Akekuri
+@scenario examples/variants/estella-si-arcane-kay
+# kay.si
+= kay
+controlled: Si
+@scenario examples/variants/estella-si-akekuri-endmin
+# endmin.si
+= endmin
+controlled: Si
+
+// What to farm
+@scenario examples/variants/estella-si-akekuri-rossi
+# rossi.slab
+= rossi
+build: Rossi.gear.3.id=item_equip_t4_suit_heal01_edc_03
+# rossi.tac-gloves
+= rossi
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# rossi.gauntlets
+= rossi
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# rossi.slab-gloves
+= rossi
+build: Rossi.gear.3.id=item_equip_t4_suit_heal01_edc_03
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+@scenario examples/variants/estella-si-arcane-kay
+# kay.tac-gloves
+= kay
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# kay.gauntlets
+= kay
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+@scenario examples/variants/estella-si-akekuri-endmin
+# endmin.tac-gloves
+= endmin
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# endmin.gauntlets
+= endmin
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01

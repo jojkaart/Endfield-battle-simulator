@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Estella, Si, Akekuri and the Endministrator (docs/teams/estella.md \"The most of Estella: with the Endministrator\"), for the player with fast reactions. Round 159 (2026-12-28). The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Estella"}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"all": [{"sp": {"atLeast": 250}}, {"vulnerable": {"below": 1}}]}, "do": {"operator": "Endministrator", "cast": "battle"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"combo": "Endministrator"}, "do": [{"operator": "Endministrator", "cast": "combo"}, {"operator": "Endministrator", "cast": "battle"}]},
+    {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
+    {"when": {"all": [{"infliction": {"element": "fire", "atLeast": 1}}, {"sp": {"atLeast": 100}}, {"comboCooldown": "Estella"}]}, "do": {"operator": "Estella", "cast": "battle"}},
+    {"when": {"all": [{"stagger": {"below": 70}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"not": {"infliction": {"element": "heat"}}}]}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}
