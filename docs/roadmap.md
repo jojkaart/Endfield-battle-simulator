@@ -17,6 +17,7 @@ only where it hides such a mechanism.
 
 - **Round 157**: steps 3 and 6, a deeper search for whoever a sweep left 10 to 20% behind, and the open friction reports.
 - **Round 158**: a search that first asks who to control and who stands in slot 1, then that question for the owner's teams.
+- **Round 159**: a team built around Estella, whom the owner likes and wants to make use of: good, and with her kit mattering in it.
 
 ## Next steps
 
