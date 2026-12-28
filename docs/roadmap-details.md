@@ -122,11 +122,16 @@ says how long it takes.
 ### The owner's weapons
 
 The owner's list (2026-12-28) is [examples/owned-weapons.json](../examples/owned-weapons.json): one copy each, with its dupes.
+**One build an operator, the same in every team** (the owner, the same day): the weapon has to be switched by hand with every change
+of team, so one that is better in one team alone isn't worth recommending, however clear its gain there; the same goes for gear.
+**Who the owner doesn't play** (the same day): the male operators, which by the game's profiles are Alesh, Antal, Catcher, Da Pan, Lifeng,
+Pogranichnik and Wulfgard. No page recommends a team with one of them, and no sweep spends a search on them.
 Every owned weapon was tried on every operator of the pages' teams with the lists as they are (24 seeds from 400001, both starts):
 
 - **Arcane: Detonation Unit 9/9/9** for Solemn Phalanx: +6.2% beside Kay and +3.6% beside Perlica for a casual player, +3.9% and
-  +2.3% at 0.3 s. Beside Estella it is level (+0.3%). WILL mode stays, with room (Intellect 448, Will 606). To do: a list searched with
-  it, and the owner's word before a build changes.
+  +2.3% at 0.3 s. Beside Estella it is level (+0.3%). WILL mode stays, with room (Intellect 448, Will 606). At five dupes its debuff
+  is 25.2% Arts DMG Taken against the Phalanx's 9.6% + 9.6%, for 15 s instead of 25. **The owner keeps Solemn Phalanx**: Arcane is
+  in many teams.
 - Nobody else wears the wrong one: Si, Rossi, Akekuri, Typhoeus, Liino, Kay, Laevatain, Estella and Mimino each have the best of what
   there is, and so has Gilberta. Wulfgard's Star of Tomorrow is known (+2.3%).
 - **The roster is wrong for**: Ardelia (Dreams of the Starry Beach has a dupe, 9/9/5: +1% for Ink Melt), Lifeng (Mountain Bearer) and
