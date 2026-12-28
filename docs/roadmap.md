@@ -32,7 +32,9 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
 3. **Two new operators in one team at once**: every page's slots are ranked, one at a time, for both players.
    Not tried: two stand-ins together (but for Estella's team), and a search from simple lists for whoever a sweep left more than 10%
    behind ([details](roadmap-details.md#the-team-pages-slots)).
-4. **What the gear loop hasn't looked at**: every page's team, and the better ones beside Estella, have
+4. **The owner's own weapons** ([examples/owned-weapons.json](../examples/owned-weapons.json), 2026-12-28): Detonation Unit for Arcane
+   beside Typhoeus, and stand-ins that wear a weapon the owner doesn't have ([details](roadmap-details.md#the-owners-weapons)). Then
+   **what the gear loop hasn't looked at**: every page's team, and the better ones beside Estella, have
    been through it; left are foods, and loops from lists that wait for the ultimates
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
 5. **New content**: a kit for Argent Flow, the only playable operator without one (every other
