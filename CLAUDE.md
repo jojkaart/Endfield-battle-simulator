@@ -567,7 +567,9 @@ casual]` (docs/design/rules.md "Who fits this slot": its usage says how
 long it takes, no lock, taken up again where it was stopped; two searches
 each, two more for whoever is within 10% of the operator as they are, round 133; the
 owner's operators and builds in examples/roster.json, whose `confirmed` names the
-weapons and gear the owner named: any other is ours, never "the owner's"; a changed build
+weapons and gear the owner named: any other is ours, never "the owner's"; every weapon there is one
+the owner has (examples/owned-weapons.json) and nobody else's of the roster, and `notPlayed` names whom the owner doesn't
+play, whom `slot` leaves out; round 158; a changed build
 changed there or in the file it names, then wherever tests/examples.test.ts
 finds an older copy, its `OTHER_GEAR` the reasons for another; a gap under 5% for the casual player, 10% for any other, is "can't
 tell", and so between two teams' searched lists: docs/design/rules.md "How much of it is luck"; round 141); many forms of a list: `efsim rules <scenario>
@@ -598,7 +600,8 @@ final lists on 96 fresh seeds, each search's CPU; one search is mostly
 chance, so 20 lists and more, or the same with other luck, `--luck 0,1,2`; round 141; `--found <rows>`: the better lists out of them; a stage added at a search's end: `--before`, one side searched; round 152); `--guided` walks: after a round
 that keeps nothing it plays every list a step away (`--rounds <n>`: the quick
 search without it), and without a rules file it begins with the team's best
-simple lists; several starts, a probe's too, go through cli searchstarts.ts,
+simple lists; a new team is asked first who to control and who stands in slot 1, `--guided --settle` (docs/design/rules.md
+"Who is controlled, and who is in slot 1"; round 158); several starts, a probe's too, go through cli searchstarts.ts,
 never a loop of its own (docs/design/rules.md "Where a search begins"; round
 133); in every round `--guided` also asks
 the list's own fights with other decisions tried along them
@@ -634,7 +637,7 @@ round 133);
 `efsim search --assume <id>=<r>` searches a timeline under a reading). team-ab's default teams are every examples/ team
 with a rules file (five: Estella, Ink Melt, Si-Mimino-Rossi-Endmin,
 Typhoeus-Kay, Typhoeus-Perlica; a `--team` that leaves out one whose
-kits changed says so; rules.ts `exampleTeams`, which
+kits changed says so; exampleteams.ts `exampleTeams`, which
 tests/policy-checks.test.ts and policy-stepping read too: a new team's
 steps are docs/design/rules.md "Adding an example team", round 71). The
 numbers of a page of docs/teams/ with a comment behind them are written by
