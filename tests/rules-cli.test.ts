@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { loadGameData, operatorId } from "@efsim/data";
 import {
@@ -13,7 +14,8 @@ import {
 } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
-import { buildVariant, caseGrid, controlledVariant, foundText, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { buildVariant, caseGrid, controlledVariant, foundText, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, slot1Variant, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import rulesModule from "../packages/cli/src/commands/rules.ts";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { readRules } from "../scripts/team-ab.ts";
@@ -378,6 +380,33 @@ describe("efsim rules with several lists", () => {
     // The fight a list plays: 300 s, no rotation (an example scenario's 60 s is its timeline's).
     expect([rulesFight(owner).durationFrames, rulesFight(owner).rotation, rulesFight(owner, 20).durationFrames]).toEqual([300 * 30, [], 20 * 30]);
   }, testTimeout(120_000));
+});
+
+describe("another operator in slot 1", () => {
+  it("is every list's variant on both starts, with each controlled one too, and changes neither who is controlled nor the others' order", async () => {
+    const team = owner.team.map(({ operator }) => operator);
+    const [akekuri, estella, si, arcane] = ["Akekuri", "Estella", "Si", "Arcane"].map((name) => operatorId(data, name)) as [string, string, string, string];
+    expect([team[0], owner.controlled]).toEqual([akekuri, estella]);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const played = vi.spyOn(CorePlayer.prototype, "runs");
+    try {
+      const asked = parseArgs({ args: [OWNER, OWNER.replace(".scenario.", ".rules."), "--duration", "5", "--seeds", "2", "--json", "--slot1-variant", "Arcane", "--slot1-variant", "Si", "--controlled-variant", "Si"], options: rulesModule.options, allowPositionals: true });
+      const said = await rulesModule.run({ values: asked.values, args: asked.positionals, data: () => data, need: () => undefined } as unknown as Parameters<typeof rulesModule.run>[0]);
+      const rows = String(said).split("\n").slice(1).map((line) => (JSON.parse(line) as TableCaseRecord).scenario);
+      expect(rows).toEqual([undefined, "Arcane in slot 1", "Si in slot 1", "Si controlled", "Si controlled, Arcane in slot 1", "Si controlled, Si in slot 1"]);
+      const fights = played.mock.calls.map(([{ scenario }]) => scenario);
+      const orders = [team, [arcane, ...team.filter((one) => one !== arcane)], [si, ...team.filter((one) => one !== si)]];
+      const each = [estella, si].flatMap((controlled) => orders.map((order) => [controlled, ...order]));
+      expect(fights.map((fight) => [fight.controlled, ...fight.team.map(({ operator }) => operator)])).toEqual(each.flatMap((one) => [one, one]));
+      const zero = readScenario(zeroCompanion(OWNER) as string);
+      expect(fights.map(({ startEnergy }) => startEnergy)).toEqual(each.flatMap(() => [owner.startEnergy, zero.startEnergy]));
+    } finally {
+      vi.restoreAllMocks();
+    }
+    // Without a word on it slot 1 is controlled, and stays so further down.
+    const { controlled: _, ...unsaid } = owner;
+    expect(slot1Variant(data, unsaid, undefined, "Si").scenario.controlled).toBe(akekuri);
+  }, testTimeout(60_000));
 });
 
 // Round 60 (the round-57-teams report point 2): the searches' --out in the examples' form, and a never-fired rule.

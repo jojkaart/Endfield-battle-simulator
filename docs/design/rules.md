@@ -696,7 +696,9 @@ controlled) and `--build-variant <op>.<path>=<value>` (`buildVariant`:
 one field of an operator's build set, `Mimino.skillLevels.basic=12`,
 `Rossi.weapon.skillLevels.2=5`; the build checked against
 schemas/build.schema.json, so a misspelt field is refused), each
-repeatable and paired as a `--scenario-variant`. A list's filler (its
+repeatable and paired as a `--scenario-variant`; `--slot1-variant <op>`
+(`slot1Variant`, round 160) puts an operator in slot 1, and with
+`--controlled-variant` every pair of the two is played. A list's filler (its
 basic attacks, or dives) is always the controlled operator's, so a
 controlled variant also changes who fills: its `note` says so under the
 table and before a `--guided` search (`variantNotes`; round 72, the
@@ -1036,14 +1038,14 @@ c:Si|c:Laevatain > Si.c
 |---|---|
 | `# <name>` | starts a case |
 | `file: <x.rules.json>` | its list from a file; `<ref>:<path>`: as it was at a commit |
-| `= <case>` | the list of a case above, and only that; where that case has a `controlled:`, `without:` or `build:`, this one says its own |
+| `= <case>` | the list of a case above, and only that; where that case has a `controlled:`, `slot1:`, `without:` or `build:`, this one says its own |
 | `opener: <presses>` | the opener; without presses none |
 | `<conditions> > <presses>` | one more rule at the end |
 | `<n> <its presses>: <rule>` | rule n replaced: `7 Si.b: sp>=200 > Si.b` |
 | `-<n> <its presses>` | rule n dropped: `-8 Akekuri.b` |
 | `+<n> <its presses>: <rule>` | a rule put in before rule n |
 | `mv <n> <m> <its presses>` | rule n moved to place m: `mv 4 1 Rossi.b` |
-| `controlled: <operator>`, `build: <operator>.<path>=<value>` | as `--controlled-variant` and `--build-variant` |
+| `controlled: <operator>`, `slot1: <operator>`, `build: <operator>.<path>=<value>` | as `--controlled-variant`, `--slot1-variant` and `--build-variant` |
 | `without: <operator>` | nobody in the operator's slot |
 | `@scenario <path>` | the scenario of the cases below, without `.scenario.json` |
 | `@seeds <n> from <first> [for <player>…]` | the seeds of the cases below on a team page ("The team pages' numbers"); the table takes the command's |
@@ -1078,7 +1080,9 @@ be told. By hand it took most of a day five times.
 the scenario or build file that has their build, or the build itself where
 no file has it, and a `note` for the reader ("a default"). `confirmed` says
 which weapon and gear the owner named, when, and which doc has it. A weapon is one the owner has
-(examples/owned-weapons.json), at its dupes, and nobody else's of the roster, so any two can stand in one team. The rest we
+(examples/owned-weapons.json), at its dupes, and nobody else's of the roster, so any two can stand in one team. Another
+weapon or piece of gear goes in with `node scripts/roster.ts set <operator> weapon=<weapon> gear.<n>=<piece>`: here and in
+every team scenario that has a copy, and it prints the words and pages the change leaves behind. The rest we
 chose: the report says so of each build, and no page calls it the owner's. `notPlayed` (the day and
 why) is for whom the owner has and doesn't play: a sweep leaves them out and says so, `--with` asks for one. A stand-in has
 the operator's place in the team, start energy, combo priority and
@@ -1165,7 +1169,9 @@ to `--out`, and beside it (`.search.json`) what the search began with and its
 seconds, so the same command again goes on from there without ranking a start
 twice; a folder with another question's lists is refused. Lists found by other
 code are gone on with too, played by today's, and the report says how many and
-which code; to search again, delete the folder.
+which code; to search again, delete the folder. A folder outlives the files it
+was asked with: `efsim slot --go-on <folder>` asks its question again with
+today's roster, and searches only for those who have another build there now.
 
 **A stand-in who is dropped early** saves little and costs the good ones: in
 the first pass Da Pan was 21st of 28 on Ink Melt, and is 12th at the end. So
@@ -1212,6 +1218,11 @@ are named: a quick search can't tell them from it.
 - **4 to 10 quick searches**, 2 to 4 minutes each for the casual player: an operator is asked for in slot 1 only
   where something of the fight changes with them there (Si's battle element and ultimate, Laevatain's kit). Which of
   two combos lit at once goes first changes too, by the team's order; that alone isn't searched for (`--priorities` plays it).
+- **Half of them are for slot 1, and playing the list just found with each other there doesn't tell which to leave out**
+  (round 160: the 45 such searches of six teams and both players against the first list's loss with the same operator in slot
+  1, 48 seeds). A list exaggerates what another in slot 1 costs, by up to 12 points: beside Estella at 0.3 s it lost 15.1 to 16.4% with three
+  whose own lists end 4.0 to 8.8% behind the best, within the margin; in Ink Melt it lost 13.7 to 29.8%, and theirs end 10.9 to
+  20.7% behind. A bound that keeps the first three, from 17%, would have saved 6 of the 45, all in Ink Melt. So nobody is left out by it.
 - **From the simple lists, one round**: on the Estella, Si, Last Rite and Arcane team they named, in 16 minutes, the pair that hours of
   searches ended with. Four rounds from a finished list, a minute each, showed less of the gap (4.6% against 7.4%).
 - **Against all sixteen pairs** (Si, Mimino, Rossi and Akekuri, casual, 56 minutes): the best two of all are Akekuri and Si
@@ -2305,7 +2316,7 @@ the runs of a one-start search.
 si-mimino-rossi-endmin-team report point 3: with the controlled operator
 open, one search per operator found its own local optimum, a
 Si-controlled one 9% below another start's list played with Si
-controlled). `--guided` takes `--controlled-variant`, `--build-variant`
+controlled). `--guided` takes `--controlled-variant`, `--slot1-variant`, `--build-variant`
 and `--scenario-variant`: each variant's scenario and its second start
 join the starts (guided.ts `guidedStarts`), every list played on each
 and scored by the mean over all of them, so the check's per-start lines

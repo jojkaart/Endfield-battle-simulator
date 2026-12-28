@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 520 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 521 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -34,6 +34,32 @@ minutes and found the same as five minutes from the list there: Si controlled, A
 **Problems:** the worktree and everything not committed were gone between two parts of the round; the scripts came back out of the
 transcript, the found lists mostly not. Found lists are committed at once now. The walk that keeps her presses first ignored the
 example checks and "found" 0.7% by cutting off Akekuri's ultimate.
+
+## 2026-12-28: Round 160: slot 1 as a variant, a weapon set in one command, a sweep asked again by its folder
+
+**Goal:** the open points of the last three friction reports ([summary](friction-done/2026-12-28-round-160.md)). No engine, kit,
+build or list change.
+
+**Done**
+
+- **`efsim rules --slot1-variant <op>`**, crossed with `--controlled-variant`, and `slot1:` in a `.forms` case. The sentences on slot 1 of
+  five team pages are cases now. One was wrong: beside Typhoeus "who stands in slot 1 changes nothing", but **with Kay there the casual list
+  deals 5.1% ± 0.4 less**. The order of the team also says which of two combos goes first that light up together; with that order held, it
+  is 0.0%. `--settle` doesn't search for that by design, and so couldn't see it.
+- **`node scripts/roster.ts set <operator> weapon=<weapon> gear.<n>=<piece>`**: the roster, every scenario held to it, then what the words
+  and pages still say of the old one.
+- **`efsim slot --go-on <folder>`**: the sweep's own question with today's roster. On a copy of round 157's sweep of Kay's slot with one
+  changed weapon: 8 minutes instead of 75.
+
+**Measured, no code:** whether `--settle` can leave out operators for slot 1 by playing the list just found with them there. All 45
+such searches of round 158, against that loss: close pairs lose up to 16.4% with the first list (searched 4 to 9% behind), far ones from 13.7%. A
+bound that is safe saves 6 of 45, in one team.
+
+**Dropped:** `:<levels>` for the roster's weapon (they follow from what the owner has); `--with` for `--go-on`; a word of it on whether
+the page still has the list compared with (the folder doesn't know the page).
+
+**Decided:** with `--go-on`, a changed build of somebody the owner doesn't play is left out rather than searched: 4 of the 12
+changed since round 157.
 
 ## 2026-12-28: Round 158: who to control and who stands in slot 1 is asked first, and the roster wears what the owner has
 
@@ -353,37 +379,3 @@ round 140. No number changes: no kit, engine rule, rule list or search.
 
 [The summary](friction-done/2026-12-27-round-152.md), [the new backlog](friction-done/2026-12-27-backlog-after-round-152.md):
 nothing open.
-
-## 2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays
-
-**Goal:** the guided search should find the two kinds of change round 144 made by hand, and
-`gear-loop` should name the piece to farm; two small points of the friction backlog beside them.
-
-**Two steps at once, built and taken out.** After its wide round the search played one more: movements taken
-apart into two rules, pairs of changes to two ultimates' conditions, and further steps on from the best three.
-
-- It reaches Perlica's `T-song-L-at-once` with each of three lucks (+0.7 to +0.8%), and showed that this is three
-  changes, not two: the first two together still lose half a percent. It never reaches Kay's `split`:
-  the search first drops or moves another rule, and from there the split is +0.50 ± 0.35% for 8 points of complexity.
-- On other teams' lists: 24 searches gave +0.08 ± 0.06%, two of them real gains on 256 further seeds. That
-  decided nothing, so 16 lists more were searched, with the bar set before: twice the error over all 40, and at most a
-  third more CPU. It came to **+0.11 ± 0.07%** (worth +0.14 ± 0.08) for 24% more CPU (6,097 to 7,546 s). Out it went, with
-  its numbers ([diff](tried/2026-12-27-guided-two-steps.diff)).
-- A second luck gives the same for its time and needs no code
-  ([rules.md](design/rules.md#how-much-of-it-is-luck-round-141)).
-
-**Better lists on the way**, most of them from the search as it is: eight in
-scripts/probes/planning/found-round-147/, 200 fresh seeds each, the Endministrator's team +10.6%, Estella's fast
-list +4.7%, Gilberta's casual one +4.0%. No example or page is changed.
-
-**The gear loop** ends with its loadout taken apart: each operator's change alone and each changed piece alone, paired
-with the given gear on fresh seeds, as a table and as `.forms` cases
-([gear.md](design/gear.md)). For the Kay team, casual, Typhoeus's two pieces give +2.4% together and lose
-one by one; one of Arcane's gives nearly all of theirs.
-
-**"No change beyond the noise"** now says the smallest gain its seeds would have shown. **A list a search writes** has the
-schema path of the folder it goes to and one "Found by …" sentence.
-
-**Problems:** the first version of the pairs never saw the plainer edits, for the round before had already tried
-them and the pool leaves those out; the first whole searches, which reached neither case, led to it. A restart of the
-container ended one batch; the results so far were in their files.

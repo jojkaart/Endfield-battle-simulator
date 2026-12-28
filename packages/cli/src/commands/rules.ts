@@ -13,7 +13,7 @@ import { marginFor } from "../slot.ts";
 import { settle, writeSettled } from "../settle.ts";
 import { SearchRuns } from "../ruleruns.ts";
 import { SECOND_START, searchFromEach, simpleStarts } from "../searchstarts.ts";
-import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type ScenarioVariant, type TableRow } from "../rules.ts";
+import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, slot1Variant, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
@@ -53,6 +53,8 @@ export default command({
                                           starts (no scenario file: "which operator to control?"); a list's
                                           filler is the controlled operator's, so the variant changes who
                                           basic-attacks too: a note under the table (and before --guided) says so
+                [--slot1-variant <op>]    (repeatable) every list with that operator in slot 1 too, the others behind in
+                                          their order, on both starts; with --controlled-variant every pair of the two
                 [--build-variant <op>.<path>=<value>]  (repeatable) every list with one build field set too, on
                                           both starts, e.g. Mimino.skillLevels.basic=12 or Rossi.weapon.skillLevels.2=5
                                           (a number indexes an array; the build is checked against its schema)
@@ -164,9 +166,9 @@ export default command({
                                           first round (their cost said), and --out needs the final list to fail them
                                           no more often than the input list; the plain report and the table print
                                           their verdict
-                                          --controlled-variant, --build-variant and --scenario-variant: every list
-                                          played on each variant's starts too, scored by the mean over all starts (the
-                                          check's per-start lines: which variant a list wins on); several lists (or a
+                                          --controlled-variant, --slot1-variant, --build-variant and --scenario-variant:
+                                          every list played on each variant's starts too, scored by the mean over all
+                                          starts (the check's per-start lines: which variant a list wins on); several lists (or a
                                           folder): a quick search from each, the lists found paired on the verify seeds'
                                           count from 3001, and the whole search from the best one's start
 `,
@@ -189,6 +191,7 @@ export default command({
     variant: { type: "string", multiple: true, default: [] },
     "scenario-variant": { type: "string", multiple: true, default: [] },
     "controlled-variant": { type: "string", multiple: true, default: [] },
+    "slot1-variant": { type: "string", multiple: true, default: [] },
     "build-variant": { type: "string", multiple: true, default: [] },
     forms: { type: "string" },
     format: { type: "boolean", default: false },
@@ -272,7 +275,7 @@ export default command({
       }
     };
     const variants = () => values.variant.map((v) => ({ label: v, assume: parseAssume(data(), v.split(",").filter(Boolean)) }));
-    const derived = values["controlled-variant"].length + values["build-variant"].length;
+    const derived = values["controlled-variant"].length + values["slot1-variant"].length + values["build-variant"].length;
     const listFiles = () => args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
     // Round 62 (the round-61-teams report point 1): every list on each scenario variant too, each plain and under each
     // --variant's readings (caseGrid); a scenario variant's second start is its own zero-energy companion, else the
@@ -284,17 +287,22 @@ export default command({
         return { label: f, scenario: read(f), ...(also ? { alsoScenario: own ? read(own) : variantSecondStart(read(f), alsoScenario()) } : {}) };
       });
       const second = also ? alsoScenario() : undefined;
-      for (const op of values["controlled-variant"]) scenarios.push(controlledVariant(data(), scenario, second, op));
+      const inSlot1 = (from: TimelineScenario, also?: TimelineScenario) => values["slot1-variant"].map((op) => slot1Variant(data(), from, also, op));
+      scenarios.push(...inSlot1(scenario, second));
+      for (const op of values["controlled-variant"]) {
+        const one = controlledVariant(data(), scenario, second, op);
+        scenarios.push(one, ...inSlot1(one.scenario, one.alsoScenario).map((both) => ({ ...both, label: `${one.label}, ${both.label}` })));
+      }
       for (const spec of values["build-variant"]) scenarios.push(buildVariant(data(), scenario, second, spec));
       return scenarios;
     };
     if (pairs.length > 1) {
       for (const o of ["guided", "priorities"] as const) if (values[o]) throw new Error(`--${o} plays one scenario: not with several <scenario.json>:<rules.json> cases`);
-      for (const o of ["scenario-variant", "controlled-variant", "build-variant"] as const) if (values[o].length) throw new Error(`--${o} varies one scenario: not with several <scenario.json>:<rules.json> cases (give the varied scenario as a case)`);
+      for (const o of ["scenario-variant", "controlled-variant", "slot1-variant", "build-variant"] as const) if (values[o].length) throw new Error(`--${o} varies one scenario: not with several <scenario.json>:<rules.json> cases (give the varied scenario as a case)`);
       if (values.also !== undefined && values.also !== "none") throw new Error("--also: each <scenario.json>:<rules.json> case's second start is its own -zero companion (or --also none)");
     }
     if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || values.variant.length || values["scenario-variant"].length || derived)) {
-      for (const o of ["compare", "out", "format", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
+      for (const o of ["compare", "out", "format", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant, --slot1-variant or --build-variant`);
       const files = listFiles();
       const scenario = read(args[0] as string);
       const cases = pairs.length > 1 ? teamCases(pairs, read, values.also !== "none") : [];

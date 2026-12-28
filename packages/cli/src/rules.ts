@@ -966,6 +966,18 @@ export function controlledVariant(data: GameData, scenario: TimelineScenario, al
   return { label: `${name(id)} controlled`, scenario: { ...scenario, controlled: id }, ...(also ? { alsoScenario: { ...also, controlled: id } } : {}), ...(id !== was ? { note } : {}) };
 }
 
+/** The fight with that operator in slot 1 and the others behind in their order; who is controlled stays, where slot 1 alone said it too. */
+export function putInSlot1(scenario: TimelineScenario, id: string): TimelineScenario {
+  const { team } = scenario;
+  return { ...scenario, controlled: scenario.controlled ?? (team[0] as (typeof team)[number]).operator, team: [...team.filter(({ operator }) => operator === id), ...team.filter(({ operator }) => operator !== id)] };
+}
+
+/** `--slot1-variant <op>`: the given scenario and its second start with that operator in slot 1. */
+export function slot1Variant(data: GameData, scenario: TimelineScenario, also: TimelineScenario | undefined, op: string): ScenarioVariant {
+  const id = teamOperator(data, scenario.team.map(({ operator }) => operator), op);
+  return { label: `${data.operators[id]?.name ?? id} in slot 1`, scenario: putInSlot1(scenario, id), ...(also && { alsoScenario: putInSlot1(also, id) }) };
+}
+
 let buildCheck: ((b: unknown) => string | null) | null = null;
 /** A build checked against schemas/build.schema.json: null, or the schema's complaint. */
 export function buildProblem(b: unknown): string | null {

@@ -7,6 +7,7 @@ import { playOptionsOf, playSettings } from "./diagnose.ts";
 import { num } from "./format.ts";
 import { compareGuided, formatComparison, keptList, type GuidedComparison, type GuidedOptions } from "./guided.ts";
 import { SearchRuns } from "./ruleruns.ts";
+import { putInSlot1 } from "./rules.ts";
 import { SECOND_START, plainLists, searchFromEach, simpleStarts } from "./searchstarts.ts";
 import { scenarioDoc } from "./simulate.ts";
 
@@ -44,8 +45,7 @@ export function writeSettled({ words, fights }: Settled, out: string): string {
 const firstOf = ({ team }: TimelineScenario) => (team[0] as TimelineScenario["team"][number]).operator;
 
 function caseOf(fights: readonly TimelineScenario[], controlled: string, slot1: string): Case {
-  const ordered = ({ team }: TimelineScenario) => [...team.filter(({ operator }) => operator === slot1), ...team.filter(({ operator }) => operator !== slot1)];
-  return { controlled, slot1, fights: fights.map((fight) => ({ ...fight, controlled, team: ordered(fight) })) };
+  return { controlled, slot1, fights: fights.map((fight) => ({ ...putInSlot1(fight, slot1), controlled })) };
 }
 
 /**

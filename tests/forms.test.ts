@@ -81,6 +81,7 @@ describe("a list in the short notation", () => {
     expect(() => parseForms(`${FOUR}# x\n= four\ncontrolled: Si`)).not.toThrow();
     const row = (line: string) => () => formRow(data, caseOf(`@scenario ${SCENARIO}\n${FOUR}# x\n= four\n${line}`), readScenario);
     expect(row("controlled: Si")).toThrow(/controlled: Si changes nothing/);
+    expect(row("slot1: Si")).toThrow(/slot1: Si changes nothing/);
     expect(row("build: Si.level=90")).toThrow(/build: Si\.level=90 changes nothing/);
   });
 
@@ -90,6 +91,7 @@ describe("a list in the short notation", () => {
     expect(copy("controlled: Si", "-1 Si.c")).toThrow(/^line 9, case y: takes x's list alone, not its controlled: Si: /);
     expect(copy("without: Si\nbuild: Rossi.weapon.id=a", "-1 Si.c")).toThrow(/not its without: Si, build: Rossi\.weapon\.id=a: /);
     expect(copy("build: Rossi.level=1", "build: Rossi.potential=1")).toThrow(/not its build: Rossi\.level=1: /);
+    expect(copy("slot1: Rossi", "-1 Si.c")).toThrow(/not its slot1: Rossi: /);
     for (const own of ["controlled: Si", "controlled: Rossi"]) expect(copy("controlled: Si", own, "-1 Si.c")).not.toThrow();
     expect(copy("build: Rossi.level=1", "build: Rossi.level=2")).not.toThrow();
   });
@@ -129,16 +131,18 @@ describe("a case's fight", () => {
 
   it("is refused with a name nobody of the team or no button has, by its case", () => {
     const row = (line: string) => () => formRow(data, caseOf(`@scenario ${SCENARIO}\n# x\n${line}`), readScenario);
-    for (const wrong of ["c:Rosi > Si.c", "c:Si > Rosi.c", "bf:Si.artful_intnt > Si.b", "sp>=100 > Si.b[Nope]", "controlled: Rosi", "without: Rosi", "build: Rosi.level=1"]) expect(row(wrong), wrong).toThrow(/^line 2, case x: /);
+    for (const wrong of ["c:Rosi > Si.c", "c:Si > Rosi.c", "bf:Si.artful_intnt > Si.b", "sp>=100 > Si.b[Nope]", "controlled: Rosi", "slot1: Rosi", "without: Rosi", "build: Rosi.level=1"]) expect(row(wrong), wrong).toThrow(/^line 2, case x: /);
   });
 
-  it("is on both starts of its scenario, with the operator controlled, the build changed or the slot empty", () => {
+  it("is on both starts of its scenario, with the operator controlled or in slot 1, the build changed or the slot empty", () => {
     const teamOf = (line: string) => formRow(data, caseOf(`@scenario ${SCENARIO}\n# x\n${line}\nc:Si > Si.c`), readScenario);
     const [given, zero] = [readScenario(`${SCENARIO}.scenario.json`), readScenario(`${SCENARIO}-zero.scenario.json`)];
     expect(teamOf("// as it is")).toMatchObject({ scenario: given, alsoScenario: zero });
     const rossi = operatorId(data, "Rossi");
     for (const start of ["scenario", "alsoScenario"] as const) {
       expect(teamOf("controlled: Rossi")[start]?.controlled).toBe(rossi);
+      const first = teamOf("slot1: Rossi")[start];
+      expect([first?.team[0]?.operator, first?.controlled]).toEqual([rossi, given.controlled ?? given.team[0]?.operator]);
       expect(teamOf("build: Rossi.level=1")[start]?.team.find(({ operator }) => operator === rossi)?.level).toBe(1);
       expect(teamOf("without: Rossi")[start]?.team.map(({ operator }) => operator)).toEqual(given.team.map(({ operator }) => operator).filter((operator) => operator !== rossi));
     }

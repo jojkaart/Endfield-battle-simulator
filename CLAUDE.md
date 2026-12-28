@@ -557,7 +557,7 @@ always, the engine's only of the seven the lean core plays in any
 (packages/lean checks.ts ANY_READING), another refused before the first
 fight, by team-ab's `--variant` too: whoever reopens one
 builds it in the core, round 116;
-`--controlled-variant <op>` and `--build-variant <op>.<path>=<v>`: a
+`--controlled-variant <op>`, `--slot1-variant <op>` and `--build-variant <op>.<path>=<v>`: a
 variant of both starts without a file, round 71; lists on different
 teams: `efsim rules <scenario.json>:<rules.json>
 <scenario.json>:<rules.json>…`, each on its own scenario and that from
@@ -569,9 +569,9 @@ each, two more for whoever is within 10% of the operator as they are, round 133;
 owner's operators and builds in examples/roster.json, whose `confirmed` names the
 weapons and gear the owner named: any other is ours, never "the owner's"; every weapon there is one
 the owner has (examples/owned-weapons.json) and nobody else's of the roster, and `notPlayed` names whom the owner doesn't
-play, whom `slot` leaves out; round 158; a changed build
-changed there or in the file it names, then wherever tests/examples.test.ts
-finds an older copy, its `OTHER_GEAR` the reasons for another; a gap under 5% for the casual player, 10% for any other, is "can't
+play, whom `slot` leaves out; round 158; a changed weapon or
+gear: `node scripts/roster.ts set <operator> weapon=<weapon>`, there and in every copy;
+an old sweep with the builds of today: `efsim slot --go-on <folder>`; a gap under 5% for the casual player, 10% for any other, is "can't
 tell", and so between two teams' searched lists: docs/design/rules.md "How much of it is luck"; round 141); many forms of a list: `efsim rules <scenario>
 --forms <file>` (docs/design/rules.md "Many lists in one file": a line
 a rule, a form another one with a rule changed; round 130); `--json`: the

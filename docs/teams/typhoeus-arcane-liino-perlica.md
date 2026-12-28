@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 1abc74a5; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=8c5cb4b90d builds=eadeb28269 player=b4c416fd1a kits=7d44f96dc5 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 568ad0b7; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=fd19b4ae8f builds=8fbe5dff6e player=b4c416fd1a kits=fa9c13b875 core=62018dcb15 -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
 **In short** (round 151, 2026-12-27; the lists are round 144's and before, searched again). For a casual player
@@ -309,7 +309,8 @@ player with the casual list, both starts, 128 seeds from 400001: Arcane −26.7%
 (Perlica was at −73% until round 129, which put her attack chain right.) The list
 isn't made for Liino controlled: Typhoeus then has arrows left and never gets to the
 ultimate. Asked again in round 158 with a list searched for each, starting from nothing (`efsim rules --guided --settle`): the
-others end 32 to 41% behind a list found in the same way for Typhoeus, and 44 to 53% at 0.3 s. Who stands in slot 1 changes nothing.
+others end 32 to 41% behind a list found in the same way for Typhoeus, and 44 to 53% at 0.3 s. Who stands in slot 1 changes nothing (casual:
+Arcane +0.1% ± 0.1<!--casual.arcane-slot1/casual casual-->, Liino 0.0% ± 0.0<!--casual.liino-slot1/casual casual-->, Perlica 0.0% ± 0.1<!--casual.perlica-slot1/casual casual-->).
 The lists of round 118 for each of them are in [examples/variants/controlled](../../examples/variants/controlled/), for the
 comparison, not to play: they fail the example checks (Typhoeus's combo ends
 the hovering of her own ultimate).

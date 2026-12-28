@@ -16,6 +16,7 @@ import { loadGameData } from "@efsim/data";
 import { EngineError, FPS, simulate, type Build, type LandedHit } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRoster } from "../packages/cli/src/slot.ts";
+import { OTHER_GEAR, otherGear, rosterTeams } from "../scripts/roster.ts";
 import { Snapshot, UPDATING } from "./snapshot.ts";
 
 /** Round 127 (theme 20): the narrow update, named by the failure itself; three rounds had found it by reading the code. */
@@ -90,26 +91,10 @@ describe("example scenarios against their snapshot (a regression baseline, not v
   });
 });
 
-/**
- * Gear in a team's scenario that isn't the roster's, and why that is right: every other difference is a copy a correction
- * missed (round 126: "every 5-star weapon at full dupes" was 13 scenario files). The other scenarios of examples/, those
- * without a rule list, show a kit and take whatever build shows it.
- */
-const OTHER_GEAR: readonly { readonly teams: RegExp; readonly operators: readonly string[]; readonly why: string }[] = [
-  { teams: /^si-mimino-rossi-endmin(-zero)?$/, operators: ["Si", "Mimino", "Rossi", "Endministrator"], why: "placeholders the owner asked for (2026-12-19); -owner-gear has theirs" },
-  { teams: /-new-gear/, operators: ["Si", "Rossi"], why: "what to farm next (docs/teams/si-mimino-rossi-akekuri.md)" },
-  { teams: /^ink-melt/, operators: ["Si"], why: "efsim gear's pick for a team the owner doesn't play (docs/teams/ink-melt.md)" },
-  { teams: /^typhoeus-arcane-int/, operators: ["Arcane"], why: "the logs' loadout for INT mode, which is what this variant asks" },
-];
-
+// scripts/roster.ts says which scenarios those are, and writes them all at once.
 describe("the owner's builds, one for each operator (examples/roster.json)", () => {
   const roster = readRoster(data, join(dir, "roster.json"));
-  const variants = join(dir, "variants");
-  const teams = [
-    ...files.filter((f) => existsSync(join(dir, f.replace(/(-zero)?\.scenario\.json$/, ".rules.json")))).map((f) => join(dir, f)),
-    ...readdirSync(variants).filter((f) => f.endsWith(".scenario.json")).map((f) => join(variants, f)),
-  ];
-  const builds = teams.flatMap((file) => readScenario(file).team.map((build) => ({ team: basename(file, ".scenario.json"), name: data.operators[build.operator]?.name ?? build.operator, build, own: roster.get(build.operator)?.build })));
+  const builds = rosterTeams().flatMap((file) => readScenario(file).team.map((build) => ({ team: basename(file, ".scenario.json"), name: data.operators[build.operator]?.name ?? build.operator, build, own: roster.get(build.operator)?.build })));
   const worn = ({ gear }: Build) => JSON.stringify([...(gear ?? [])].map((piece) => JSON.stringify(piece)).sort());
 
   it("has everyone who plays in a team, with the same level, skills, potential and weapon in every one", () => {
@@ -118,7 +103,7 @@ describe("the owner's builds, one for each operator (examples/roster.json)", () 
 
   it("wears the same gear in every team, or OTHER_GEAR says why not", () => {
     const differing = builds.filter(({ build, own }) => own !== undefined && worn(build) !== worn(own));
-    const reasonsFor = ({ team, name }: { team: string; name: string }) => OTHER_GEAR.filter(({ teams: these, operators }) => these.test(team) && operators.includes(name));
+    const reasonsFor = ({ team, name }: { team: string; name: string }) => otherGear(team, name);
     expect(differing.filter((one) => reasonsFor(one).length !== 1).map(({ team, name }) => `${name} in ${team}`), "one reason in OTHER_GEAR, or the roster's gear").toEqual([]);
     // One reason is one build: a copy of it that a correction missed shows here.
     for (const reason of OTHER_GEAR) {

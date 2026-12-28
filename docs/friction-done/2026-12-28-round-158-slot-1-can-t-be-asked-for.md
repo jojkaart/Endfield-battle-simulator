@@ -60,3 +60,9 @@ roster's `notPlayed`), 3 in d8d33b59 (tests/slot-run.test.ts).
 - `with-lock --each --at HEAD`: the code could be mended (3542caf8) while the searches went on at the old one.
 - `team-pages` lists the numbers whose words may no longer fit: Pogranichnik's change of sign was found by it.
 - tests/examples.test.ts on the roster: no scenario kept an old weapon.
+
+## Outcome (round 160)
+
+- 1 (Nothing plays a list with somebody else in slot 1): done (568ad0b7, 6832f163): `--slot1-variant`, `slot1:` in a `.forms` case, and one function (rules.ts `putInSlot1`) that settle.ts uses too. The five pages' sentences are cases; one was wrong: beside Typhoeus Kay in slot 1 costs 5.1% for the casual player, by the order of combos lit together.
+- 2 (Half of what `--settle` searches is slot 1, and it turned no answer): measured, no code (1fd7f799): all 45 searches against the first list's loss with the same operator in slot 1. Pairs a search shows close lose up to 16.4% with it, pairs far behind from 13.7%, so no bound tells them apart; from 17% it would save 6 of the 45, all in Ink Melt (rules.md "Who is controlled, and who is in slot 1").
+- 3 (Changing one operator's weapon is an edit of up to a dozen files by hand): done (ec524f9c): `node scripts/roster.ts set <operator> weapon=<weapon> gear.<n>=<piece>`. No `:<levels>`: a test holds the levels to what the owner has, so they come from examples/owned-weapons.json. Ardelia's weapon and Si's armour set away and back left the tree unchanged.

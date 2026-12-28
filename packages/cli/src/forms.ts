@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { zeroCompanion } from "./companion.ts";
 import { PLAYER_NAMES } from "./player.ts";
-import { buildVariant, checkedRuleList, controlledVariant, readRuleList, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
+import { buildVariant, checkedRuleList, controlledVariant, readRuleList, slot1Variant, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
 import { inSlot } from "./slot.ts";
 
 export interface Seeds {
@@ -26,6 +26,7 @@ export interface Form {
   /** Its scenario without `.scenario.json`; none: the one the command names. */
   readonly scenario?: string;
   readonly controlled?: string;
+  readonly slot1?: string;
   /** The operator whose slot is empty. */
   readonly without?: string;
   /** Changed fields of the builds, as `rules --build-variant` takes them. */
@@ -167,7 +168,7 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
     if (rules.length > 0 || form.list.opener.length > 0) throw new Error("the list a case starts from stands above its other lines");
     form.list = { ...list, rules: [...list.rules] };
   };
-  const [, key, value = ""] = /^(=|file:|opener:|controlled:|without:|build:)(?:\s+(.*))?$/.exec(line) ?? [];
+  const [, key, value = ""] = /^(=|file:|opener:|controlled:|slot1:|without:|build:)(?:\s+(.*))?$/.exec(line) ?? [];
   if (key && key !== "opener:" && !value) throw new Error(`${key} what?`);
   if (key === "=") {
     take(find(value).list);
@@ -177,6 +178,7 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
     form.file = value;
   } else if (key === "opener:") form.list = { ...form.list, opener: presses(value) };
   else if (key === "controlled:") form.controlled = value;
+  else if (key === "slot1:") form.slot1 = value;
   else if (key === "without:") form.without = value;
   else if (key === "build:") form.builds = [...form.builds, value];
   else {
@@ -194,8 +196,8 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
 }
 
 /** What a case sets about the fight beside its list, by what each line sets. */
-const settings = ({ controlled, without, builds }: Form): Map<string, string> =>
-  new Map([...(controlled ? [["controlled:", controlled] as const] : []), ...(without ? [["without:", without] as const] : []), ...builds.map((build) => [`build: ${build.split("=")[0]}`, build.slice(build.indexOf("=") + 1)] as const)]);
+const settings = ({ controlled, slot1, without, builds }: Form): Map<string, string> =>
+  new Map([...(controlled ? [["controlled:", controlled] as const] : []), ...(slot1 ? [["slot1:", slot1] as const] : []), ...(without ? [["without:", without] as const] : []), ...builds.map((build) => [`build: ${build.split("=")[0]}`, build.slice(build.indexOf("=") + 1)] as const)]);
 
 /** What of a case one that copies its list doesn't say itself: it would be played against the other in another fight. */
 const leftBehind = (base: Form, copy: Form): string[] => {
@@ -235,7 +237,7 @@ export function parseForms(text: string): Form[] {
       throw new Error(`line ${i + 1}${inCase}, ${line}: ${(error as Error).message}`, { cause: error });
     }
   });
-  const plays = ({ list, scenario, controlled, without, builds }: Form) => JSON.stringify([list, scenario, controlled, without, builds]);
+  const plays = ({ list, scenario, controlled, slot1, without, builds }: Form) => JSON.stringify([list, scenario, controlled, slot1, without, builds]);
   for (const form of forms) {
     const base = forms.find(({ name }) => name === form.copyOf);
     if (base && plays(base) === plays(form)) throw new Error(`${form.at}: plays what ${base.name} plays`);
@@ -286,6 +288,7 @@ function rowOf(data: GameData, form: Form, read: (file: string) => TimelineScena
     starts = now;
   };
   if (form.controlled) change(controlledVariant(data, starts.scenario, starts.alsoScenario, form.controlled), `controlled: ${form.controlled}`);
+  if (form.slot1) change(slot1Variant(data, starts.scenario, starts.alsoScenario, form.slot1), `slot1: ${form.slot1}`);
   for (const build of form.builds) change(buildVariant(data, starts.scenario, starts.alsoScenario, build), `build: ${build}`);
   const { scenario, alsoScenario } = starts;
   const list = resolveRuleList(data, scenario.team.map(({ operator }) => operator), form.list);

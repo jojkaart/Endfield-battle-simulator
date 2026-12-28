@@ -60,3 +60,8 @@ worktree-agent-adbfdd80505960806, merged at 3e63665f. Two points, the most costl
   one number.
 - `gear-loop --in <scenario>:<rules>` answered "does the piece help in the other team" in the same run.
 - The .forms cases: what to farm in four teams was a file of lines, first tried in scratch/, then the page's own.
+
+## Outcome (round 160)
+
+- 1 (A search holds the controlled operator and slot 1, and asking about them afterwards, with the list it found, says too little): done by round 158 (5779c985, 0e864a95): `efsim rules --guided --settle` (settle.ts), 4 to 10 quick searches and then the whole one, asked for six teams.
+- 2 (A changed example list runs 84 test files again that read other examples): done by round 158 (a7df08d4, 45dd4caa): an example named whole counts as that file and those it names, and `exampleTeams` and `exampleLists` have a module of their own.

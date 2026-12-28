@@ -113,6 +113,25 @@ controlled: Mimino
 # mimino-fast.rossi-controlled
 = mimino-fast
 controlled: Rossi
+// Another in slot 1
+# mimino.mimino-slot1
+= mimino
+slot1: Mimino
+# mimino.rossi-slot1
+= mimino
+slot1: Rossi
+# mimino.akekuri-slot1
+= mimino
+slot1: Akekuri
+# mimino-fast.mimino-slot1
+= mimino-fast
+slot1: Mimino
+# mimino-fast.rossi-slot1
+= mimino-fast
+slot1: Rossi
+# mimino-fast.akekuri-slot1
+= mimino-fast
+slot1: Akekuri
 
 // Beside Gilberta
 @scenario examples/variants/si-gilberta-rossi-akekuri
@@ -241,6 +260,25 @@ controlled: Gilberta
 # gilberta-fast.rossi-controlled
 = gilberta-fast
 controlled: Rossi
+// Another in slot 1
+# gilberta.gilberta-slot1
+= gilberta
+slot1: Gilberta
+# gilberta.rossi-slot1
+= gilberta
+slot1: Rossi
+# gilberta.akekuri-slot1
+= gilberta
+slot1: Akekuri
+# gilberta-fast.gilberta-slot1
+= gilberta-fast
+slot1: Gilberta
+# gilberta-fast.rossi-slot1
+= gilberta-fast
+slot1: Rossi
+# gilberta-fast.akekuri-slot1
+= gilberta-fast
+slot1: Akekuri
 
 // In the gear to farm
 @scenario examples/variants/si-mimino-rossi-akekuri-new-gear

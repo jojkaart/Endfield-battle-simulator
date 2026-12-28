@@ -135,6 +135,16 @@ controlled: Liino
 # casual.perlica-controlled
 = casual
 controlled: Perlica
+// Another in slot 1
+# casual.arcane-slot1
+= casual
+slot1: Arcane
+# casual.liino-slot1
+= casual
+slot1: Liino
+# casual.perlica-slot1
+= casual
+slot1: Perlica
 
 // Other teams
 @scenario examples/typhoeus-arcane-liino-kay
