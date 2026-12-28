@@ -5,7 +5,7 @@ worktree-agent-a6c6881eb6dddf520, merged at 695c50cc. One point.
 
 ## 1. A new case on a page plays the whole page again once any file of the CLI has changed
 
-- **What happened:** I added 31 plays to five pages: 85 s of fights. The fill took 53 minutes beside two other jobs: it played 495 others
+- **What happened:** I added 31 plays to five pages: 85 s of fights. The fill took 49 minutes beside two other jobs: it played 495 others
   too, 2,810 s, whose numbers `team-pages --check` had called today's before my edit. My change was an option of `efsim rules` and a
   function that reorders a team; no list, build, kit, player or core was another. While it ran, the pages, examples/ and
   the roster trial had to wait, or go into a copy.
