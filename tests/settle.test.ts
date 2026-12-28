@@ -121,6 +121,8 @@ describe("efsim rules --guided --settle", () => {
         expect(new Map(written[i]?.team.map((build) => [build.operator, build]))).toEqual(new Map(given.team.map((build) => [build.operator, build])));
       }
       expect(existsSync(join(dir, "team.rules.json"))).toBe(true);
+      // All lists are worth the same here, so the first start goes on: what was found for the pair, not a simple list afresh.
+      expect(report).toContain("(from the list its quick search found)");
       const last = played.mock.calls.at(-1)?.[0] as Fight;
       expect([controlledOf(last), slot1Of(last)]).toEqual(["Rossi", "Akekuri"]);
     } finally {

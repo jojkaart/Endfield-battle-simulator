@@ -1205,7 +1205,8 @@ round 154 had published one of them, 8 to 10% behind. So a new team starts with
 (cli settle.ts), which has a quick search (one round, from the simple lists) for each operator controlled in the
 given order of the team, then for each other in slot 1 with the best of those, or the best two where the second is
 within the margin of the next section. The lists found are paired on seeds from 3001, `<name>.scenario.json` and its `-zero`
-are written for the pair that deals most, and the whole search is for that one. Those within the margin
+are written for the pair that deals most, and the whole search is for that one, from the list found for it and the
+simple ones. With `--rounds 0` it stops there, that list written. Those within the margin
 are named: a quick search can't tell them from it.
 
 - **4 to 10 quick searches**, 2 to 4 minutes each for the casual player: an operator is asked for in slot 1 only

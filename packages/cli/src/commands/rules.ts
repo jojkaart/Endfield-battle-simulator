@@ -377,7 +377,7 @@ export default command({
       const title = `Guided rule search: ${fight.team.map(({ operator }) => data().operators[operator]?.name ?? operator).join(", ")}${settled ? ` (${settled.words})` : ""}`;
       const simple = () => {
         const runs = new SearchRuns(data(), playSettings(data(), fight, playOptionsOf(options)).settings);
-        return simpleStarts(data(), runs, fights, ...lucks);
+        return [...(settled ? [{ file: "the list its quick search found", list: settled.list }] : []), ...simpleStarts(data(), runs, fights, ...lucks)];
       };
       const from = files.length > 0 ? files.flatMap((one) => lucks.map((luck) => ({ file: values.luck === undefined ? one : `${one}, luck ${luck}`, list: readRuleList(one), luck }))) : simple();
       const { file, g, compared } = searchFromEach(data(), fight, from, asked, lucks.length > 1);

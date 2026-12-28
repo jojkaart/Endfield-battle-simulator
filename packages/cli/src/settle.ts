@@ -26,6 +26,8 @@ export interface Settled {
   /** The case to go on with, in words, and its fights in the order of the given ones. */
   readonly words: string;
   readonly fights: readonly TimelineScenario[];
+  /** What its quick search found: the search that goes on begins with it too. */
+  readonly list: ResolvedRuleList;
   readonly report: string;
 }
 
@@ -100,6 +102,7 @@ export function settle(data: GameData, fights: readonly TimelineScenario[], opti
   return {
     words: chosen.file,
     fights: chosen.fights,
+    list: chosen.list,
     report: [
       "Who is controlled, and who is in slot 1, by a quick search from the simple lists each.",
       ...formatComparison(compared),
