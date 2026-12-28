@@ -42,6 +42,9 @@ both accessories' Intellect line at 0).
 | 3 | Liino | Bedazzling Night Debut | LYNX Gauntlets T1, LYNX Slab ×2; Eternal Xiranite Light Armor | `efsim gear` (the Perlica team's page) |
 | 4 | Kay | Sweet Deal | Frontiers Armor T1, Frontiers Compressed Slab ×2; Grizzled Edge Gauntlets T1 | a placeholder: `efsim gear --rules` (2026-11-28, +3.55% ± 0.70 over the logs' common Frontiers HVY + Hot Work Power Bank loadout) |
 
+Detonation Unit (9/9/9) would give this team about 6% more for a casual player and 4% at 0.3 s; Arcane keeps Solemn Phalanx,
+for one build in every team is worth more than switching weapons by hand.
+
 ### Gear: what to farm next
 
 Asked of `efsim gear-loop` for the casual player in round 144: every operator's gear
@@ -430,8 +433,10 @@ starts, 128 seeds from 400001: Arcane −17.8% ± 0.4<!--casual.arcane-controlle
 −50.1% ± 0.4<!--casual.liino-controlled/casual casual-->. If you'd rather play someone else, Arcane costs least, with the
 same list.
 
+Asked again in round 158 with a list searched for each, starting from nothing (`efsim rules --guided --settle`): the others
+end 24 to 36% behind a list found in the same way for Typhoeus, and 18 to 25% at 0.3 s. Who stands in slot 1 changes nothing.
+
 Lists searched for each of them in round 118, before the rule, are in
-[examples/variants/controlled](../../examples/variants/controlled/). They are no
-better any more for Arcane and Kay (round 126); Liino got −31.3% ± 0.4 with hers. They
+[examples/variants/controlled](../../examples/variants/controlled/). They
 fail the example checks (Typhoeus's combo ends the hovering of her own ultimate), so
 they are kept apart from the lists to play.

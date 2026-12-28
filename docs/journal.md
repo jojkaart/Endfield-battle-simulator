@@ -4,9 +4,54 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 518 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 519 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-28: Round 158: who to control and who stands in slot 1 is asked first, and the roster wears what the owner has
+
+**Goal:** round 156's two friction points (three teams had been searched for hours with the wrong operator controlled), then the
+same question for the owner's teams; and builds by the owner's list of weapons. No engine or kit change, no log moves.
+
+**Tools**
+
+- `efsim rules <scenario> --guided --settle` (cli settle.ts; [rules.md](design/rules.md#who-is-controlled-and-who-is-in-slot-1-round-158)):
+  4 to 10 quick searches say who to control and who to put in slot 1, then the whole search is for that pair. Used on six teams it had
+  one flaw, fixed: the search after it began again from the simple lists, so `--rounds 0` wrote a list up to a quarter
+  behind the one its table showed.
+- An example named whole counts in the tests' keys as that file, those it names and its `-zero` companion (test-inputs.ts `foldersOf`):
+  a list of one example changed runs a fraction of the log suite's files again (`exampleTeams` in a module of its own for that).
+- `efsim slot` leaves out whom the roster says the owner doesn't play; asked for with `--with`, they are still searched.
+
+**The roster by [the owner's weapons](../examples/owned-weapons.json)**: one build an operator in every team, every weapon owned and
+nobody's twice, which a test holds. For those whose weapon the owner never named, every owned one was tried in the lists of round
+157's sweeps. Ardelia has Dreams of the Starry Beach at 9/9/5 (+1.1% for Ink Melt), Xaihi, Chen Qianyu, Avywenna, Arclight and
+Fluorite 1 to 3% more with another, Ember one that is owned. No row of a slot table comes past the margin with that.
+
+**Who to control, who in slot 1: no page's recommendation turns.** Gains against the page's own list, fresh seeds:
+
+| Team | Best other pair | Casual | At 0.3 s |
+|---|---|---|---|
+| Typhoeus, Arcane, Liino, Kay | nobody near Typhoeus; slot 1 changes nothing | −24% | −18% |
+| Typhoeus, Arcane, Liino, Perlica | the same | −32% | −44% |
+| Si, Gilberta, Rossi, Akekuri | Akekuri controlled, a whole search | −4.7% ± 0.6 | −5.4% ± 0.3 |
+| Si, Mimino, Rossi, Akekuri | Akekuri controlled and in slot 1, a whole search | −2.7% ± 0.6 | −3.7% ± 0.2 |
+| Laevatain, Si, Arcane, Ardelia | Si controlled, two whole searches | −0.7% ± 0.5 | +1.7% ± 0.4, much more to watch |
+| Estella, Si, Akekuri, Arcane | Si controlled, as the page had it; Akekuri in slot 1 is the best | +7.7% ± 0.2 | +2.3% ± 0.1 |
+
+(The two Typhoeus rows: quick searches against a quick one for the page's pair; Estella's: the page's list with Si controlled.)
+So the pages say who else can be controlled, and Ink Melt's opens with **Arcane in Wulfgard's place**, whom the owner doesn't play.
+Laevatain has to be in slot 1 there: anyone else costs 8 to 23%.
+
+**Decided:** no weapon twice in the whole roster rather than in no team: simpler to check, and any two operators fit together. That
+leaves Xaihi 3 points short of Stanza of Memorials, which is Perlica's. Pogranichnik, whom the owner doesn't play, loses 7% beside
+Akekuri without a second Thermite Cutter.
+
+**Dropped:** lists for Si controlled in Ink Melt (level, more to watch); Detonation Unit for Arcane (better in these teams, but the
+owner keeps one weapon in all of them); a sweep for the changed weapons (they gain less than their rows are behind).
+
+**For next time:** a finished list played on all sixteen pairs (48 seeds, a minute) already shows that nobody else in slot 1 comes near,
+which quick searches take 20 to 40 minutes a player for. Who to control it can't say: it was made for one of them.
 
 ## 2026-12-28: Round 157: searches for whoever a sweep left 10 to 20% behind, and four friction points
 
@@ -343,70 +388,3 @@ nothing).
 behind what a teammate's trigger set off, on Combustion's last tick when something is applied to the enemy earlier on its
 frame, and on a reaction whose own hit empties the Stagger bar. No kit comes to the first two, and of ours only Antal's
 combo could come near the third.
-
-## 2026-12-27: Round 149: Rossi's lock after her battle skill is right; no combo on the frames a tag forbids it
-
-**Goal:** does our kit hold Rossi too long after her battle skill, so that she loses time in every simulation?
-
-**Answer:** no. In the 19 development fights with her, her own next basic attack after the skill's jump (its lock ends at
-frame 272) comes
-
-| Rossi | Cases | On frame |
-|---|---|---|
-| controlled by the player | 12 | 239, 242, 248, 254, 256, 259, 260, 268, then 280, 287, 292, 302 |
-| played by the game | 7 | 245, then 301, 303, 316, 332, 340, 494 |
-
-A lock too long would show as a pile on one frame, and nothing before it. Here nine lie spread over 30 frames, all after
-her wolves have left at 230, and where the game plays her she waits for 272 and some 30 frames more, as Arcane does after
-her battle skill. The placement isn't it either: her charge and her wolves sit where the kit has them. What fits is a dash
-or a jump, which no log records and the data allows here. Laevatain's combo looks the same. Her combos and ultimates outrank the
-skill and wait for no lock. More: [open problems](open-problems.md) "Time gates" 3.
-
-**Done:**
-
-- `zmdlogs gates` read a jump and the end of the path without it, and put 14 of 1532 locks before their own cast
-  (`plannedAction`, views only). Fixed; a lock before its cast is an error now.
-- Reading her skill showed the opposite error: the game forbids a combo skill on some frames (its query
-  DisableCastComboSkill), and neither engine did. Rossi's combo, lit by her battle skill's own Lift, cut the skill before
-  its wolves left; Typhoeus put a floating combo after her fifth attack in the air and stayed up longer. The rule is in both engines
-  ([timeline.md](design/timeline.md)); no log's verdict moves. Two of Zhuang Fangyi's logged combos lie inside such
-  frames: placed too early, since her skill's strikes, which leave it later, all land. For Rossi the rule rests on the data
-  (two chances in the logs, both fit).
-- After a review: Typhoeus's fifth attack forbids her combo only while she is controlled (the tag stands behind that
-  check); a tag or a query the compiler can't read fails the load by name; and she can't cast her battle skill in the air
-  any more (the query DisableNormalSkill, which her hover's buff carries; no take-off after any of 363 logged attacks in
-  the air). In-game test 141 is closed with it.
-- scripts/probes/timing/after-skill.ts: what comes next after any skill, and on which frame.
-
-**What it costs the teams** (`node scripts/team-ab.ts --base 91fac514 --list all`, 64 fights, % ± standard error; the
-lists were searched without the rule):
-
-| List | As fast as can be | As the logs' players | Casual |
-|---|---|---|---|
-| Estella, Ink Melt | 0 | 0 | 0 |
-| Si, Mimino, Rossi, Akekuri | +0.1 ± 0.4 | −1.9 ± 1.0 | −1.8 ± 1.2 |
-| Si, Arcane, Rossi, Akekuri | +1.2 ± 0.5 | +1.1 ± 1.1 | −0.4 ± 0.9 |
-| the same, precise | −0.1 ± 0.4 | −2.1 ± 0.9 | −1.1 ± 0.8 |
-| the same, precise and stronger | +0.9 ± 0.9 | −0.5 ± 1.3 | −1.9 ± 1.1 |
-| Si, Gilberta, Rossi, Akekuri | −1.2 ± 0.7 | +0.6 ± 0.9 | −1.0 ± 0.9 |
-| the same, stronger | −1.1 ± 0.4 | −1.2 ± 0.9 | −2.2 ± 1.0 |
-| the same, precise | −0.3 ± 0.5 | −1.7 ± 1.2 | +0.3 ± 1.3 |
-| the same, precise and stronger | −3.3 ± 0.8 | −1.6 ± 1.1 | −1.1 ± 1.3 |
-| Typhoeus, Arcane, Liino, Kay (fast) | −0.8 ± 0.3 | −1.8 ± 0.6 | −1.7 ± 0.8 |
-| the same, casual | +0.2 ± 0.2 | −0.5 ± 0.2 | −0.5 ± 0.7 |
-| the same, casual and stronger | 0.0 ± 0.1 | −0.4 ± 0.5 | −0.5 ± 0.4 |
-| Typhoeus, Arcane, Liino, Perlica (fast) | −1.3 ± 0.4 | −3.4 ± 0.9 | −3.0 ± 0.8 |
-| the same, casual | −1.4 ± 0.4 | −0.7 ± 0.6 | −2.2 ± 0.7 |
-| the same, casual and stronger | −1.2 ± 0.5 | −2.1 ± 1.0 | −0.7 ± 0.7 |
-
-No page's recommendation turns. Closest: beside Gilberta the stronger list for fast reactions now leads the plain one by
-2.6% where it led by 5.8%, for half as much complexity again; and Perlica's stronger casual list leads her plain one by
-1.7%, under the 2.8% its complexity asks. Both are worth a new search.
-
-**Decisions:** four more buffs and entities carry the battle skill's tag (Bounda's, Last Rite's, two of Zhuang Fangyi's):
-left as a known model error in [open problems](open-problems.md), since none is in an example team. The first version of
-this entry took Typhoeus's battle skill for a way out of the air and the query for unusable; no log and nothing in the data
-has her cast it there. The recorded rotation of typhoeus-gilberta lost 9%: its
-floating combo after the fifth attack was such a one.
-
-**Limits:** that a player dashes out of Rossi's skill is inferred, never seen.

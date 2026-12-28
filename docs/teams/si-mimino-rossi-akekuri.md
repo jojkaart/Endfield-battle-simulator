@@ -492,7 +492,7 @@ The precise player reacts to everything in about 0.3 s; the casual player
 
 ## Who to control
 
-**Si.** Both starts, 128 seeds from 400001, each with Si's list:
+**Si, or Akekuri if you like that better.** Both starts, 128 seeds from 400001, each with Si's list:
 
 | Controlled | Gilberta, casual | Gilberta, fast | Mimino, casual | Mimino, fast |
 |---|---|---|---|---|
@@ -504,8 +504,11 @@ The precise player reacts to everything in about 0.3 s; the casual player
 So for a casual player Akekuri or Rossi costs little beside Mimino, Akekuri or Gilberta about 5%
 beside Gilberta: take whichever feels better. The fast lists are made for Si controlled.
 
-Lists searched for the others in round 118, before the rule, brought Akekuri to −2.8%
-and Rossi to −11.2% beside Gilberta (casual); they are in
+**With lists searched for Akekuri** (round 158, for the best place Akekuri had in quick searches of every operator controlled
+and in slot 1, `efsim rules --guided --settle`) Si's lists still deal more, by less than can be told: beside Gilberta 4.7% ± 0.6 for a casual player
+and 5.4% ± 0.3 at 0.3 s, beside Mimino 2.7% ± 0.6 and 3.7% ± 0.2. **Nobody else in slot 1 deals more than can be told either**, so Si stays there.
+
+A list searched for Rossi in round 118 ended at −11.2% beside Gilberta (casual); it and the others of that round are in
 [examples/variants/controlled](../../examples/variants/controlled/) for the comparison,
 not to play.
 

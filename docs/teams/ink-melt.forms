@@ -140,6 +140,14 @@ build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
 build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
 build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
 
+// Si controlled
+# arcane.si-controlled
+= arcane
+controlled: Si
+# arcane-fast.si-controlled
+= arcane-fast
+controlled: Si
+
 @scenario examples/variants/ink-melt-akekuri
 @seeds 512 from 400001
 @seeds 128 from 400001 for 0.1 0.2 0.45 0.6

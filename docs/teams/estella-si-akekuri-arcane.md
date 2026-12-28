@@ -135,6 +135,8 @@ Both starts, against Estella controlled:
 The controlled operator's whole basic chain lands: Si's is worth about 7,400 DPS more in
 your hands, Estella's about 4,600. Both lists were searched again with Si controlled and stayed as
 they are (round 154). Everything else on this page has Estella controlled, as the owner plays her.
+Akekuri in slot 1, the owner's choice, is the best there is: with the lists above anyone else there costs 4 to 25%, and with
+lists searched for each nobody does better either (round 158, `efsim rules --guided --settle`).
 
 ## Who fits the slots
 

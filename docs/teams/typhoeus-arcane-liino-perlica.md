@@ -308,9 +308,9 @@ player with the casual list, both starts, 128 seeds from 400001: Arcane −26.7%
 
 (Perlica was at −73% until round 129, which put her attack chain right.) The list
 isn't made for Liino controlled: Typhoeus then has arrows left and never gets to the
-ultimate. A list searched for her in round 118 brings her to −36%; those of that round
-for Arcane and Perlica no longer help (−27% and −28%; all three played again in round
-130). They are in [examples/variants/controlled](../../examples/variants/controlled/), for the
+ultimate. Asked again in round 158 with a list searched for each, starting from nothing (`efsim rules --guided --settle`): the
+others end 32 to 41% behind a list found in the same way for Typhoeus, and 44 to 53% at 0.3 s. Who stands in slot 1 changes nothing.
+The lists of round 118 for each of them are in [examples/variants/controlled](../../examples/variants/controlled/), for the
 comparison, not to play: they fail the example checks (Typhoeus's combo ends
 the hovering of her own ultimate).
 

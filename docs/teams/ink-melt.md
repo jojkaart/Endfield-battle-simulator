@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 7fb61759; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=4a1ec220fd builds=58a7e3f0b7 player=40b92d04b7 kits=0dd17ca4e2 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 3542caf8; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=cfae29bb22 builds=083fdd3b5f player=40b92d04b7 kits=4bc124082d core=62018dcb15 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 158, 2026-12-28): **play it with Arcane in Wulfgard's place**
@@ -164,6 +164,12 @@ are left).
 **Arcane's list for a casual player is Wulfgard's with Arcane's presses in place of his**
 (rule 4 with one difference: the ultimate as soon as it is ready, not only when Si's combo
 is lit). Arcane's battle skill is never pressed.
+
+**Who to control with Arcane: Laevatain or Si**, whichever you like better. For a casual player the same list deals about as much with
+either (Si −1.1% ± 0.5<!--arcane.si-controlled/arcane casual-->). At 0.3 s the fast list is made for Laevatain (Si −9.5% ± 0.4<!--arcane-fast.si-controlled/arcane-fast tight-->);
+lists searched for Si end level with it, but ask for more signs to watch, so they aren't kept. **Laevatain has to stand in slot 1**:
+with anyone else there the team deals 8 to 23% less, whatever list and whichever of the two is controlled (round 158, `efsim rules
+--guided --settle`).
 
 **Why Arcane, and only with this build.** Will above Intellect (WILL mode) lets the combo light on any
 Arts Infliction and repeat it: another stack of Heat for Laevatain, who fights with it. The
