@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "estella-si-akekuri-rossi-kit.rules.json with two things more to watch for, for the player with fast reactions (docs/teams/estella.md \"The strongest: with Rossi and Akekuri\"): Estella's ultimate and Rossi's battle skill wait while the enemy is Staggered, the latter only below 150 SP. Round 159 (2026-12-28). The numbers are on the page. The example checks pass.",
+  "description": "estella-si-akekuri-rossi-kit.rules.json with three things more to watch for, for the player with fast reactions (docs/teams/estella.md \"The strongest: with Rossi and Akekuri\"): Rossi's and Si's ultimates go together, and Estella's ultimate and Rossi's battle skill wait while the enemy is Staggered, the latter only below 150 SP. Round 159 (2026-12-28). The numbers are on the page. The example checks pass.",
   "opener": [],
   "rules": [
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},

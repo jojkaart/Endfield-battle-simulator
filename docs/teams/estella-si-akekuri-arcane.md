@@ -12,6 +12,8 @@ Arcane's or Akekuri's slot, or Last Rite in Akekuri's. [Which one to play](#the-
 Rossi and Akekuri, for either player. The first piece [to farm](#what-to-farm) is Estella's Grizzled Edge Gauntlets for
 this team, and Rossi's LYNX Slab for [the others](#what-to-farm-for-the-better-teams).
 
+**Newer (round 159): [a good team for Estella](estella.md)**, with a list for Rossi and Akekuri in which she presses her battle skill and combo too.
+
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
 (full ultimate energy at the start),

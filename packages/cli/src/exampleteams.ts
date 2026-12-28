@@ -22,13 +22,18 @@ export function exampleTeams(root = ROOT): string[] {
     .sort();
 }
 
-/** Every list of examples/ and examples/variants/ with the scenario it is played on; `precise`: for fast reactions alone. */
+/**
+ * Every list of examples/ and examples/variants/ with the scenario it is played on; `precise`: for fast reactions alone. A
+ * variant's scenario is the one with the longest name its own begins with (estella-si-akekuri-rossi-kit-precise: …-rossi's).
+ */
 export function exampleLists(root = ROOT): { readonly rules: string; readonly scenario: string; readonly precise: boolean }[] {
   const [examples, variants] = [join(root, "examples"), join(root, "examples/variants")];
   const teams = exampleTeams(root).map((team) => ({ rules: join(examples, `${team}.rules.json`), scenario: join(examples, `${team}.scenario.json`), precise: false }));
   return [...teams, ...readdirSync(variants).filter((file) => file.endsWith(".rules.json")).sort().map((file) => {
-    const [, team, kind] = /^(.*?)(-casual|-precise)?(?:-stronger)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
-    const dir = existsSync(join(variants, `${team}.scenario.json`)) ? variants : examples;
-    return { rules: join(variants, file), scenario: join(dir, `${team}.scenario.json`), precise: kind === "-precise" };
+    const words = file.slice(0, -".rules.json".length).split("-");
+    const named = words.map((_, i) => words.slice(0, words.length - i).join("-")).flatMap((team) => [variants, examples].map((dir) => join(dir, `${team}.scenario.json`)));
+    const scenario = named.find((path) => existsSync(path));
+    if (scenario === undefined) throw new Error(`${join(variants, file)}: no scenario's name begins it`);
+    return { rules: join(variants, file), scenario, precise: /-precise(-stronger)?\.rules\.json$/.test(file) };
   })];
 }

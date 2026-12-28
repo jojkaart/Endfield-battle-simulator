@@ -73,17 +73,14 @@ file: examples/variants/si-endmin-rossi-akekuri.rules.json
 3 Rossi.c Estella.b: c:Rossi > Rossi.c[Moment of Blazing Shadow: sequence 1] Estella.b
 # no-estella-ult
 = rossi
--8 Estella.u
-# rossi-each
+-9 Estella.u
+# rossi-pair
 = rossi
-6 Rossi.u Si.u: u:Rossi > Rossi.u
-+7 Akekuri.u: u:Si > Si.u
-# rossi-si-first
+6 Rossi.u: u:Rossi & u:Si > Rossi.u Si.u
+-7 Si.u
+# rossi-slashes-150
 = rossi
-6 Rossi.u Si.u: u:Rossi & u:Si > Si.u Rossi.u
-# akekuri-combo-any
-= rossi
-1 Akekuri.c: c:Akekuri > Akekuri.c
+11 Rossi.b: sp>=150 > Rossi.b
 @scenario examples/variants/estella-si-arcane-kay
 # kay-at-4
 = kay
