@@ -48,6 +48,9 @@ main teams' operators all lose, mostly 5 to 30%. What is left:
 
 - Flickers in the Mist for Perlica as the damage dealer, above: against Wild Wanderer, which the owner has, one copy is −1 to +6%, 9/9/9 +4 to +17%.
 - Phantom Pain for a controlled Ember: +8% with one copy, +10% at 9/9/9 (means of four teams, wide).
+- Not Long Heritage for Last Rite (the owner asked): in her two Estella teams, where she is controlled, −16 to −4% with one copy, −13 to −4%
+  at 9/9/9 against Sundered Prince without dupes (casual and fast, 24 seeds). Its Intellect is neither her main attribute (Strength) nor her
+  secondary one (Will), and she gives no Arts Amp, so its team half never starts.
 - Within about 2% on the mean, or in the noise: Junction Point for Xaihi, Glorious Memory for a controlled Arclight, Phantom Pain for Snowshine.
 
 **Kept.** The lists and teams: scripts/probes/planning/found-round-161/ (guided searches as the casual player, Perlica controlled; Chen's
