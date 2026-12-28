@@ -39,7 +39,7 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
 5. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
-6. **The friction backlog**: one report open (round 156's, two points), [two points](friction/2026-12-28-backlog-after-round-157.md) parked.
+6. **The friction backlog**: two reports open (rounds 156 and 157, five points), [two points](friction/2026-12-28-backlog-after-round-157.md) parked.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the
 longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).
