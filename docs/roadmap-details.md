@@ -147,10 +147,12 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   (Wedge, +2%), Arclight (Fortmaker, +2%) and Avywenna (Valiant, +1%). Ember, whose
   Thunderberge the owner doesn't have, does as well with any 5★ one. Perlica, Purrchena and Snowshine had their best. Xaihi would
   have 6% with Stanza of Memorials, which is Perlica's. No 4★ one does better than what they wear (2026-12-28).
-- **Chen Qianyu: Sundering Steel**, no longer Eminent Repute (the owner asked why, 2026-12-28: she can't trigger its third skill,
-  as she has neither Crush nor Breach). It was there for its plain stats alone, 0.7% ahead in those slots, where she does little. In
-  Physical teams with the Endministrator (round 159's simple lists) Sundering Steel is 0.7 to 2.7% ahead of it, as her Lifts trigger it. Only
-  Rossi's Lupine Scarlet is better, by 4 to 9%.
+- **Chen Qianyu: Eminent Repute, the owner's choice** (2026-12-28): the owner would keep it for a supporter, and nobody the owner plays makes
+  better use of it. Crush and Breach alone trigger it: the Endministrator's, who wears Grand Vision, else Lifeng's, Da Pan's, Pogranichnik's
+  and Mi Fu's. On her only its plain stats count (+20% ATK, +43% Physical DMG). In four Physical teams with the Endministrator (round 159's
+  simple lists, the team's damage) Sundering Steel, whose bonus her Lifts trigger, is 1 to 3% ahead of it in three and level beside Rossi;
+  Rapid Ascent is 1 to 3% behind in all four, with her skills not kept for the Stagger, which it wants. Only Rossi's Lupine Scarlet
+  is clearly better, by 4 to 9% on Sundering Steel.
   **A comparison of weapons in teams that don't use the operator says little: look at whether the weapon's skill can trigger at all.**
 
 ### The loop
