@@ -95,8 +95,9 @@ says how long it takes.
   that a page recommends. Of the Perlica team's only the eleven who came nearest beside Kay were tried.
 - **Two at once** was tried beside Estella and Si alone: Rossi and Last Rite, each better than whoever they replace, are worse
   together (round 156: both want the same SP). Typhoeus's teams and Mimino's are open.
-- **Last Rite's best team**: controlled, with Arcane in slot 1, the team of Arcane, Last Rite, Si and Estella deals
-  most for a casual player (round 156). Estella does 5% of it, so who belongs in Estella's place is open.
+- **Last Rite's best team**: controlled, with Arcane in slot 1 (round 156). The owner's Sundered Prince (2026-12-28) puts it
+  8% behind Rossi and Akekuri. Estella does 6% of it, so who belongs in Estella's place is open; the slot tables of the Estella,
+  Ink Melt, Si and Typhoeus pages have Last Rite with Khravengger, which flatters the row, most with Last Rite controlled.
 - **A row over 10% behind gets no search from simple lists**, and that hides some: beside Typhoeus one by hand
   brought Si 4 to 5% more for the casual player and 8 to 9% at 0.3 s in Kay's slot and Arcane's, and there Si now can't
   be told from Arcane (round 153); Gilberta, Rossi and Ardelia got 2% at most. A row 10 to 20% behind that matters is worth
