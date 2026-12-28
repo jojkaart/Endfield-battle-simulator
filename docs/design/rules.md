@@ -696,7 +696,9 @@ controlled) and `--build-variant <op>.<path>=<value>` (`buildVariant`:
 one field of an operator's build set, `Mimino.skillLevels.basic=12`,
 `Rossi.weapon.skillLevels.2=5`; the build checked against
 schemas/build.schema.json, so a misspelt field is refused), each
-repeatable and paired as a `--scenario-variant`. A list's filler (its
+repeatable and paired as a `--scenario-variant`; `--slot1-variant <op>`
+(`slot1Variant`, round 160) puts an operator in slot 1, and with
+`--controlled-variant` every pair of the two is played. A list's filler (its
 basic attacks, or dives) is always the controlled operator's, so a
 controlled variant also changes who fills: its `note` says so under the
 table and before a `--guided` search (`variantNotes`; round 72, the
@@ -1036,14 +1038,14 @@ c:Si|c:Laevatain > Si.c
 |---|---|
 | `# <name>` | starts a case |
 | `file: <x.rules.json>` | its list from a file; `<ref>:<path>`: as it was at a commit |
-| `= <case>` | the list of a case above, and only that; where that case has a `controlled:`, `without:` or `build:`, this one says its own |
+| `= <case>` | the list of a case above, and only that; where that case has a `controlled:`, `slot1:`, `without:` or `build:`, this one says its own |
 | `opener: <presses>` | the opener; without presses none |
 | `<conditions> > <presses>` | one more rule at the end |
 | `<n> <its presses>: <rule>` | rule n replaced: `7 Si.b: sp>=200 > Si.b` |
 | `-<n> <its presses>` | rule n dropped: `-8 Akekuri.b` |
 | `+<n> <its presses>: <rule>` | a rule put in before rule n |
 | `mv <n> <m> <its presses>` | rule n moved to place m: `mv 4 1 Rossi.b` |
-| `controlled: <operator>`, `build: <operator>.<path>=<value>` | as `--controlled-variant` and `--build-variant` |
+| `controlled: <operator>`, `slot1: <operator>`, `build: <operator>.<path>=<value>` | as `--controlled-variant`, `--slot1-variant` and `--build-variant` |
 | `without: <operator>` | nobody in the operator's slot |
 | `@scenario <path>` | the scenario of the cases below, without `.scenario.json` |
 | `@seeds <n> from <first> [for <player>…]` | the seeds of the cases below on a team page ("The team pages' numbers"); the table takes the command's |
@@ -2305,7 +2307,7 @@ the runs of a one-start search.
 si-mimino-rossi-endmin-team report point 3: with the controlled operator
 open, one search per operator found its own local optimum, a
 Si-controlled one 9% below another start's list played with Si
-controlled). `--guided` takes `--controlled-variant`, `--build-variant`
+controlled). `--guided` takes `--controlled-variant`, `--slot1-variant`, `--build-variant`
 and `--scenario-variant`: each variant's scenario and its second start
 join the starts (guided.ts `guidedStarts`), every list played on each
 and scored by the mean over all of them, so the check's per-start lines
