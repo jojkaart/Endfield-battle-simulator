@@ -165,21 +165,30 @@ describe("the roster", () => {
     }
   });
 
-  it("with the owner's dupes: a 5★ weapon has them all, a 6★ one none but for three", () => {
-    // Estella's is only on the page of her team, as the owner's of 2026-11-14.
-    const one = ["Rossi", "Akekuri", "Estella"];
-    for (const [operator, { build }] of roster) {
+  it("each with a weapon of the owner's, at its dupes: a 5★ one has them all, a 6★ one those of owned-weapons.json", () => {
+    const { dupes } = JSON.parse(readFileSync(join(ROOT, "examples/owned-weapons.json"), "utf8")) as { dupes: Readonly<Record<string, number>> };
+    expect(Object.keys(dupes).filter((weapon) => data.weapons[weapon]?.rarity !== 6)).toEqual([]);
+    for (const [operator, { build, confirmed }] of roster) {
       const name = data.operators[operator]?.name as string;
-      const { rarity } = data.weapons[build.weapon?.id as string] as { rarity: number };
-      if (rarity >= 5) expect([name, build.weapon?.skillLevels]).toEqual([name, [9, 9, rarity === 5 ? 9 : one.includes(name) ? 5 : 4]]);
+      const { id: weapon, skillLevels } = build.weapon as { id: string; skillLevels: readonly number[] };
+      const { rarity } = data.weapons[weapon] as { rarity: number };
+      // The owner's list has no 4★ one: only who they said wears one.
+      if (rarity < 5) expect([name, confirmed?.weapon]).toEqual([name, expect.any(String)]);
+      else expect([name, skillLevels]).toEqual([name, [9, 9, rarity === 5 ? 9 : 4 + (dupes[weapon] ?? NaN)]]);
     }
+  });
+
+  it("no weapon is another's too: there is one of each, and two of any team wear their own", () => {
+    const wearers = new Map<string, string[]>();
+    for (const [operator, { build }] of roster) wearers.set(build.weapon?.id ?? "", [...(wearers.get(build.weapon?.id ?? "") ?? []), data.operators[operator]?.name ?? ""]);
+    expect([...wearers].filter(([, names]) => names.length > 1)).toEqual([]);
   });
 
   it("says which weapons and gear the owner named, and which doc has it", () => {
     const named = (part: "weapon" | "gear") => [...roster].flatMap(([one, { confirmed }]) => (confirmed?.[part] === undefined ? [] : [data.operators[one]?.name])).sort();
     // To add one: the owner said so, and a doc has the day.
     expect(named("gear")).toEqual(["Akekuri", "Arcane", "Endministrator", "Estella", "Gilberta", "Mimino", "Rossi", "Si"]);
-    expect(named("weapon")).toEqual(["Akekuri", "Arcane", "Endministrator", "Estella", "Gilberta", "Kay", "Last Rite", "Mimino", "Rossi", "Si"]);
+    expect(named("weapon")).toEqual(["Akekuri", "Arcane", "Endministrator", "Estella", "Gilberta", "Kay", "Laevatain", "Last Rite", "Liino", "Mimino", "Rossi", "Si", "Typhoeus"]);
     for (const [one, { confirmed }] of roster) {
       for (const said of Object.values(confirmed ?? {})) {
         const [day, doc] = said.split(", ") as [string, string];
@@ -196,8 +205,8 @@ describe("the roster", () => {
   });
 
   it("tells what of a build isn't the owner's", () => {
-    const builds = ["Typhoeus", "Si", "Kay", "Liino"].map((name) => ({ name, own: roster.get(id(name)) as Owned }));
-    expect(notConfirmed(builds)).toEqual(["weapon and gear not confirmed by the owner: Typhoeus, Liino", "gear not confirmed by the owner: Kay"]);
+    const builds = ["Ardelia", "Si", "Kay", "Perlica"].map((name) => ({ name, own: roster.get(id(name)) as Owned }));
+    expect(notConfirmed(builds)).toEqual(["weapon and gear not confirmed by the owner: Ardelia, Perlica", "gear not confirmed by the owner: Kay"]);
   });
 
   it("an entry gives a file or a build, a build that is one", () => {

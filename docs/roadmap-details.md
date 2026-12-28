@@ -134,10 +134,12 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   in many teams.
 - Nobody else wears the wrong one: Si, Rossi, Akekuri, Typhoeus, Liino, Kay, Laevatain, Estella and Mimino each have the best of what
   there is, and so has Gilberta. Wulfgard's Star of Tomorrow is known (+2.3%).
-- **The roster is wrong for**: Ardelia (Dreams of the Starry Beach has a dupe, 9/9/5: +1% for Ink Melt), Lifeng (Mountain Bearer) and
-  Ember (Thunderberge), whose weapons the owner doesn't have, and Pogranichnik, who wears the Thermite Cutter that Akekuri has in
-  the same team. Perlica, Xaihi, Antal, Alesh, Chen Qianyu, Arclight, Purrchena and Avywenna wear a 5★ where a 6★ may be free.
-  Their rows in the slot tables stand on that. A test should say that every weapon of the roster is owned, and none is in a team twice.
+- **Laevatain, Liino, Typhoeus and Gilberta wear their signatures**, as the owner said of every limited operator.
+- **Everyone else of the roster has the best one nobody else of it wears** (round 158, every owned weapon of their type in the lists of round
+  157's slot searches, three Kay team slots, Wulfgard's and Mimino's). Five got a better one: Xaihi (Chivalric Virtues, +3%), Fluorite
+  (Wedge, +2%), Arclight (Fortmaker, +2%), Chen Qianyu (Eminent Repute) and Avywenna (Valiant), +1% each. Ember, whose
+  Thunderberge the owner doesn't have, does as well with any 5★ one. Perlica, Purrchena and Snowshine had their best. Xaihi would
+  have 6% with Stanza of Memorials, which is Perlica's.
 
 ### The loop
 

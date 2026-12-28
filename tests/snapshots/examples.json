@@ -260,44 +260,44 @@
   ]
  },
  "ink-melt-zero.scenario.json": {
-  "total": 2608202.282,
+  "total": 2644816.376,
   "hits": 375,
   "casts": 138,
   "perOperator": {
-   "chr_0016_laevat": 1240341.951,
-   "chr_0036_jsspsi": 841691.357,
-   "chr_0006_wolfgd": 307516.575,
-   "chr_0025_ardelia": 218652.399
+   "chr_0016_laevat": 1258554.079,
+   "chr_0036_jsspsi": 852343.279,
+   "chr_0006_wolfgd": 311498.688,
+   "chr_0025_ardelia": 222420.329
   },
-  "digest": "cbf74bdc0b37",
+  "digest": "756cb3a5f791",
   "windows": [
-   "36db509fa13c",
-   "e437028769c6",
-   "959137d20161",
-   "f4e637058e15",
-   "c615921efca0",
-   "91025aa54e1e",
-   "b708aae49ef1"
+   "bcec9ae595b1",
+   "234498132d0b",
+   "58f1b98a91f5",
+   "4b1d3982c686",
+   "7148ee85f469",
+   "3df81c3c5b36",
+   "74b5d035918b"
   ]
  },
  "ink-melt.scenario.json": {
-  "total": 4523822.02,
+  "total": 4586848.881,
   "hits": 373,
   "casts": 138,
   "perOperator": {
-   "chr_0016_laevat": 2588142.389,
-   "chr_0036_jsspsi": 1216340.075,
-   "chr_0006_wolfgd": 427592.475,
-   "chr_0025_ardelia": 291747.08
+   "chr_0016_laevat": 2625249.812,
+   "chr_0036_jsspsi": 1231449.168,
+   "chr_0006_wolfgd": 433447.539,
+   "chr_0025_ardelia": 296702.361
   },
-  "digest": "b7d351062219",
+  "digest": "9387fc0e9072",
   "windows": [
-   "8db96bb108f3",
-   "7c104b33acd0",
-   "a522423fb8cf",
-   "59a29f736e71",
-   "c61e2e1f063f",
-   "bfb61c12b186"
+   "81c1550b6b1e",
+   "7c7d91841464",
+   "d60560f3276f",
+   "5f72b6b176fc",
+   "6b80e301c1eb",
+   "b68b23408df6"
   ]
  },
  "laevatain-solo.scenario.json": {

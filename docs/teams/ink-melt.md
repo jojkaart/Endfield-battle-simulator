@@ -19,7 +19,7 @@ zero. Files:
 
 ## Builds
 
-The 6-stars P0 with their signature weapons at 9/9/4, Wulfgard P5 with his at
+The 6-stars P0 with their signature weapons at 9/9/4, Ardelia with hers at 9/9/5 (the owner has a dupe), Wulfgard P5 with his at
 9/9/9, as the owner has their 4- and 5-stars and every 5-star weapon. Level 90,
 skills 12, weapons at 90, full artifice. Laevatain's, Wulfgard's and Ardelia's gear is our choice (2026-11-15), and so is
 Si's here, which the owner doesn't have yet ([What to farm](#what-to-farm), 2026-12-27); base versions:

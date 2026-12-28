@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Si, Pogranichnik, Rossi, Akekuri: Pogranichnik in Mimino's slot (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Pogranichnik P0, the build of examples/pogranichnik-p5.json with Thermite Cutter at 9/9/4, no dupes, placeholder gear at full artifice. From zero ultimate energy. For rule lists only (efsim rules with si-pogranichnik-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
+  "description": "Si, Pogranichnik, Rossi, Akekuri: Pogranichnik in Mimino's slot (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Pogranichnik P0, the build of examples/pogranichnik-p5.json with Rapid Ascent at 9/9/5, a copy the owner has, placeholder gear at full artifice. From zero ultimate energy. For rule lists only (efsim rules with si-pogranichnik-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
@@ -69,12 +69,12 @@
         "ultimate": 12
       },
       "weapon": {
-        "id": "wpn_sword_0012",
+        "id": "wpn_sword_0011",
         "level": 90,
         "skillLevels": [
           9,
           9,
-          4
+          5
         ]
       },
       "gear": [

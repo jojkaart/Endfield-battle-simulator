@@ -318,7 +318,7 @@ Liino's battle skill only below 150 SP; and what SP is left goes to Typhoeus's b
 Corrosion and leaves the enemy taking more Physical and Arts damage, and her weapon (Dreams of the Starry
 Beach) adds more Arts damage taken. Two thirds of what she is worth here is on the others' hits.
 Kay brings more of her own: the Nature Bursts her battle skill sets off. Four of the logs we have
-play exactly this team with Ardelia. Her weapon and gear are ours, not known to be the owner's; `efsim gear` found
+play exactly this team with Ardelia. Her weapon is the owner's, her gear ours; `efsim gear` found
 nothing better for her here than what she wears in the Ink Melt team.
 
 ### Who fits Liino's slot?
@@ -355,7 +355,7 @@ damage is Si's own, against 3.5%<!--casual casual Liino own--> with Liino. And S
 the enemy, Kay's battle skill turns it into Corrosion. So Si fits only beside Kay: with Perlica in her
 place Si is far behind Liino ([there](typhoeus-arcane-liino-perlica.md#who-fits-the-other-slots-2026-12-27)). Typhoeus has to stand
 first in the team: Si's ultimate brings the first operator's combo back sooner. One of the logs we have plays this
-team. Si's weapon and gear are the owner's own; Liino's are ours. The numbers count no healing, and Liino heals.
+team. Si's weapon and gear are the owner's own; Liino's gear is ours. The numbers count no healing, and Liino heals.
 
 ### Who fits Arcane's slot?
 

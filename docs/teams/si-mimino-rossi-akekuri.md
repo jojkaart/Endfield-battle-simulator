@@ -569,10 +569,9 @@ DPS over 300 s, both starts, 512 seeds from 400001, against Mimino's:
 - **Arcane** is second for both players, at the edge of what can be told. The lists press
   Arcane's combo and ultimate, never the battle skill, and are the plainest of the five
   (complexity 35<!--arcane complexity--> and 37<!--arcane-fast complexity-->).
-- **Pogranichnik and Perlica** are too close to Mimino to tell, for both players. Until
-  round 151 the page had Pogranichnik ahead for a casual player: Mimino's casual list has gained
-  since, his hasn't, though it was searched just as often. His fast list is the hardest of the five (complexity
-  63<!--pogranichnik-fast complexity-->). His build has Thermite Cutter without dupes.
+- **Perlica** is too close to Mimino to tell, for both players, and so is Pogranichnik, whom the owner doesn't
+  play. His fast list is the hardest of the five (complexity 63<!--pogranichnik-fast complexity-->); he has
+  Rapid Ascent at 9/9/5, for the Thermite Cutter is Akekuri's.
 
 **Method.** Two or three searches for each candidate and player from the lists there were and the better
 ones known, and two more from the other candidates' lists; each winner judged on seeds no search saw.
