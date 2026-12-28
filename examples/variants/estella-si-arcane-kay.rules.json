@@ -1,0 +1,19 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Arcane, Si, Kay, Estella; Estella controlled; 48394 (casual)",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"any": [{"infliction": {"element": "fire", "atLeast": 1}}, {"infliction": {"element": "pulse", "atLeast": 1}}, {"infliction": {"element": "natural", "atLeast": 1}}]}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Estella", "cast": "battle"}},
+    {"when": {"all": [{"infliction": {"element": "cryo"}}, {"any": [{"stagger": {"atLeast": 70}}, {"infliction": {"atLeast": 3}}]}]}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Kay"}, "do": {"operator": "Kay", "cast": "ultimate"}},
+    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Estella", "cast": "battle"}}
+  ]
+}
