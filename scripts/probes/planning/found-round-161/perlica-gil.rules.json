@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by efsim rules --guided from simple list 3: 53,717 DPS over 300 s under player casual (32 seeds; start 43,395; the mean of scratch/perl/gil-flick.scenario.json and scratch/perl/gil-flick-zero.scenario.json); on 32 fresh seeds +24.86% ± 1.08; confirmed on 48 seeds from 2001 +22.55% ± 0.94, -3.2% for a harder list against the input list; complexity 57.",
+  "sets": [{"name": "corrosion setup", "when": {"statusLevel": {"status": "corrosion", "below": 4}}}],
+  "opener": [],
+  "rules": [
+    {"when": {"stagger": {"below": 70}}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"combo": "Perlica"}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Gilberta"}, "do": [{"operator": "Perlica", "cast": "battle"}, {"operator": "Gilberta", "cast": "ultimate"}]},
+    {"when": {"not": {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"combo": "Gilberta"}}]}, "do": {"operator": "Perlica", "cast": "battle"}}
+  ]
+}

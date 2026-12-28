@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by efsim rules --guided from simple list 1: 41,982 DPS over 300 s under player casual (32 seeds; start 30,425; the mean of scratch/perl/xaihi-flick.scenario.json and scratch/perl/xaihi-flick-zero.scenario.json); on 32 fresh seeds +28.68% ± 0.85; confirmed on 48 seeds from 2001 +28.78% ± 0.69, -1.8% for a harder list against the input list with its cuts guarded; complexity 53.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"infliction": {"element": "electric"}}, {"sp": {"below": 250}}]}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"any": [{"sp": {"atLeast": 200}}, {"infliction": {"below": 1}}]}, "do": {"operator": "Xaihi", "cast": "battle"}},
+    {"when": {"combo": "Perlica"}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"combo": "Xaihi"}, "do": {"operator": "Xaihi", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"ultimate": "Perlica"}, "do": [{"operator": "Perlica", "cast": "ultimate"}, {"operator": "Xaihi", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Liino"}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Liino", "buff": "vocalist_stance"}}}, {"not": {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}}]}, "do": {"operator": "Liino", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Perlica", "cast": "battle"}}
+  ]
+}

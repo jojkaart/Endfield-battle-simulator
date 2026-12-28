@@ -1,0 +1,182 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "ultimate": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0005_chen"
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0021_whiten"
+   },
+   "do": [
+    {
+     "operator": "chr_0021_whiten",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0005_chen"
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0021_whiten"
+   },
+   "do": [
+    {
+     "operator": "chr_0021_whiten",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "any": [
+       {
+        "infliction": {
+         "element": "fire",
+         "atLeast": 1
+        }
+       },
+       {
+        "infliction": {
+         "element": "pulse",
+         "atLeast": 1
+        }
+       },
+       {
+        "infliction": {
+         "element": "natural",
+         "atLeast": 1
+        }
+       }
+      ]
+     },
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0021_whiten",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "comboCooldown": "chr_0021_whiten"
+     },
+     {
+      "sp": {
+       "atLeast": 200
+      }
+     },
+     {
+      "not": {
+       "status": "solidification"
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

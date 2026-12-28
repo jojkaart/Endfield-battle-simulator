@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by efsim rules --guided from simple list 3: 36,310 DPS over 300 s under player casual (32 seeds; start 23,671; the mean of scratch/perl/avy-flick.scenario.json and scratch/perl/avy-flick-zero.scenario.json); on 32 fresh seeds +55.08% ± 0.95; confirmed on 48 seeds from 2001 +53.60% ± 0.87, -2.0% for a harder list against the input list; complexity 51.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Perlica"}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"combo": "Xaihi"}, "do": {"operator": "Xaihi", "cast": "combo"}},
+    {"when": {"combo": "Avywenna"}, "do": {"operator": "Avywenna", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Perlica"}, {"staggered": true}]}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Avywenna"}, {"combo": "Perlica"}]}, "do": [{"operator": "Avywenna", "cast": "battle"}, {"operator": "Avywenna", "cast": "ultimate"}]},
+    {"when": {"sp": {"atLeast": 150}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"stagger": {"atLeast": 85}}]}, "do": {"operator": "Perlica", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Xaihi", "cast": "battle"}}
+  ]
+}

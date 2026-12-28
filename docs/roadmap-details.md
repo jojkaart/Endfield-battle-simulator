@@ -147,6 +147,9 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   (Wedge, +2%), Arclight (Fortmaker, +2%) and Avywenna (Valiant, +1%). Ember, whose
   Thunderberge the owner doesn't have, does as well with any 5★ one. Perlica, Purrchena and Snowshine had their best. Xaihi would
   have 6% with Stanza of Memorials, which is Perlica's. No 4★ one does better than what they wear (2026-12-28).
+  Perlica's is the best only while she supports: as the controlled damage dealer Wild Wanderer is 5 to 12% ahead of it, and Oblivion, Flickers
+  in the Mist and Lone Barge, which the owner's list doesn't have, 5 to 43%
+  ([journal](journal/2026-12-28-06-weapons-for-perlica-and-chen-qianyu-flickers-in-the-mist-and.md)).
 - **Chen Qianyu: Eminent Repute, the owner's choice** (2026-12-28): the owner would keep it for a supporter, and nobody the owner plays makes
   better use of it. Crush and Breach alone trigger it: the Endministrator's, who wears Grand Vision, else Lifeng's, Da Pan's, Pogranichnik's
   and Mi Fu's. On her only its plain stats count (+20% ATK, +43% Physical DMG). In four Physical teams with the Endministrator (round 159's
