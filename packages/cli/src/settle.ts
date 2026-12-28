@@ -72,9 +72,6 @@ export function settle(data: GameData, fights: readonly TimelineScenario[], opti
   const quick: GuidedOptions = { ...rest, rounds: ROUNDS, walk: false, checkSeeds: 0 };
   const runs = new SearchRuns(data, playSettings(data, given, playOptionsOf(options)).settings);
   const byOperator = team.map((operator) => caseOf(fights, operator, firstOf(given)));
-  // All of them before the first search, whose result a later refusal would lose.
-  runs.refuse(byOperator.flatMap((one) => one.fights), plainLists(data, team)[0] as ResolvedRuleList);
-
   const searched: (Case & { readonly file: string; readonly list: ResolvedRuleList })[] = [];
   const search = (cases: readonly Case[]): GuidedComparison => {
     for (const [i, one] of cases.entries()) {

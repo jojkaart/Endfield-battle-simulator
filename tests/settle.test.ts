@@ -81,6 +81,14 @@ describe("who is controlled and who is in slot 1", () => {
     expect(report).toContain("In slot 1 nothing changes with Mimino, Rossi, Akekuri");
   });
 
+  it("is told by both starts", () => {
+    // Si leads from the given start by less than Mimino does from the other.
+    worth((fight) => 100 + (controlledOf(fight) === (fight.startEnergy === undefined ? "Mimino" : "Si") ? (fight.startEnergy === undefined ? 20 : 10) : 0));
+    const { words, report } = settled();
+    expect(words).toBe("Mimino controlled, Si in slot 1");
+    expect(report).toMatch(/Mimino controlled, Si in slot 1 +110 +100 +120 \*/);
+  });
+
   it("is decided on seeds no search played", () => {
     // Each search's own seeds have Mimino ahead.
     worth((fight, seed) => 100 + (controlledOf(fight) === (seed >= COMPARE_SEED ? "Rossi" : "Mimino") ? 20 : 0));
