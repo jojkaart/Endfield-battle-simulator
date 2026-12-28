@@ -13,7 +13,7 @@ import * as ruleruns from "../packages/cli/src/ruleruns.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
-import { carried, readRoster, slotTable, type SlotQuestion } from "../packages/cli/src/slot.ts";
+import { carried, goOn, readRoster, slotTable, type Owned, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 // guidedSearch and exampleChecks are stood in for on their modules (vi.spyOn, restored after each test), never by vi.mock:
@@ -283,6 +283,40 @@ describe("the run", () => {
     });
   });
 
+  // Round 157: Last Rite's weapon changed in the roster, and nine sweeps of 75 to 153 minutes were refused.
+  it("one is gone on with by its folder alone: only who has another build now is searched again, and who isn't played is left out", () => {
+    search(ruleLess);
+    inFolder((out) => {
+      const asked = { ...question, candidates: ["Perlica", "Liino"].map(id), player: PLAYER_PROFILES.casual };
+      slotTable(data, asked, out);
+      const files = () => readdirSync(out).map((file) => readFileSync(join(out, file), "utf8"));
+      const kept = files();
+      const same = goOn(data, out, asked.roster);
+      expect(same.said).toEqual([]);
+      expect(files()).toEqual(kept);
+      // The profile itself, by which the margin is told.
+      expect(same.question.player).toBe(PLAYER_PROFILES.casual);
+      begun = [];
+
+      const now = new Map(asked.roster);
+      const weaker = (name: string) => {
+        const own = now.get(id(name)) as Owned;
+        now.set(id(name), { ...own, build: { ...own.build, weapon: { ...(own.build.weapon as NonNullable<typeof own.build.weapon>), skillLevels: [9, 9, 1] } } });
+      };
+      ["Perlica", "Si", "Ember", "Liino"].forEach(weaker);
+      now.set(id("Liino"), { ...(now.get(id("Liino")) as Owned), notPlayed: "2026-12-28, for a test" });
+      expect(() => slotTable(data, { ...asked, roster: now }, out)).toThrow(/another question .*--go-on/);
+      const { question: again, said } = goOn(data, out, now);
+      expect(said).toEqual([expect.stringMatching(/^Searched again.*: Perlica\.$/), expect.stringMatching(/^Left out.*: Liino\.$/), expect.stringMatching(/^The team is the one asked about then: Si with another weapon/)]);
+      const text = slotTable(data, again, out);
+      expect(begun.length).toBeGreaterThan(1);
+      expect(begun.every(({ team }) => team.includes(id("Perlica")))).toBe(true);
+      expect(readScenario(join(out, "perlica.scenario.json")).team.find(({ operator }) => operator === id("Perlica"))?.weapon?.skillLevels).toEqual([9, 9, 1]);
+      expect(text).toContain("a gap of at most 5%");
+      expect(text).not.toContain("Liino");
+    });
+  });
+
   it("with other luck its searches and all it chooses by are other fights, the table the same", () => {
     const firsts = (luck?: number) => {
       begun = [];
@@ -423,6 +457,7 @@ describe("the run", () => {
     expect(run({ slot: "Wulfgard", with: ["Yvonne"] })).toThrow(/--with Yvonne/);
     expect(run({ slot: "Wulfgard", with: ["Si"] })).toThrow(/--with Si/);
     expect(run({ slot: "Wulfgard", out: join(ROOT, "examples/slot") })).toThrow(/inside examples/);
+    expect(run({ "go-on": "nowhere", reach: "20" })).toThrow(/only --reach and --roster/);
     search();
     inFolder((out) => {
       expect((run({ slot: "Wulfgard", with: ["Liino", "liino"], duration: "5", out })() as string).match(/^ ?\d {2}Liino /gm)).toHaveLength(1);

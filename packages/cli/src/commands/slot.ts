@@ -6,7 +6,7 @@ import { command } from "../command.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readRuleList, teamOperator } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
-import { REACH, notPlayedLines, readRoster, slotTable } from "../slot.ts";
+import { REACH, goOn, notPlayedLines, readRoster, slotTable } from "../slot.ts";
 import { notAnExample } from "./gear-loop.ts";
 import { ROOT, wholeAtLeast } from "./shared.ts";
 
@@ -32,6 +32,9 @@ export default command({
                                           with a larger one goes on in a finished folder, with those rows alone
                 [--out <folder>]          Each one's list and scenario (default scratch/slot/<rules>-<operator>-<player>;
                                           never inside examples/)
+  efsim slot --go-on <folder>             The question a folder has lists of, whatever became of the files it was asked with:
+                                          only who has another build in the roster now is searched again
+                [--reach <percent>] [--roster <file>]  As above
 `,
   options: {
     slot: { type: "string" },
@@ -42,11 +45,22 @@ export default command({
     duration: { type: "string" },
     reach: { type: "string" },
     out: { type: "string" },
+    "go-on": { type: "string" },
   },
   long: () => true,
   run: (ctx) => {
-    ctx.need(2);
     const { values, args, data } = ctx;
+    const progress = (line: string) => process.stderr.write(line + "\n");
+    const reach = values.reach === undefined ? REACH : (wholeAtLeast(values.reach, "reach", 0) as number) / 100;
+    const folder = values["go-on"];
+    if (folder !== undefined) {
+      if (args.length > 0 || values.with.length + values.lists.length > 0 || [values.slot, values.player, values.duration, values.out].some((value) => value !== undefined))
+        throw new Error("--go-on <folder> has its question there: only --reach and --roster go with it");
+      const { question, said } = goOn(data(), folder, readRoster(data(), values.roster ?? join(ROOT, "examples/roster.json")));
+      said.forEach((line) => progress(`slot: ${line}`));
+      return [slotTable(data(), question, folder, progress, reach), ...said].join("\n");
+    }
+    ctx.need(2);
     const [file, rulesFile] = args as [string, string];
     if (values.slot === undefined) throw new Error("--slot <operator>: whose slot of the team?");
     const scenario = readScenario(file);
@@ -76,8 +90,8 @@ export default command({
         seconds: wholeAtLeast(values.duration, "duration", 1),
       },
       values.out === undefined ? join(ROOT, "scratch/slot", name) : notAnExample(values.out, "--out"),
-      (line) => process.stderr.write(line + "\n"),
-      values.reach === undefined ? REACH : (wholeAtLeast(values.reach, "reach", 0) as number) / 100,
+      progress,
+      reach,
     );
     return [table, ...(all ? notPlayedLines(data(), roster) : [])].join("\n");
   },

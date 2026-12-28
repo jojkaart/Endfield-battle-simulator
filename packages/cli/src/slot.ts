@@ -2,7 +2,7 @@
 // incumbent and nobody among them, gets the same: starting lists made from the ones there are, a guided search from the
 // best of them, and once more when all have found a list; whoever could still be the best, two more. Then the lists on
 // seeds that chose nothing.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
   PLAYER_PROFILES,
@@ -261,6 +261,9 @@ interface Searched {
   readonly seconds: number;
 }
 const recordOf = (path: string) => path.replace(/\.rules\.json$/, ".search.json");
+/** What a row's files are called, and its list of a pass. */
+const fileOf = (name: string) => name.toLowerCase().replaceAll(" ", "-");
+const listPath = (out: string, file: string, pass: Pass) => join(out, `${file}.${PASSES.indexOf(pass) + 1}.rules.json`);
 /** An earlier run's search, whatever changed in the code since; null where it had no start left for one, undefined where there was no such run. */
 function searchedIn(path: string): Searched | null | undefined {
   const searched = existsSync(recordOf(path)) ? (JSON.parse(readFileSync(recordOf(path), "utf8")) as Searched | null) : undefined;
@@ -311,9 +314,9 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     const build = who === null ? null : who === slot ? (scenario.team.find(({ operator }) => operator === who) as Build) : (roster.get(who) as Owned).build;
     const fights = given.map((fight) => inSlot(fight, slot, build));
     const chosenLater = controlled === slot && who !== slot;
-    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set(), dps: 0, seconds: 0 };
+    return { who, name: nameOf(who), file: fileOf(nameOf(who)), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set(), dps: 0, seconds: 0 };
   });
-  const foundIn = ({ file }: Row, pass: Pass) => join(out, `${file}.${PASSES.indexOf(pass) + 1}.rules.json`);
+  const foundIn = ({ file }: Row, pass: Pass) => listPath(out, file, pass);
   const earlier = earlierLists(out, rows.flatMap((row) => PASSES.map((pass) => foundIn(row, pass))));
   earlier.forEach(progress);
 
@@ -509,11 +512,41 @@ function earlierLists(out: string, files: readonly string[]): string[] {
   return codes.length > 0 ? [`${codes.length} of ${files.length} lists are from an earlier run (${[...new Set(codes)].join(", ")}); delete ${out} to search again.`] : [];
 }
 
+const askedPath = (out: string) => join(out, "asked.json");
+const askedText = (question: SlotQuestion) => JSON.stringify({ ...question, roster: [...question.roster.values()].map(({ build }) => build) });
+
 /** The folder of a question's lists, made or gone on with. */
 function openFolder(out: string, question: SlotQuestion): void {
-  const asked = JSON.stringify({ ...question, roster: [...question.roster.values()].map(({ build }) => build) });
-  const path = join(out, "asked.json");
-  if (existsSync(path) && readFileSync(path, "utf8") !== asked) throw new Error(`${out} has the lists of another question (a file, an operator, a build or the player was another): delete it, or give another --out`);
+  const [path, asked] = [askedPath(out), askedText(question)];
+  if (existsSync(path) && readFileSync(path, "utf8") !== asked) throw new Error(`${out} has the lists of another question (a file, an operator, a build or the player was another): --go-on goes on with that one, else delete it, or give another --out`);
   mkdirSync(out, { recursive: true });
   writeFileSync(path, asked);
+}
+
+/**
+ * The question a folder's lists are of, asked with today's roster: who has another build there than then loses their lists,
+ * and is searched again if the owner plays them; the others' stay, for to them such a list was only a start. What there is
+ * to say of it, in words.
+ */
+export function goOn(data: GameData, out: string, roster: SlotQuestion["roster"]): { readonly question: SlotQuestion; readonly said: readonly string[] } {
+  if (!existsSync(askedPath(out))) throw new Error(`${out} has no lists to go on with (no asked.json)`);
+  const asked = JSON.parse(readFileSync(askedPath(out), "utf8")) as Omit<SlotQuestion, "roster"> & { readonly roster: readonly Build[] };
+  const nameOf = (id: string) => data.operators[id]?.name ?? id;
+  const player = Object.values(PLAYER_PROFILES).find((one) => JSON.stringify(one) === JSON.stringify(asked.player)) ?? asked.player;
+  const changed = asked.candidates.filter((id) => JSON.stringify(roster.get(id)?.build) !== JSON.stringify(asked.roster.find(({ operator }) => operator === id)));
+  const gone = changed.filter((id) => !roster.has(id) || roster.get(id)?.notPlayed !== undefined);
+  const question: SlotQuestion = { ...asked, candidates: asked.candidates.filter((id) => !gone.includes(id)), roster, ...(player && { player }) };
+  for (const id of changed) for (const pass of PASSES) for (const path of [listPath(out, fileOf(nameOf(id)), pass)].flatMap((list) => [list, recordOf(list)])) rmSync(path, { force: true });
+  writeFileSync(askedPath(out), askedText(question));
+  // Gear can differ on purpose; a weapon is the owner's one of its kind.
+  const old = asked.scenario.team.filter(({ operator, weapon }) => JSON.stringify(roster.get(operator)?.build.weapon ?? weapon) !== JSON.stringify(weapon));
+  const names = (ids: readonly string[]) => ids.map(nameOf).join(", ");
+  return {
+    question,
+    said: [
+      ...(changed.length > gone.length ? [`Searched again, for another build in the roster since: ${names(changed.filter((id) => !gone.includes(id)))}.`] : []),
+      ...(gone.length > 0 ? [`Left out, for their build isn't the roster's any more and the owner doesn't play them: ${names(gone)}.`] : []),
+      ...(old.length > 0 ? [`The team is the one asked about then: ${names(old.map(({ operator }) => operator))} with another weapon than in the roster now.`] : []),
+    ],
+  };
 }

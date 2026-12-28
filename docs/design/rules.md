@@ -1169,7 +1169,9 @@ to `--out`, and beside it (`.search.json`) what the search began with and its
 seconds, so the same command again goes on from there without ranking a start
 twice; a folder with another question's lists is refused. Lists found by other
 code are gone on with too, played by today's, and the report says how many and
-which code; to search again, delete the folder.
+which code; to search again, delete the folder. A folder outlives the files it
+was asked with: `efsim slot --go-on <folder>` asks its question again with
+today's roster, and searches only for those who have another build there now.
 
 **A stand-in who is dropped early** saves little and costs the good ones: in
 the first pass Da Pan was 21st of 28 on Ink Melt, and is 12th at the end. So
