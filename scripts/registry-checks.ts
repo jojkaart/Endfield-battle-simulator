@@ -79,9 +79,9 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     test: "tests/assumption-readers.test.ts",
     names: ".",
   },
-  // Every relative link of the Markdown and every "<file>.ts <identifier>" in docs and sources (a second).
+  // Every relative link of the Markdown and every "<file>.ts <identifier>" in docs and sources (a second); a link names an example too, which a change may take away.
   {
-    files: ["docs/", "packages/", "scripts/", "README.md", "CLAUDE.md", "data/README.md", "reference/README.md"],
+    files: ["docs/", "examples/", "packages/", "scripts/", "README.md", "CLAUDE.md", "data/README.md", "reference/README.md"],
     test: "tests/doc-links.test.ts",
     names: ".",
   },
