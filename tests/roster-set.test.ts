@@ -44,6 +44,13 @@ describe("roster.ts set", () => {
     unchanged(before);
   });
 
+  it("knows the Endministrator by name, one of the game's two, and gives the 4★ weapon back", () => {
+    const { before, names } = set("Endministrator", "weapon=Sundering Steel");
+    expect(names).toEqual(["Prominent Edge"]);
+    set("Endministrator", "weapon=Prominent Edge");
+    unchanged(before);
+  });
+
   it("writes the same weapon again where the owner has more of it", () => {
     const owned = join(root, "examples/owned-weapons.json");
     const text = readFileSync(owned, "utf8");

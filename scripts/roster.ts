@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadGameData, operatorId } from "@efsim/data";
+import { loadGameData } from "@efsim/data";
 import type { Build, GameData } from "@efsim/engine";
 import { exampleTeams } from "../packages/cli/src/exampleteams.ts";
 import { applyEdits, parseSpans, prop, type JsonNode, type TextEdit } from "../packages/cli/src/jsonEdit.ts";
@@ -97,9 +97,9 @@ export interface Change {
 /** What `set` writes under a repository's root, written by nobody yet. */
 export function rosterChange(data: GameData, operator: string, settings: readonly string[], root = ROOT): Change {
   const path = join(root, "examples/roster.json");
-  const id = operatorId(data, operator);
-  const own = readRoster(data, path).get(id);
-  if (!own) throw new Error(`${operator} isn't in the roster`);
+  // By the roster's own: the Endministrator is two operators of one name in the game, and one here.
+  const [id, own] = [...readRoster(data, path)].find(([one]) => one === operator || data.operators[one]?.name.toLowerCase() === operator.toLowerCase()) ?? [];
+  if (!id || !own) throw new Error(`${operator} isn't in the roster`);
   const who = data.operators[id]?.name as string;
   const was = own.build;
   let now = was;
