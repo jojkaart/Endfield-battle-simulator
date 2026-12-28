@@ -95,8 +95,9 @@ says how long it takes.
   that a page recommends. Of the Perlica team's only the eleven who came nearest beside Kay were tried.
 - **Two at once** was tried beside Estella and Si alone: Rossi and Last Rite, each better than whoever they replace, are worse
   together (round 156: both want the same SP). Typhoeus's teams and Mimino's are open.
-- **Last Rite's best team**: controlled, with Arcane in slot 1, the team of Arcane, Last Rite, Si and Estella deals
-  most for a casual player (round 156). Estella does 5% of it, so who belongs in Estella's place is open.
+- **Last Rite's best team**: controlled, with Arcane in slot 1 (round 156). The owner's Sundered Prince (2026-12-28) puts it
+  8% behind Rossi and Akekuri. Estella does 6% of it, so who belongs in Estella's place is open; the slot tables of the Estella,
+  Ink Melt, Si and Typhoeus pages have Last Rite with Khravengger, which flatters the row, most with Last Rite controlled.
 - **A row over 10% behind gets no search from simple lists**, and that hides some: beside Typhoeus one by hand
   brought Si 4 to 5% more for the casual player and 8 to 9% at 0.3 s in Kay's slot and Arcane's, and there Si now can't
   be told from Arcane (round 153); Gilberta, Rossi and Ardelia got 2% at most. A row 10 to 20% behind that matters is worth
@@ -117,6 +118,28 @@ says how long it takes.
   search per operator is more than it's worth there).
 
 ## The gear loop under today's player
+
+### The owner's weapons
+
+The owner's list (2026-12-28) is [examples/owned-weapons.json](../examples/owned-weapons.json): one copy each, with its dupes.
+**One build an operator, the same in every team** (the owner, the same day): the weapon has to be switched by hand with every change
+of team, so one that is better in one team alone isn't worth recommending, however clear its gain there; the same goes for gear.
+**Who the owner doesn't play** (the same day): the male operators, which by the game's profiles are Alesh, Antal, Catcher, Da Pan, Lifeng,
+Pogranichnik and Wulfgard. No page recommends a team with one of them, and no sweep spends a search on them.
+Every owned weapon was tried on every operator of the pages' teams with the lists as they are (24 seeds from 400001, both starts):
+
+- **Arcane: Detonation Unit 9/9/9** for Solemn Phalanx: +6.2% beside Kay and +3.6% beside Perlica for a casual player, +3.9% and
+  +2.3% at 0.3 s. Beside Estella it is level (+0.3%). WILL mode stays, with room (Intellect 448, Will 606). At five dupes its debuff
+  is 25.2% Arts DMG Taken against the Phalanx's 9.6% + 9.6%, for 15 s instead of 25. **The owner keeps Solemn Phalanx**: Arcane is
+  in many teams.
+- Nobody else wears the wrong one: Si, Rossi, Akekuri, Typhoeus, Liino, Kay, Laevatain, Estella and Mimino each have the best of what
+  there is, and so has Gilberta. Wulfgard's Star of Tomorrow is known (+2.3%).
+- **The roster is wrong for**: Ardelia (Dreams of the Starry Beach has a dupe, 9/9/5: +1% for Ink Melt), Lifeng (Mountain Bearer) and
+  Ember (Thunderberge), whose weapons the owner doesn't have, and Pogranichnik, who wears the Thermite Cutter that Akekuri has in
+  the same team. Perlica, Xaihi, Antal, Alesh, Chen Qianyu, Arclight, Purrchena and Avywenna wear a 5★ where a 6★ may be free.
+  Their rows in the slot tables stand on that. A test should say that every weapon of the roster is owned, and none is in a team twice.
+
+### The loop
 
 `efsim gear-loop` ([gear.md](design/gear.md#the-gear-loop-round-71)) under
 `casual` and `logs`, for the player of round 119:

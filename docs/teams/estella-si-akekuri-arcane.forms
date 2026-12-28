@@ -333,9 +333,9 @@ build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
 = lastrite
 build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
 build: Arcane.gear.3.artifice=[3,3,3]
-# lastrite.amaranthine
+# lastrite.khravengger
 = lastrite
-build: Last Rite.weapon.id=wpn_claym_0017
+build: Last Rite.weapon.id=wpn_claym_0013
 # lastrite-fast.gauntlets
 = lastrite-fast
 build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
@@ -346,9 +346,9 @@ build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
 = lastrite-fast
 build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
 build: Arcane.gear.3.artifice=[3,3,3]
-# lastrite-fast.amaranthine
+# lastrite-fast.khravengger
 = lastrite-fast
-build: Last Rite.weapon.id=wpn_claym_0017
+build: Last Rite.weapon.id=wpn_claym_0013
 @scenario examples/variants/estella-si-rossi-lastrite
 @seeds 512 from 400001
 @seeds 32 from 500001 for shares
