@@ -9,12 +9,15 @@ import { zeroCompanion } from "../companion.ts";
 import { formRow, readForms } from "../forms.ts";
 import { playOptionsOf, playSettings } from "../diagnose.ts";
 import { formatComparison, formatGuided, writeGuided, type GuidedOptions } from "../guided.ts";
+import { marginFor } from "../slot.ts";
+import { settle, writeSettled } from "../settle.ts";
 import { SearchRuns } from "../ruleruns.ts";
-import { searchFromEach, simpleStarts } from "../searchstarts.ts";
+import { SECOND_START, searchFromEach, simpleStarts } from "../searchstarts.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
+import { notAnExample } from "./gear-loop.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
 /** What the table of a forms file's cases takes. */
@@ -113,6 +116,14 @@ export default command({
                                           nothing either: 1 to 10 minutes. The final list goes to --out.
                                           Without a rules file it begins with the best simple lists of the team
                                           (docs/design/rules.md "Where a search begins"): 5 to 25 minutes
+                [--settle]                Without a rules file: first who is controlled and who is in slot 1, which a
+                                          search takes as given and a finished list can't be asked. A quick search
+                                          for each operator controlled, then for each in slot 1 where a kit reads
+                                          it, with the best of those or the best two; the whole search is for
+                                          the best, and those within the margin of efsim slot are named. 4 to 10 quick
+                                          searches of 2 to 4 minutes. With --out x.rules.json the fight goes to
+                                          x.scenario.json and x-zero.scenario.json before that search; --rounds 0
+                                          stops there
                 [--ladder]                The ladder of plainer lists under the final one goes on as long as a rung
                                           keeps 97% of its DPS (without: four rungs at most); told on fresh seeds
                                           from the plainest up, with the version to play (a point of complexity at
@@ -183,6 +194,7 @@ export default command({
     format: { type: "boolean", default: false },
     priorities: { type: "boolean", default: false },
     guided: { type: "boolean", default: false },
+    settle: { type: "boolean", default: false },
     ladder: { type: "boolean", default: false },
     rounds: { type: "string" },
     luck: { type: "string" },
@@ -320,9 +332,13 @@ export default command({
       const lucks = [...new Set((values.luck ?? "0").split(",").map((one) => count(one.trim() || "none", "luck", 0) as number))];
       if (lucks.length > 1 && args.length === 1) throw new Error("--luck takes several only with a rules file: without one a search begins from several lists, each with its own");
       const scenario = read(args[0] as string);
-      const team = scenario.team.map((b) => b.operator);
       const files = listFiles();
       const scenarios = scenarioVariants(scenario);
+      if (values.settle) {
+        if (files.length > 0) throw new Error("--settle begins with the team's simple lists, not with a rules file: search from it afterwards, on the scenario --settle writes");
+        if (scenarios.length > 0) throw new Error("--settle searches for each controlled operator apart: not with a scenario variant");
+        if (values.out !== undefined && !notAnExample(values.out, "--out").endsWith(".rules.json")) throw new Error("--settle writes a scenario beside --out: give <name>.rules.json");
+      }
       // Said before the search starts, and again under its report (round 72, the round-71-rules-searches report point 4).
       const notes = variantNotes(scenarios);
       for (const n of notes) process.stderr.write(`guided: ${n}\n`);
@@ -352,14 +368,20 @@ export default command({
         ...opt("price", price),
         progress: (line) => process.stderr.write(line + "\n"),
       };
-      const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
+      const given = [scenario, ...(also ? [alsoScenario()] : [])];
+      const settled = values.settle ? settle(data(), given, { ...options, luck: lucks[0] as number }, marginFor(player)) : undefined;
+      const fights = settled?.fights ?? given;
+      const [fight, second] = fights as readonly [TimelineScenario, TimelineScenario?];
+      const written = settled && values.out ? writeSettled(settled, values.out) : undefined;
+      const asked: GuidedOptions = settled ? { ...options, label: written ?? settled.words, ...(second && { also: { scenario: second, label: SECOND_START } }) } : options;
+      const title = `Guided rule search: ${fight.team.map(({ operator }) => data().operators[operator]?.name ?? operator).join(", ")}${settled ? ` (${settled.words})` : ""}`;
       const simple = () => {
-        const runs = new SearchRuns(data(), playSettings(data(), scenario, playOptionsOf(options)).settings);
-        return simpleStarts(data(), runs, [scenario, ...(also ? [alsoScenario()] : [])], ...lucks);
+        const runs = new SearchRuns(data(), playSettings(data(), fight, playOptionsOf(options)).settings);
+        return simpleStarts(data(), runs, fights, ...lucks);
       };
       const from = files.length > 0 ? files.flatMap((one) => lucks.map((luck) => ({ file: values.luck === undefined ? one : `${one}, luck ${luck}`, list: readRuleList(one), luck }))) : simple();
-      const { file, g, compared } = searchFromEach(data(), scenario, from, options, lucks.length > 1);
-      let text = [...(compared ? [formatComparison(compared).join("\n")] : []), formatGuided(data(), g, compared ? `${title} (from ${file})` : title, file), ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
+      const { file, g, compared } = searchFromEach(data(), fight, from, asked, lucks.length > 1);
+      let text = [...(settled ? [settled.report] : []), ...(compared ? [formatComparison(compared).join("\n")] : []), formatGuided(data(), g, compared ? `${title} (from ${file})` : title, file), ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
       if (values.out) {
         const wrote = writeGuided(data(), g, values.out, file);
         const why = [
@@ -370,6 +392,7 @@ export default command({
       }
       return text;
     }
+    if (values.settle) throw new Error("--settle goes with --guided");
     if (values.ladder) throw new Error("--ladder goes with --guided");
     if (values.luck !== undefined) throw new Error("--luck goes with --guided");
     for (const o of ["out", "price"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);

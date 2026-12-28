@@ -1190,6 +1190,33 @@ best simple lists, twice, the second time told and searched from on other seeds
 (why: the next section). A start is chosen by its DPS alone, on the scenario and its
 zero-energy start: neither its complexity nor a `--scenario-variant` counts.
 
+### Who is controlled, and who is in slot 1 (round 158)
+
+A search takes both as given, and a finished list can't be asked about them: it was made for the operator it
+was searched with. In round 156 three teams were searched for hours with the wrong operator controlled, and
+round 154 had published one of them, 8 to 10% behind. So a new team starts with
+
+`efsim rules <scenario> --guided --settle --player <player> --out <name>.rules.json`
+
+(cli settle.ts), which has a quick search (one round, from the simple lists) for each operator controlled in the
+given order of the team, then for each other in slot 1 with the best of those, or the best two where the second is
+within the margin of the next section. The lists found are paired on seeds from 3001, `<name>.scenario.json` and its `-zero`
+are written for the pair that deals most, and the whole search is for that one. Those within the margin
+are named: a quick search can't tell them from it.
+
+- **4 to 10 quick searches**, 2 to 4 minutes each for the casual player: an operator is asked for in slot 1 only
+  where something of the fight changes with them there (Si's battle element and ultimate, Laevatain's kit). Which of
+  two combos lit at once goes first changes too, by the team's order; that alone isn't searched for (`--priorities` plays it).
+- **From the simple lists, one round**: on the Estella, Si, Last Rite and Arcane team they named, in 16 minutes, the pair that hours of
+  searches ended with. Four rounds from a finished list, a minute each, showed less of the gap (4.6% against 7.4%).
+- **Against all sixteen pairs** (Si, Mimino, Rossi and Akekuri, casual, 56 minutes): the best two of all are Akekuri and Si
+  controlled, each with Akekuri in slot 1, and the ten searches of the shortcut have both. Only Mimino controlled is
+  clearly behind there, 5 to 8% in any order; the other twelve pairs are within 5% of the best.
+- **Within the margin it says nothing**: Akekuri controlled and in slot 1 was 3.7 and 2.4% ahead of the given order (Si both) after
+  the quick searches (48 and 128 seeds); after a whole search for each the two are level (0.3% apart, 128 seeds from
+  9001). Both are 2.5% behind the list that team's page has, which came from many searches: a team with such a list changes only
+  where the pair found, with its whole search, beats that list by the margin.
+
 ### How much of it is luck (round 141)
 
 A search plays fixed seeds, so it always ends the same way. `--luck <n>`

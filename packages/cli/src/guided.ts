@@ -1020,9 +1020,10 @@ export interface GuidedComparison {
  * Several start lists' searches compared (round 71, the si-mimino-rossi-endmin-team report point 3: a search from the
  * hand list reached a local optimum 9% below one from another start): each list (a search's guidedOutList, or its
  * input list where it kept nothing) played on every start of the searches (guidedStarts, the same options) on `seeds`
- * seeds from COMPARE_SEED, which no search played, paired against the one worth most.
+ * seeds from COMPARE_SEED, which no search played, paired against the one worth most. `fights`: a list's own, one for each of
+ * those starts, where the lists are for the team in different orders or with others controlled (settle.ts).
  */
-export function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "rotation">, lists: readonly { readonly file: string; readonly list: RuleList }[], o: GuidedOptions & { readonly seeds?: number } = {}): GuidedComparison {
+export function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "rotation">, lists: readonly { readonly file: string; readonly list: RuleList; readonly fights?: readonly TimelineScenario[] }[], o: GuidedOptions & { readonly seeds?: number } = {}): GuidedComparison {
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
   const starts = guidedStarts(scenario, o, objective);
   const core = new SearchRuns(data, playSettings(data, scenario, playOptionsOf(o)).settings);
@@ -1030,7 +1031,7 @@ export function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "
   const first = luckSeeds(o.luck) + COMPARE_SEED;
   o.progress?.(`compare: ${lists.length} final lists on ${K} seeds from ${first} on ${starts.length} start${starts.length === 1 ? "" : "s"}`);
   const team = scenario.team.map((b) => b.operator);
-  const played = lists.map((l): Played => starts.map((st) => core.play(st.scenario, resolveRuleList(data, team, l.list), K, first)));
+  const played = lists.map((l): Played => starts.map((st, s) => core.play(l.fights?.[s] ?? st.scenario, resolveRuleList(data, team, l.list), K, first)));
   const obj = played.map((p) => objectiveOf(p));
   const means = obj.map(mean);
   const complexity = lists.map(({ list }) => learnability(list).complexity);
