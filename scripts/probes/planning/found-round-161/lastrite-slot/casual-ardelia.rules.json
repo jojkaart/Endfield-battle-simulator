@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "efsim slot: Ardelia in Liino's slot, beside Last Rite, Si, Arcane; for the casual player.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"all": [{"status": "corrosion"}, {"sp": {"below": 150}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"combo": "Last Rite"}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Last Rite", "cast": "battle"}]},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Last Rite", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"status": "corrosion"}]}, "do": {"operator": "Ardelia", "cast": "battle"}}
+  ]
+}

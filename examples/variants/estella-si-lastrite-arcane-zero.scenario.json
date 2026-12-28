@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Estella's team with Last Rite in Akekuri's slot (docs/teams/estella-si-akekuri-arcane.md \"With Last Rite in Akekuri's slot\"). Arcane in slot 1 and Last Rite controlled, each worth more than what stood here before (round 156). Last Rite's weapon and gear are ours, not the owner's: P0, the signature weapon at 9/9/4, Tide Surge and the LYNX Slab, which round 156's gear loops looked at again and kept. From zero ultimate energy. For rule lists only: no timeline rotation.",
+  "description": "Estella's team with Last Rite in Akekuri's slot (docs/teams/estella-si-akekuri-arcane.md \"With Last Rite in Akekuri's slot\"). Arcane in slot 1 and Last Rite controlled, each worth more than what stood here before (round 156). Last Rite's weapon is the owner's (Sundered Prince without dupes, 2026-12-28), the gear is ours: P0, Tide Surge and the LYNX Slab, which round 156's gear loops looked at again and kept. From zero ultimate energy. For rule lists only: no timeline rotation.",
   "team": [
     {
       "operator": "chr_0032_lizhiyan",

@@ -59,6 +59,16 @@ Si and Arcane. In her 60 best teams, against Sundered Prince 9/9/4 (mean, range;
 In the best team, each sword with a rotation searched for it, Long Heritage 9/9/9 is −10.7% ± 0.5 casually; at 0.3 s −17.5% ± 0.3 on Sundered
 Prince's list. Khravengger's lead is what the web says (14%).
 
+**The page** (the owner asked for it): [Last Rite, Si, Arcane, Liino](../teams/lastrite-si-arcane-liino.md). Searched on from the lists above with
+three lucks, from nothing (`--guided --settle`) and from what those found:
+
+- **Arcane in slot 1** is worth 5% to a casual player and a list of its own: 62,800, with Liino's ultimate too 64,100. A fast player does better
+  with anyone but Arcane there: 71,800 with the plainest list, 73,300 with the strongest.
+- **Liino's slot is nearly free** (`efsim slot`, both players): Rossi, Xaihi, Akekuri, Perlica, Kay, the Endministrator and Ardelia
+  are within 5% for a casual player. Si's and Arcane's are not: 15 and 23% less in the best simple-list team without them.
+- **Nothing to farm**: the gear loops found +5.8% for eleven pieces on the first casual list; on the final one no change alone gives more than
+  about 1%, and Arcane's Bracing Slab costs a fast player 3%.
+
 **Kept.** The lists and teams: scripts/probes/planning/found-round-161/ (guided searches as the casual player, Perlica controlled; Chen's
 lists are round 159's simple ones). No build changed: Perlica keeps Stanza of Memorials, Chen Eminent Repute.
 

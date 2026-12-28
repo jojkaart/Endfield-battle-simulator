@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "efsim slot: Rossi in Liino's slot, beside Last Rite, Si, Arcane; for the tight player.",
+  "opener": [],
+  "rules": [
+    {"when": {"since": {"operator": "Rossi", "cast": "battle", "atLeast": 20}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"ultimate": "Si"}]}, "do": [{"operator": "Rossi", "cast": "ultimate"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}

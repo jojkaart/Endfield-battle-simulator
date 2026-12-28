@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "efsim slot: Ardelia in Liino's slot, beside Last Rite, Si, Arcane; for the tight player.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"combo": "Si"}}]}, "do": [{"operator": "Last Rite", "cast": "battle"}, {"operator": "Last Rite", "cast": "combo"}]}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "efsim slot: Endministrator in Liino's slot, beside Last Rite, Si, Arcane; for the tight player.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"energy": {"operator": "Last Rite", "below": 50}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"staggered": true}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"any": [{"infliction": {"atLeast": 2}}, {"sp": {"atLeast": 200}}]}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Endministrator"}, "do": {"operator": "Endministrator", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Endministrator", "cast": "battle"}}
+  ]
+}

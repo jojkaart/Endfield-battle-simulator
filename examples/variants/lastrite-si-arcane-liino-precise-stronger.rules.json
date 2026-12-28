@@ -1,6 +1,6 @@
 {
-  "$schema": "../../../../schemas/rules.schema.json",
-  "description": "Found by efsim rules --guided from scratch/perl/lr0.start.rules.json: 73,253 DPS over 300 s at a 0.3 s reaction delay (32 seeds; start 70,050; the mean of scratch/perl/lr0-sp.scenario.json and scratch/perl/lr0-sp-zero.scenario.json); on 32 fresh seeds +3.29% ± 0.67; confirmed on 48 seeds from 2001 +3.44% ± 0.49, -0.6% for a harder list against the input list; complexity 50.",
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Last Rite's team for a player who reacts in 0.3 s, Last Rite in slot 1 (docs/teams/lastrite-si-arcane-liino.md \"If you react fast\"): the most damage, with more to watch. The numbers are on the page. The example checks pass.",
   "opener": [{"operator": "Liino", "cast": "battle"}],
   "rules": [
     {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},

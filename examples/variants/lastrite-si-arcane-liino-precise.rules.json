@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Last Rite's team for a player who reacts in 0.3 s, Last Rite in slot 1 (docs/teams/lastrite-si-arcane-liino.md \"If you react fast\"): the plainest version of what the searches found, 2026-12-28. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 25}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "efsim slot: Gilberta in Liino's slot, beside Last Rite, Si, Arcane; for the tight player.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"ultimate": "Last Rite"}]}, "do": [{"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Last Rite", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Si"}, {"staggered": true}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"infliction": {"element": "cryo"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Last Rite", "below": 50}}, {"staggered": true}]}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "efsim slot: Kay in Liino's slot, beside Last Rite, Si, Arcane; for the tight player.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}, {"infliction": {"element": "cryo"}}]}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}

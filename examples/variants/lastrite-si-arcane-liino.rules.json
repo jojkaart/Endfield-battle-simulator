@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Last Rite's team for a casual player (docs/teams/lastrite-si-arcane-liino.md \"What to play\"): the plainer version of the best of eight searches, 2026-12-28. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"sp": {"below": 250}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Last Rite", "cast": "battle"}]},
+    {"when": {"all": [{"combo": "Last Rite"}, {"ultimate": "Last Rite"}]}, "do": [{"operator": "Last Rite", "cast": "combo"}, {"operator": "Last Rite", "cast": "ultimate"}]},
+    {"when": {"combo": "Last Rite"}, "do": [{"operator": "Last Rite", "cast": "combo"}, {"operator": "Si", "cast": "combo"}]},
+    {"when": {"combo": "Si"}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}

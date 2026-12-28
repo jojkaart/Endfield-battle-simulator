@@ -158,9 +158,9 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   is clearly better, by 4 to 9% on Sundering Steel.
   **A comparison of weapons in teams that don't use the operator says little: look at whether the weapon's skill can trigger at all.**
 
-- **A team built around Last Rite** (2026-12-28, a sweep on simple lists): Last Rite controlled, Si, Arcane, Liino deals 59,900 casually and 73,200
-  at 0.3 s with Sundered Prince, all in the owner's hands. One search each; no page, her gear is ours. The lists:
-  scripts/probes/planning/found-round-161/lastrite-*. Open: its gear, other lucks, and whether it earns a page.
+- **[Last Rite's team](teams/lastrite-si-arcane-liino.md)** (2026-12-28), open: her gear is ours, not the owner's; and the teams with Rossi,
+  Xaihi, Akekuri, Perlica or Ardelia in Liino's slot, level with it so far, have only `slot`'s searches (their lists:
+  scripts/probes/planning/found-round-161/lastrite-slot/).
 
 ### The loop
 

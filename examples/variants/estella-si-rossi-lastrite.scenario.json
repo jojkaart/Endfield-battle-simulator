@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Estella and Si with Rossi and Last Rite together (docs/teams/estella-si-akekuri-arcane.md \"Rossi and Last Rite together\"): deals less than either with Arcane or Akekuri. Rossi in slot 1, Last Rite controlled: the best of the orders and controlled operators tried. Rossi's build is the owner's, as in the Si teams. Last Rite's weapon and gear are ours, not the owner's: P0, the signature weapon at 9/9/4, Tide Surge and the LYNX Slab, which round 156's gear loops looked at again and kept. Full ultimate energy at the start. For rule lists only: no timeline rotation.",
+  "description": "Estella and Si with Rossi and Last Rite together (docs/teams/estella-si-akekuri-arcane.md \"Rossi and Last Rite together\"): deals less than either with Arcane or Akekuri. Rossi in slot 1, Last Rite controlled: the best of the orders and controlled operators tried. Rossi's build is the owner's, as in the Si teams. Last Rite's weapon is the owner's (Sundered Prince without dupes, 2026-12-28), the gear is ours: P0, Tide Surge and the LYNX Slab, which round 156's gear loops looked at again and kept. Full ultimate energy at the start. For rule lists only: no timeline rotation.",
   "team": [
     {
       "operator": "chr_0028_wulfa",

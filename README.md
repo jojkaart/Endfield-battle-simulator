@@ -21,7 +21,8 @@ are checked hit by hit against real battle logs.
 
 Worked examples, a page per team: [docs/teams/](docs/teams/), the newest
 [Si, Mimino, Rossi, Akekuri](docs/teams/si-mimino-rossi-akekuri.md) with every
-owned operator ranked in one slot.
+owned operator ranked in one slot, and
+[Last Rite, Si, Arcane, Liino](docs/teams/lastrite-si-arcane-liino.md).
 
 **Not (yet) for:** searching across whole team compositions, which is
 planned but not built (one slot at a time is). There is no web interface. The rankings are not yet verified

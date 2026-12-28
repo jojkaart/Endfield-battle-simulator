@@ -1,0 +1,186 @@
+// Last Rite, Si, Arcane, Liino
+// What the page's numbers are of (scripts/team-pages.ts; the notation: docs/design/rules.md "Many lists in one file").
+
+@scenario examples/variants/lastrite-si-arcane-liino
+@seeds 512 from 400001
+@seeds 128 from 400001 for 0.1 0.2 0.45 0.6
+@seeds 32 from 500001 for shares
+
+# list
+file: examples/variants/lastrite-si-arcane-liino.rules.json
+# list-stronger
+file: examples/variants/lastrite-si-arcane-liino-stronger.rules.json
+// The lists for fast reactions want Last Rite in slot 1
+# fast
+file: examples/variants/lastrite-si-arcane-liino-precise.rules.json
+slot1: Last Rite
+# fast-stronger
+file: examples/variants/lastrite-si-arcane-liino-precise-stronger.rules.json
+slot1: Last Rite
+
+// What each part is worth
+@seeds 160 from 31001
+# no-liino-battle
+= list
+-1 Liino.b
+# arcane-combo-alone
+= list
+2 Arcane.c Last Rite.b: c:Arcane > Arcane.c
+# lastrite-ult-ready
+= list
+3 Last Rite.c Last Rite.u: u:Last Rite > Last Rite.u
+# si-ult-with-combo
+= list
+-7 Si.u
+# no-si-battle
+= list
+-8 Si.b
+# lastrite-battle-200
+= list
+9 Last Rite.b: sp>=200 > Last Rite.b
+# no-arcane-ult
+= list
+-6 Arcane.u
+
+// Who to control
+@seeds 128 from 400001
+# list.si
+= list
+controlled: Si
+# fast.si
+= fast
+slot1: Last Rite
+controlled: Si
+# list.arcane
+= list
+controlled: Arcane
+# fast.arcane
+= fast
+slot1: Last Rite
+controlled: Arcane
+// Another in slot 1
+# list.lastrite-slot1
+= list
+slot1: Last Rite
+# list.si-slot1
+= list
+slot1: Si
+# list.liino-slot1
+= list
+slot1: Liino
+# fast.arcane-slot1
+file: examples/variants/lastrite-si-arcane-liino-precise.rules.json
+# fast.si-slot1
+= fast
+slot1: Si
+# fast.liino-slot1
+= fast
+slot1: Liino
+
+// Weapons and gear
+# list.long-heritage
+= list
+build: Last Rite.weapon.id=wpn_claym_0019
+build: Last Rite.weapon.skillLevels=[9,9,9]
+# list.long-heritage-one
+= list
+build: Last Rite.weapon.id=wpn_claym_0019
+# list.phantom-pain
+= list
+build: Last Rite.weapon.id=wpn_claym_0016
+build: Last Rite.weapon.skillLevels=[9,9,9]
+# list.seeker
+= list
+build: Last Rite.weapon.id=wpn_claym_0011
+build: Last Rite.weapon.skillLevels=[9,9,9]
+# list.khravengger
+= list
+build: Last Rite.weapon.id=wpn_claym_0013
+# list.sundered-dupe
+= list
+build: Last Rite.weapon.skillLevels=[9,9,5]
+# list.lastrite-pieces
+= list
+build: Last Rite.gear.1.id=item_equip_t4_parts_wuling02_body_05
+build: Last Rite.gear.3.id=item_equip_t4_suit_burst01_edc_01
+# list.bracing-slab
+= list
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+# list.gear-all
+= list
+build: Last Rite.gear.1.id=item_equip_t4_parts_wuling02_body_05
+build: Last Rite.gear.3.id=item_equip_t4_suit_burst01_edc_01
+build: Si.gear.2.id=item_equip_t4_suit_heal01_edc_03
+build: Si.gear.3.id=item_equip_t4_suit_atk02_hand_03
+build: Arcane.gear.1.id=item_equip_t4_suit_fire_natr01_hand_04
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+build: Liino.gear.0.id=item_equip_t4_suit_pulse_cryst01_body_02
+build: Liino.gear.1.id=item_equip_t4_suit_atb01_hand_05
+build: Liino.gear.2.id=item_equip_t4_suit_pulse_cryst01_edc_03
+build: Liino.gear.3.id=item_equip_t4_suit_pulse_cryst01_edc_03
+# list.si-pieces
+= list
+build: Si.gear.2.id=item_equip_t4_suit_heal01_edc_03
+build: Si.gear.3.id=item_equip_t4_suit_atk02_hand_03
+# fast.long-heritage
+= fast
+slot1: Last Rite
+build: Last Rite.weapon.id=wpn_claym_0019
+build: Last Rite.weapon.skillLevels=[9,9,9]
+# fast.long-heritage-one
+= fast
+slot1: Last Rite
+build: Last Rite.weapon.id=wpn_claym_0019
+# fast.phantom-pain
+= fast
+slot1: Last Rite
+build: Last Rite.weapon.id=wpn_claym_0016
+build: Last Rite.weapon.skillLevels=[9,9,9]
+# fast.seeker
+= fast
+slot1: Last Rite
+build: Last Rite.weapon.id=wpn_claym_0011
+build: Last Rite.weapon.skillLevels=[9,9,9]
+# fast.khravengger
+= fast
+slot1: Last Rite
+build: Last Rite.weapon.id=wpn_claym_0013
+# fast.sundered-dupe
+= fast
+slot1: Last Rite
+build: Last Rite.weapon.skillLevels=[9,9,5]
+# fast.lastrite-pieces
+= fast
+slot1: Last Rite
+build: Last Rite.gear.1.id=item_equip_t4_parts_wuling02_body_05
+build: Last Rite.gear.3.id=item_equip_t4_suit_burst01_edc_01
+# fast.bracing-slab
+= fast
+slot1: Last Rite
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+# fast.gear-all
+= fast
+slot1: Last Rite
+build: Last Rite.gear.1.id=item_equip_t4_parts_wuling02_body_05
+build: Last Rite.gear.3.id=item_equip_t4_suit_burst01_edc_01
+build: Si.gear.2.id=item_equip_t4_suit_heal01_edc_03
+build: Si.gear.3.id=item_equip_t4_suit_atk02_hand_03
+build: Arcane.gear.1.id=item_equip_t4_suit_fire_natr01_hand_04
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+build: Liino.gear.0.id=item_equip_t4_suit_pulse_cryst01_body_02
+build: Liino.gear.1.id=item_equip_t4_suit_atb01_hand_05
+build: Liino.gear.2.id=item_equip_t4_suit_pulse_cryst01_edc_03
+build: Liino.gear.3.id=item_equip_t4_suit_pulse_cryst01_edc_03
+# fast.si-pieces
+= fast
+slot1: Last Rite
+build: Si.gear.2.id=item_equip_t4_suit_heal01_edc_03
+build: Si.gear.3.id=item_equip_t4_suit_atk02_hand_03

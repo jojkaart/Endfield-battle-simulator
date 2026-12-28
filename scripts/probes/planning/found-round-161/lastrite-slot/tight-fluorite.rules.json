@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "efsim slot: Fluorite in Liino's slot, beside Last Rite, Si, Arcane; for the tight player.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"sp": {"atLeast": 150}}, {"not": {"ultimate": "Fluorite"}}]}, "do": {"operator": "Fluorite", "cast": "battle"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Last Rite", "below": 50}}, {"sp": {"atLeast": 200}}]}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"any": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"staggered": true}]}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Fluorite"}, {"any": [{"stagger": {"below": 70}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}]}, "do": {"operator": "Fluorite", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}
