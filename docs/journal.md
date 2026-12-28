@@ -40,6 +40,16 @@ the owner's 6★ at their dupes:
 otherwise. Its layers are nearly full at each ultimate (7 or 8 in 300 s; fewer beside Rossi), but they raise that cast's damage alone:
 +39 to +42% (Rossi's team +26%) against Eminent Repute, while everything else she does loses about 9%.
 
+**Why the owner asked: is anything in the protocol pass's weapon crates worth taking?** Next to nothing. The game's
+TableCfg/UsableItemChestTable (`item_case_wpn_selfselect_bp_1` to `_8`) gives each season's crate its own list, 3 weapons in the first, 14 in
+the newest. All 14, one copy (9/9/4) and at 9/9/9, on everyone the owner plays or might play, in every team there is a list for and round 157's
+slot searches (casual, both starts, 6 seeds), the bench operators once more controlled (4 seeds, the lists not searched again): for the
+main teams' operators all lose, mostly 5 to 30%. What is left:
+
+- Flickers in the Mist for Perlica as the damage dealer, above: against Wild Wanderer, which the owner has, one copy is −1 to +6%, 9/9/9 +4 to +17%.
+- Phantom Pain for a controlled Ember: +8% with one copy, +10% at 9/9/9 (means of four teams, wide).
+- Within about 2% on the mean, or in the noise: Junction Point for Xaihi, Glorious Memory for a controlled Arclight, Phantom Pain for Snowshine.
+
 **Kept.** The lists and teams: scripts/probes/planning/found-round-161/ (guided searches as the casual player, Perlica controlled; Chen's
 lists are round 159's simple ones). No build changed: Perlica keeps Stanza of Memorials, Chen Eminent Repute.
 
