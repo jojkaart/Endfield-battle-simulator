@@ -4,9 +4,35 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 519 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 520 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-28: Round 160: slot 1 as a variant, a weapon set in one command, a sweep asked again by its folder
+
+**Goal:** the open points of the last three friction reports ([summary](friction-done/2026-12-28-round-160.md)). No engine, kit,
+build or list change.
+
+**Done**
+
+- **`efsim rules --slot1-variant <op>`**, crossed with `--controlled-variant`, and `slot1:` in a `.forms` case. The sentences on slot 1 of
+  five team pages are cases now. One was wrong: beside Typhoeus "who stands in slot 1 changes nothing", but **with Kay there the casual list
+  deals 5.1% ± 0.4 less**. The order of the team also says which of two combos goes first that light up together; with that order held, it
+  is 0.0%. `--settle` doesn't search for that by design, and so couldn't see it.
+- **`node scripts/roster.ts set <operator> weapon=<weapon> gear.<n>=<piece>`**: the roster, every scenario held to it, then what the words
+  and pages still say of the old one.
+- **`efsim slot --go-on <folder>`**: the sweep's own question with today's roster. On a copy of round 157's sweep of Kay's slot with one
+  changed weapon: 8 minutes instead of 75.
+
+**Measured, no code:** whether `--settle` can leave out operators for slot 1 by playing the list just found with them there. All 45
+such searches of round 158, against that loss: close pairs lose up to 16.4% with the first list (searched 4 to 9% behind), far ones from 13.7%. A
+bound that is safe saves 6 of 45, in one team.
+
+**Dropped:** `:<levels>` for the roster's weapon (they follow from what the owner has); `--with` for `--go-on`; a word of it on whether
+the page still has the list compared with (the folder doesn't know the page).
+
+**Decided:** with `--go-on`, a changed build of somebody the owner doesn't play is left out rather than searched: 4 of the 12
+changed since round 157.
 
 ## 2026-12-28: Round 158: who to control and who stands in slot 1 is asked first, and the roster wears what the owner has
 
@@ -360,31 +386,3 @@ schema path of the folder it goes to and one "Found by …" sentence.
 **Problems:** the first version of the pairs never saw the plainer edits, for the round before had already tried
 them and the pool leaves those out; the first whole searches, which reached neither case, led to it. A restart of the
 container ended one batch; the results so far were in their files.
-
-## 2026-12-27: Round 150: three friction points on the tools
-
-**Goal:** three points of the reports of rounds 147 B, 146 and 142. No kit, engine rule or rule list changes, and no
-verdict moves.
-
-**Done:**
-
-- **The logs' kept answers go by no CLI and no lean core code.** Nothing measure's workers import, read or start is in
-  packages/cli or packages/lean (a traced worker over every job kind, and a test that walks the imports). What is played
-  there, the team pages' cases and smoke's comparison, keeps the whole key. The kept logs go stale once more, by the
-  key's change.
-- **A combo icon's life is read from shut-icons.ts's rows** (icon-life.ts had a collector of its own, longer and wrong in
-  17 presses of 1730: 16 that no log has, and Rossi's third combo counted against another skill's window). `replay
-  --windows` says when a Stagger taken from the log lights no icon.
-- **The made-up kits get 23 options of a trigger that kits use and nothing drew** (scripts/lean-made-up-options.ts), each
-  from a stream of its own and in one fight of ten. The two faults round 142's review found by hand are found by two
-  seeds each, and weren't before.
-
-**How the seeds were judged:** each of seeds 1 to 2000 that differs was played again with one thing taken out of its kits:
-a buff's worth that reads the enemy, `fromKinds`, the enemy's own element. Equal without it, that was the cause. Most
-are differences known already, three mean nothing (a combo pressed on its cooldown, a window that never opens, SP below
-nothing).
-
-**Found, not judged** (lean-core.md "Meant differences", with the smallest kits): the two engines differ on which skill is
-behind what a teammate's trigger set off, on Combustion's last tick when something is applied to the enemy earlier on its
-frame, and on a reaction whose own hit empties the Stagger bar. No kit comes to the first two, and of ours only Antal's
-combo could come near the third.

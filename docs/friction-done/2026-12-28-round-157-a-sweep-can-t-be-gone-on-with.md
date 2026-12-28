@@ -55,3 +55,9 @@ worktree-agent-af9a5500efaab05c4, merged at 61003a8b. Three points, the most cos
 - `slot`'s line on another controlled (round 155) named Laevatain in Mimino's slot by itself.
 - `team-pages --check`: seconds to know that no page needed filling.
 - premerge's reuse: 210 of 430 test files left to run after the first merge of main, 49 after the second, which was docs alone.
+
+## Outcome (round 160)
+
+- 1 (`efsim slot` still searches the seven operators the owner doesn't play): done by round 158 (f21a2cf1): `notPlayed` in examples/roster.json; the report names who was left out.
+- 2 (A finished sweep can only be gone on with while every file it was asked with is still the same): done (c0840b50): `efsim slot --go-on <folder> [--reach <n>]`. Tried on a copy of this round's casual sweep of Kay's slot with Last Rite's new weapon: her two searches, 8 min instead of the sweep's 75. With the whole roster of today 12 of the 26 have another weapon; the four of them the owner doesn't play are left out. Without `--with` (the reach says who gets more searches) and without a word on whether the page still has the list compared with: asked.json doesn't say which file it came from, and `team-pages --check` watches the pages.
+- 3 (tests/slot.test.ts takes 53 s alone and 68 to 73 s under load, over the 40 s a file may take): done by round 158 (d8d33b59): the runs are in tests/slot-run.test.ts.
