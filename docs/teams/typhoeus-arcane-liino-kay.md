@@ -380,23 +380,25 @@ team. Si's weapon and gear are the owner's own; Liino's are ours. The numbers co
 
 `efsim slot` over the whole roster (docs/design/rules.md "Who fits this slot"): two to four searches each,
 more for whoever came near, 64 seeds, both starts, against the best list found for the one who stands there
-(so a point off the tables above). The builds of the others are the ones
+(so a point off the tables above). In Liino's place and Arcane's everyone up to 20% behind had all four, one of them
+from the simplest lists there are (round 157): some gained up to 6 points, but nobody except Si comes within 10% of the one who
+stands there. The builds of the others are the ones
 [in the roster](../../examples/roster.json); half of them are defaults of ours.
 
 | | Kay's slot: casual | 0.3 s | Liino's slot: casual | 0.3 s | Arcane's slot: casual | 0.3 s |
 |---|---|---|---|---|---|---|
 | Si | −15.9% | −16.7% | **−2.9%** | **−4.6%** | −9.2% | **−7.4%** |
-| Ardelia | −9.1% | **−4.4%** | −11.9% | −17.4% | −11.8% | −19.5% |
-| Perlica | −15.2% | −16.1% | −15.0% | −16.7% | −18.0% | −18.8% |
-| Gilberta | −22.5% | −27.7% | −13.0% | −12.7% | −15.3% | −12.8% |
-| Rossi | −24.3% | −31.1% | −12.3% | −17.2% | −17.2% | −23.3% |
+| Ardelia | −9.1% | **−4.4%** | −11.9% | −14.4% | −11.8% | −13.1% |
+| Perlica | −15.2% | −16.1% | −15.0% | −15.4% | −18.0% | −16.6% |
+| Gilberta | −22.5% | −27.7% | −13.0% | −12.7% | −13.4% | −12.8% |
+| Rossi | −24.3% | −31.1% | −12.3% | −11.4% | −17.2% | −23.3% |
 | Akekuri | −20.9% | −25.3% | −18.4% | −21.4% | −25.9% | −30.5% |
 | Xaihi | −27.4% | −31.1% | −20.8% | −21.5% | −25.6% | −27.1% |
 | Wulfgard | −27.0% | −31.6% | −22.0% | −25.7% | −25.3% | −29.2% |
 | Laevatain | −29.8% | −35.1% | −21.4% | −27.7% | −23.9% | −29.8% |
 | Endministrator | −28.9% | −34.6% | −21.5% | −27.6% | −25.2% | −30.5% |
 | Purrchena | −29.4% | −34.1% | −26.2% | −28.8% | −24.1% | −26.5% |
-| Last Rite | −27.0% | −33.3% | −23.6% | −29.2% | −28.3% | −34.6% |
+| Last Rite (with Khravengger, which the owner doesn't have) | −27.0% | −33.3% | −23.6% | −29.2% | −28.3% | −34.6% |
 | Arclight | −29.1% | −31.2% | −25.7% | −29.9% | −30.9% | −34.7% |
 | Fluorite | −27.2% | −34.7% | −25.0% | −29.3% | −30.7% | −35.2% |
 | Mimino | −30.0% | −36.5% | −25.1% | −30.1% | −30.2% | −35.4% |

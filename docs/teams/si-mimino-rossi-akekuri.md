@@ -602,7 +602,7 @@ Fluorite: with the lists they have they do little more than an empty place.)
 | Liino (P0) | −4.5% ± 0.8 | −4.5% ± 0.3 |
 | Endministrator (P4) | −6.1% ± 1.0 | −6.8% ± 0.5 |
 | Wulfgard (P5) | −7.3% ± 0.8 | −5.4% ± 0.3 |
-| Last Rite (P0) | −7.5% ± 0.8 | −12.8% ± 0.3 |
+| Last Rite (P0, with Khravengger, which the owner doesn't have) | −7.5% ± 0.8 | −12.8% ± 0.3 |
 | Lifeng (P0) | −8.4% ± 0.8 | −15.6% ± 0.3 |
 | Estella (P5) | −9.1% ± 0.9 | −14.1% ± 0.3 |
 | Typhoeus (P0) | −9.8% ± 0.8 | −13.1% ± 0.3 |
@@ -629,7 +629,8 @@ operator is worth beside these three, Gilberta's apart.
 
 **Laevatain** was last by far in round 86's sweep (−35%), because the simulated player of
 that round couldn't take control back after her ultimate. That is mended, and she is level
-with Mimino.
+with Mimino. For a casual player she is better controlled herself: the same list then deals
+about 5% more than Mimino's best (round 157), still 10% less than Gilberta's.
 
 **What the slot needs, and why Mimino falls short.** Rossi deals over
 half of the damage and lives on SP. Mimino's battle skill takes a net 50
