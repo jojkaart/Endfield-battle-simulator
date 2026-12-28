@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella.forms; code at de1823a0; seeds 512 from 400001, 32 from 500001, 160 from 31001, 128 from 400001; made of lists=a4dc8eccca builds=500adee153 player=b00d46bf98 kits=9004f618a1 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella.forms; code at fa4781bb with uncommitted changes; seeds 512 from 400001, 32 from 500001, 160 from 31001, 128 from 400001; made of lists=869a98c57e builds=140f1f50b8 player=b00d46bf98 kits=d07b0b0635 core=62018dcb15 -->
 # A good team for Estella
 
 **In short** (round 159, 2026-12-28). The question was which three of the owner's operators make a team that is good *and* in which
@@ -11,8 +11,7 @@ her own skills matter. All 1,540 trios beside Estella were played, without the m
 | **[Rossi and Akekuri](#the-strongest-with-rossi-and-akekuri)**: the strongest | **61,082<!--rossi casual-->** | **74,659<!--rossi-fast tight-->** | 14.6%<!--rossi casual Estella credited--> | 6, 5, 5 |
 | **[Arcane and Kay](#in-between-with-arcane-and-kay)**: in between | 47,879<!--kay casual--> | 55,801<!--kay tight--> | 23.6%<!--kay casual Estella credited--> | 22, 2, 4 |
 | *Akekuri and Arcane: today's team* | 43,971<!--today casual--> | 54,393<!--today-fast tight--> | 25.9%<!--today casual Estella credited--> | 12, 10, 5 |
-| **[Akekuri and the Endministrator](#the-most-of-estella-with-the-endministrator)**: the most of Estella | 38,238<!--endmin casual--> | 51,489<!--endmin-fast tight--> | 31.3%<!--endmin casual Estella credited--> | 15, 10, 6 |
-| *the same with another sword on the Endministrator* | 43,757<!--endmin.sword casual--> | 60,886<!--endmin-fast.sword tight--> | 29.1%<!--endmin.sword casual Estella credited--> | as above |
+| **[Akekuri and the Endministrator](#the-most-of-estella-with-the-endministrator)**: the most of Estella | 44,253<!--endmin casual--> | 61,249<!--endmin-fast tight--> | 29.2%<!--endmin casual Estella credited--> | 15, 10, 6 |
 
 - **Play the one with Rossi and Akekuri.** The page of today's team says Estella's battle skill is never pressed there and
   only the attacks and the ultimate are left. That was the search's doing: with the list below she plays her
@@ -20,9 +19,8 @@ her own skills matter. All 1,540 trios beside Estella were played, without the m
 - **To have her as one of the two who do the damage: with Arcane and Kay.** It deals a little more than today's team to a casual player, and
   [nobody but the four strongest damage dealers](#is-she-the-right-one-for-the-place) would do better in her place. But it is nearly all
   battle skill: her combo hardly ever lights up. For the whole kit at that share today's team stays a good one.
-- **The Endministrator only after changing the sword once.** With Prominent Edge, which the owner has on them, the team is
-  behind today's (at 0.3 s by too little to tell); with Eminent Repute it is level for a casual player, ahead for a fast one, and she does more in it than in any
-  other good team.
+- **For the most of her kit: with Akekuri and the Endministrator.** Level with today's team for a casual player, ahead of it for a fast
+  one, and she does more in it than in any other good team.
 
 DPS over 300 s, Estella controlled, the mean of a start with full and one with empty ultimates, on seeds nothing was chosen on. "Her
 share" is the damage she is responsible for, what her debuffs add to the others' hits included. A gap between two teams
@@ -116,21 +114,21 @@ Here her kit works as its texts read: Heat from Si and Akekuri, her Cryo onto it
 Endministrator crushes what she has lifted.
 
 **With fast reactions** [another list](../../examples/variants/estella-si-akekuri-endmin-precise.rules.json) is worth
-+24.1% ± 0.1<!--endmin-fast/endmin tight--> (and −4.4% ± 0.2<!--endmin-fast/endmin casual--> to a casual player). It has more to watch
++28.7% ± 0.2<!--endmin-fast/endmin tight--> (and −2.9% ± 0.2<!--endmin-fast/endmin casual--> to a casual player). It has more to watch
 (complexity 75<!--endmin-fast complexity--> against 54<!--endmin complexity-->): Si's combo goes before the ultimates and Estella's
-ultimate waits for 100 SP; her battle skill waits until her combo is off cooldown; Akekuri's while the Stagger bar
-is above 70%; Si's while there is Heat on the enemy; and at 250 SP on an enemy without Vulnerable the Endministrator's comes by itself.
+ultimate waits for 100 SP; her battle skill waits until her combo is off cooldown, Akekuri's as long as the Stagger bar
+is above 70%, and Si's as long as there is Heat on the enemy; and at 250 SP on an enemy without Vulnerable the Endministrator's comes by itself.
 
-**The sword.** With **Eminent Repute** (the owner has it at two dupes, and nobody in the owner's teams wears it) for Prominent Edge, the same
-lists deal +14.4% ± 0.0<!--endmin.sword/endmin casual--> for a casual and +18.3% ± 0.0<!--endmin-fast.sword/endmin-fast tight--> for a fast player: when the
-Endministrator crushes, it raises the ATK of all four, and here that comes right after each of the Endministrator's combos. The Endministrator is in none of the
-teams the other pages recommend, so it is one switch and not one to undo.
+**The sword** is the owner's Grand Vision, without dupes (the owner, 2026-12-28; before that this page had Prominent Edge, a wrong
+record of ours). It is the right one: each of the Endministrator's combos readies +57.6% Physical DMG for the next battle skill or ultimate, and
+here the battle skill comes right behind. Eminent Repute, the only other one as good, is 1% behind it here, Sundering Steel 7%, Prominent
+Edge at full dupes 12 to 14% (48 seeds). A new search from either list with it found nothing better.
 
 | Change | Casual player | At 0.3 s |
 |---|---|---|
-| the Endministrator's combo without the battle skill | −9.1% ± 0.4<!--endmin-no-pair/endmin casual--> | −7.0% ± 0.2<!--endmin-no-pair/endmin tight--> |
-| Estella's battle skill at every 100 SP, Heat or not | −18.3% ± 0.3<!--endmin-estella-any/endmin casual--> | −21.7% ± 0.2<!--endmin-estella-any/endmin tight--> |
-| no battle skill of Akekuri's | −16.8% ± 0.4<!--endmin-no-akekuri/endmin casual--> | −12.4% ± 0.2<!--endmin-no-akekuri/endmin tight--> |
+| the Endministrator's combo without the battle skill | −15.8% ± 0.4<!--endmin-no-pair/endmin casual--> | −12.4% ± 0.3<!--endmin-no-pair/endmin tight--> |
+| Estella's battle skill at every 100 SP, Heat or not | −21.9% ± 0.4<!--endmin-estella-any/endmin casual--> | −26.1% ± 0.2<!--endmin-estella-any/endmin tight--> |
+| no battle skill of Akekuri's | −15.9% ± 0.4<!--endmin-no-akekuri/endmin casual--> | −10.6% ± 0.2<!--endmin-no-akekuri/endmin tight--> |
 
 ## Is she the right one for the place?
 
@@ -142,7 +140,7 @@ of their own, a casual player, whoever does best controlled:
 | Si, Akekuri, Rossi | 61,082<!--rossi casual--> | [Gilberta](si-mimino-rossi-akekuri.md#with-gilberta) | 80,644<!--gilberta casual--> |
 | Si, Arcane, Kay | 47,879<!--kay casual--> | Typhoeus | 71,579<!--typhoeus casual--> |
 | Si, Akekuri, Arcane | 43,971<!--today casual--> | Rossi | 72,253<!--arcane-rossi casual--> |
-| Si, Akekuri, the Endministrator | 38,238<!--endmin casual--> | Rossi | 62,852<!--endmin-rossi casual--> |
+| Si, Akekuri, the Endministrator | 44,253<!--endmin casual--> | Rossi | 68,040<!--endmin-rossi casual--> |
 
 So by damage alone she is never the right one, and least far off with Rossi and Akekuri: a quarter less, where the
 other three lose a third and more. The same look on simple lists at 50 weaker trios in which she does 30 to 70% of the damage found no better place: 21 to
@@ -158,7 +156,7 @@ a casual player:
 | Si, Akekuri, Arcane | 47,352<!--today.si casual--> | Kay | 52,167<!--akekuri-kay casual--> |
 
 So **with Arcane and Kay nobody but those four would be better in her place**. In today's team Kay would be, by a tenth, and beside the
-Endministrator by about 5%.
+Endministrator by about 5% (measured with Prominent Edge there).
 
 ## Who to control
 
@@ -169,7 +167,7 @@ Estella everywhere above, as the owner plays her. For whoever likes Si as well, 
 - **With Arcane and Kay**, Si gives +4.9% ± 0.4<!--kay.si/kay casual--> (casual) and +4.6% ± 0.3<!--kay.si/kay tight--> (at 0.3 s) with the same list, and
   +11.0% ± 0.5<!--kay.si-own/kay casual--> and +9.8% ± 0.3<!--kay.si-own/kay tight--> with two waits that Estella controlled gains nothing from: Si's ultimate
   from 70% of the Stagger bar on, and Estella's battle skill only while Si's Artful Intent runs.
-- **With the Endministrator**, Si gives +4.0% ± 0.4<!--endmin.si/endmin casual--> and +5.4% ± 0.3<!--endmin.si/endmin tight-->; another search with Si controlled found nothing better.
+- **With the Endministrator**, Si gives +3.7% ± 0.4<!--endmin.si/endmin casual--> and +5.8% ± 0.3<!--endmin.si/endmin tight-->; another search with Si controlled found nothing better.
 - In [today's team](estella-si-akekuri-arcane.md#who-to-control) Si gives a casual player +7.7% ± 0.2<!--today.si/today casual-->.
 
 ## What to farm
@@ -180,8 +178,8 @@ the teams with Kay and the Endministrator; the pieces known from the other pages
 | Change (one piece) | Rossi and Akekuri | Arcane and Kay | the Endministrator |
 |---|---|---|---|
 | **Rossi: LYNX Slab** for the Type 50 Yinglung Radar T1 | **+3.0% ± 0.0<!--rossi.slab/rossi casual-->** | – | – |
-| **Estella: Swordmancer TAC Gloves** for the Æthertech Light Gloves | **+1.7% ± 0.0<!--rossi.tac-gloves/rossi casual-->** | **+1.1% ± 0.0<!--kay.tac-gloves/kay casual-->** | **+2.5% ± 0.0<!--endmin.tac-gloves/endmin casual-->** |
-| Estella: Grizzled Edge Gauntlets for the same | −0.5% ± 0.3<!--rossi.gauntlets/rossi casual--> | +0.3% ± 0.2<!--kay.gauntlets/kay casual--> | +1.8% ± 0.3<!--endmin.gauntlets/endmin casual--> |
+| **Estella: Swordmancer TAC Gloves** for the Æthertech Light Gloves | **+1.7% ± 0.0<!--rossi.tac-gloves/rossi casual-->** | **+1.1% ± 0.0<!--kay.tac-gloves/kay casual-->** | **+2.1% ± 0.0<!--endmin.tac-gloves/endmin casual-->** |
+| Estella: Grizzled Edge Gauntlets for the same | −0.5% ± 0.3<!--rossi.gauntlets/rossi casual--> | +0.3% ± 0.2<!--kay.gauntlets/kay casual--> | +1.7% ± 0.3<!--endmin.gauntlets/endmin casual--> |
 
 - **Rossi's slab first**, then the TAC Gloves; together +4.7% ± 0.0<!--rossi.slab-gloves/rossi casual-->. Both are what [the page of today's
   team](estella-si-akekuri-arcane.md#what-to-farm-for-the-better-teams) names for its better teams.
@@ -198,7 +196,7 @@ the teams with Kay and the Endministrator; the pieces known from the other pages
 - **The teams where she does the most** (45 to 70% of the damage) deal 16,000 to 30,000: the others only help her there, and
   that isn't enough.
 - **The Physical team her texts suggest**, with the Endministrator and Chen Qianyu beside Akekuri, deals about 37,000 after a quick search, with
-  Eminent Repute on one of the two: behind today's team too.
+  Eminent Repute on one of the two: behind today's team.
 - Others that were good: Rossi and Gilberta beside Si (59,000, she 10%), Rossi and Gilberta beside Akekuri (53,000, 15%), Rossi and
   Arcane beside Si (54,000, 15%), Laevatain and Arcane beside Si (52,000, 10%).
 - Not tried: gear of other sets for the Endministrator, and an enemy that isn't alone.

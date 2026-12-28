@@ -8,6 +8,10 @@ Perlica's teams in the Endministrator's slot, is in the
 and numbers are those of their day, before the rules of rounds 91 to 149, and "the
 example" there is this team's list of then.
 
+**The Endministrator's sword is Grand Vision, without dupes** (the owner, 2026-12-28). Every number on this page was played with
+Prominent Edge, a wrong record of ours. With Grand Vision in the owner's gear the casual list deals 61,620 ± 340 (128 seeds from
+400001) where the table below has 57,622: level with Arcane and Perlica in the slot, and Akekuri still a tenth ahead.
+
 **Mimino is P5** (the owner: every 5-star is). Until 2026-12-25 the files had
 her at P0, and every number on this page was played so. In the team with Akekuri
 P5 is worth +1.55% ± 0.52 casually (66,051 → 67,075) and +2.15% ± 0.19 played
@@ -75,7 +79,7 @@ number of this page; the owner's 5-star weapons are at full dupes
 | 1 | Si | P0 | 12/12/12/12 | Jade Vessel 9/9/4 |
 | 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/9 |
 | 3 | Rossi | P0 | 12/12/12/12 | Lupine Scarlet, one dupe: 9/9/5 |
-| 4 | Endministrator | P4 | 12/12/12/12 | Prominent Edge 9/9/4 |
+| 4 | Endministrator | P4 | 12/12/12/12 | Prominent Edge 9/9/4 then, Grand Vision 9/9/4 now |
 
 The Endministrator is the female kit (chr_0003_endminf; the owner: the
 gender makes no difference to the kit). Mimino's skills are her

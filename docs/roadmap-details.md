@@ -125,7 +125,8 @@ says how long it takes.
 
 ### The owner's weapons
 
-The owner's list (2026-12-28) is [examples/owned-weapons.json](../examples/owned-weapons.json): one copy each, with its dupes.
+The owner's list (2026-12-28) is [examples/owned-weapons.json](../examples/owned-weapons.json): the 6★ ones, one copy each, with
+its dupes. Every 4★ and 5★ weapon is the owner's too, at full dupes (the same day).
 **One build an operator, the same in every team** (the owner, the same day): the weapon has to be switched by hand with every change
 of team, so one that is better in one team alone isn't worth recommending, however clear its gain there; the same goes for gear.
 **Who the owner doesn't play** (the same day): the male operators, which by the game's profiles are Alesh, Antal, Catcher, Da Pan, Lifeng,
@@ -139,11 +140,18 @@ Every owned weapon was tried on every operator of the pages' teams with the list
 - Nobody else wears the wrong one: Si, Rossi, Akekuri, Typhoeus, Liino, Kay, Laevatain, Estella and Mimino each have the best of what
   there is, and so has Gilberta. Wulfgard's Star of Tomorrow is known (+2.3%).
 - **Laevatain, Liino, Typhoeus and Gilberta wear their signatures**, as the owner said of every limited operator.
+- **The Endministrator wears Grand Vision without dupes** (the owner, 2026-12-28; until then our files had Prominent Edge). No other
+  sword of the owner's is better by more than 0.6% in the four lists there are; Eminent Repute is level.
 - **Everyone else of the roster has the best one nobody else of it wears** (round 158, every owned weapon of their type in the lists of round
-  157's slot searches, three Kay team slots, Wulfgard's and Mimino's). Five got a better one: Xaihi (Chivalric Virtues, +3%), Fluorite
-  (Wedge, +2%), Arclight (Fortmaker, +2%), Chen Qianyu (Eminent Repute) and Avywenna (Valiant), +1% each. Ember, whose
+  157's slot searches, three Kay team slots, Wulfgard's and Mimino's). Four got a better one: Xaihi (Chivalric Virtues, +3%), Fluorite
+  (Wedge, +2%), Arclight (Fortmaker, +2%) and Avywenna (Valiant, +1%). Ember, whose
   Thunderberge the owner doesn't have, does as well with any 5★ one. Perlica, Purrchena and Snowshine had their best. Xaihi would
-  have 6% with Stanza of Memorials, which is Perlica's.
+  have 6% with Stanza of Memorials, which is Perlica's. No 4★ one does better than what they wear (2026-12-28).
+- **Chen Qianyu: Sundering Steel**, no longer Eminent Repute (the owner asked why, 2026-12-28: she can't trigger its third skill,
+  as she has neither Crush nor Breach). It was there for its plain stats alone, 0.7% ahead in those slots, where she does little. In
+  Physical teams with the Endministrator (round 159's simple lists) Sundering Steel is 0.7 to 2.7% ahead of it, as her Lifts trigger it. Only
+  Rossi's Lupine Scarlet is better, by 4 to 9%.
+  **A comparison of weapons in teams that don't use the operator says little: look at whether the weapon's skill can trigger at all.**
 
 ### The loop
 

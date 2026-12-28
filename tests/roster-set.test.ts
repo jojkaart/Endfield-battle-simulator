@@ -44,10 +44,11 @@ describe("roster.ts set", () => {
     unchanged(before);
   });
 
-  it("knows the Endministrator by name, one of the game's two, and gives the 4★ weapon back", () => {
-    const { before, names } = set("Endministrator", "weapon=Sundering Steel");
-    expect(names).toEqual(["Prominent Edge"]);
-    set("Endministrator", "weapon=Prominent Edge");
+  it("knows the Endministrator by name, one of the game's two, and gives a 4★ weapon at full dupes", () => {
+    const { before, names } = set("Endministrator", "weapon=Prominent Edge");
+    expect(names).toEqual(["Grand Vision"]);
+    expect(readRoster(data, ROSTER).get("chr_0003_endminf")?.build.weapon).toEqual({ id: "wpn_sword_0008", level: 90, skillLevels: [9, 9, 9] });
+    set("Endministrator", "weapon=wpn_sword_0021");
     unchanged(before);
   });
 

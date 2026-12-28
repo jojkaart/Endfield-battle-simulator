@@ -165,14 +165,14 @@ describe("the roster", () => {
     }
   });
 
-  it("each with a weapon of the owner's, at its dupes: a 5★ one has them all, another those of owned-weapons.json", () => {
+  it("each with a weapon of the owner's, at its dupes: a 4★ or 5★ one has them all, a 6★ one those of owned-weapons.json", () => {
     const { dupes } = JSON.parse(readFileSync(join(ROOT, "examples/owned-weapons.json"), "utf8")) as { dupes: Readonly<Record<string, number>> };
-    expect(Object.keys(dupes).filter((weapon) => (data.weapons[weapon]?.rarity ?? 5) === 5)).toEqual([]);
+    expect(Object.keys(dupes).filter((weapon) => data.weapons[weapon]?.rarity !== 6)).toEqual([]);
     for (const [operator, { build }] of roster) {
       const name = data.operators[operator]?.name as string;
       const { id: weapon, skillLevels } = build.weapon as { id: string; skillLevels: readonly number[] };
       const { rarity } = data.weapons[weapon] as { rarity: number };
-      expect([name, skillLevels]).toEqual([name, [9, 9, rarity === 5 ? 9 : 4 + (dupes[weapon] ?? NaN)]]);
+      expect([name, skillLevels]).toEqual([name, [9, 9, rarity === 4 || rarity === 5 ? 9 : 4 + (dupes[weapon] ?? NaN)]]);
     }
   });
 

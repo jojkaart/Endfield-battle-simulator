@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Estella's team with the Endministrator in Arcane's slot (docs/teams/estella.md). The Endministrator's build is the owner's, Prominent Edge included. Full ultimate energy at the start. For rule lists only: no timeline rotation.",
+  "description": "Estella's team with the Endministrator in Arcane's slot (docs/teams/estella.md). The Endministrator's build is the owner's, Grand Vision included. Full ultimate energy at the start. For rule lists only: no timeline rotation.",
   "team": [
     {
       "operator": "chr_0019_karin",
@@ -128,7 +128,7 @@
         "ultimate": 12
       },
       "weapon": {
-        "id": "wpn_sword_0008",
+        "id": "wpn_sword_0021",
         "level": 90,
         "skillLevels": [
           9,

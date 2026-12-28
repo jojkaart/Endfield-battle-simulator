@@ -36,14 +36,6 @@ file: examples/variants/estella-si-arcane-kay.rules.json
 file: examples/variants/estella-si-akekuri-endmin.rules.json
 # endmin-fast
 file: examples/variants/estella-si-akekuri-endmin-precise.rules.json
-# endmin.sword
-= endmin
-build: Endministrator.weapon.id=wpn_sword_0013
-build: Endministrator.weapon.skillLevels=[9,9,6]
-# endmin-fast.sword
-= endmin-fast
-build: Endministrator.weapon.id=wpn_sword_0013
-build: Endministrator.weapon.skillLevels=[9,9,6]
 
 // Is she the right one for the place? The best without her
 @scenario examples/variants/si-gilberta-rossi-akekuri

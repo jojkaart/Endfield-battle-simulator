@@ -4,7 +4,7 @@
 //
 // Usage: node scripts/roster.ts set <operator> [weapon=<weapon>] [gear.<n>=<piece>]…
 //          <weapon>, <piece>: an id, or the whole name as the game has it. The weapon's skill levels are what the owner has
-//          of it (examples/owned-weapons.json; a 5★ one is at full dupes), so after a change there the same weapon again
+//          of it (examples/owned-weapons.json; a 4★ or 5★ one is at full dupes), so after a change there the same weapon again
 //          writes them. Refused: one the owner lacks, that somebody else wears, or of another type than the operator's.
 //          gear.<n>: the piece in place n of their build, from 0 (as rules --build-variant counts), artificed as the old one.
 //          A scenario with other gear on purpose (OTHER_GEAR) keeps it.
@@ -80,7 +80,7 @@ function ownWeapon(data: GameData, root: string, id: string, word: string): NonN
   const weapon = named(data.weapons, word, "weapon");
   if (weapon.weaponType !== weaponType) throw new Error(`${weapon.name} isn't a weapon of ${who}'s type`);
   const { dupes } = JSON.parse(readFileSync(join(root, "examples/owned-weapons.json"), "utf8")) as { dupes: Readonly<Record<string, number>> };
-  const third = weapon.rarity === 5 ? 9 : 4 + (dupes[weapon.id] ?? NaN);
+  const third = weapon.rarity === 4 || weapon.rarity === 5 ? 9 : 4 + (dupes[weapon.id] ?? NaN);
   if (Number.isNaN(third)) throw new Error(`the owner doesn't have ${weapon.name} (examples/owned-weapons.json)`);
   for (const [other, { build }] of readRoster(data, join(root, "examples/roster.json"))) if (other !== id && build.weapon?.id === weapon.id) throw new Error(`${data.operators[other]?.name} wears ${weapon.name}, and there is one: give them another first`);
   return { id: weapon.id, level: 90, skillLevels: [9, 9, third] };

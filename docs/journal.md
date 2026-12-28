@@ -4,9 +4,31 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 521 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 522 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-28: Chen Qianyu's and the Endministrator's swords: Sundering Steel and Grand Vision
+
+**Goal.** The owner asked how Chen Qianyu came to wear Eminent Repute, whose third skill she can't trigger. Meanwhile the owner told us that every
+4★ and 5★ weapon is theirs at full dupes, and that their Endministrator wears Grand Vision (9/9/4).
+
+**Done**
+- **Chen Qianyu wears Sundering Steel.** Round 158 took the sword that dealt most in teams that hardly use her, where Eminent Repute's
+  plain stats were 0.7% ahead. In Physical teams with the Endministrator (two of round 159's simple lists, scratch) Sundering Steel is
+  0.7 to 2.7% ahead of it.
+- **The Endministrator wears Grand Vision**, in the roster and in every scenario. Our files had said Prominent Edge since 2026-12-19, and
+  `confirmed` called that the owner's word: the owner had said of that one team that everyone in it used their signature weapon, and we
+  wrote down the wrong sword. In general only the limited 6★ operators are known to have theirs (the owner, 2026-12-28).
+- **4★ weapons count as owned at full dupes** (scripts/roster.ts, tests/slot.test.ts); examples/owned-weapons.json lists the 6★ ones
+  alone. Tried on the ten others whose weapon we chose: no 4★ one is better than what they wear (Industry 0.1 on Ember +0.4%, noise).
+- **Estella's team with the Endministrator** ([page](teams/estella.md#the-most-of-estella-with-the-endministrator)) is a good one as
+  it is: level with today's team for a casual player, ahead at 0.3 s. A new guided search from each of the two lists kept nothing better.
+
+**Decisions.** The question whether the Endministrator gets Eminent Repute is gone: it is no better than Grand Vision (−1.1% to +0.6% in four lists).
+
+**For next time.** A weapon picked by a comparison needs a look at whether its skill can trigger at all, and a team that uses the operator.
+A `confirmed` weapon should quote what the owner said.
 
 ## 2026-12-28: Round 159: a good team for Estella
 
@@ -351,31 +373,3 @@ player could.
 
 **Limits:** "how good is the best list" stays a matter of luck, up to 10% at 0.3 s; the finished lists were the start of
 most searches. `si-mimino-rossi-endmin`'s own page table over the roster is round 80's except the four rows above.
-
-## 2026-12-27: Round 152: the tools say why, and a friction backlog that is empty
-
-**Goal:** the open points of the reports of rounds 147 A, 149 and 150, one of a hand-back, and the paperwork of the reports since
-round 140. No number changes: no kit, engine rule, rule list or search.
-
-**Done:**
-
-- **Lists out of a comparison of searches**: `guided-ab.ts --found` plays each different final list against today's and
-  its `-stronger` on fresh seeds and writes the better ones. `--before` compares a stage at a search's end with the same
-  search without it, one side searched in place of two.
-- **`efsim gamedata who DisableNormalSkill`**: what gives a tag of one of the game's queries, by operator, with the frames,
-  to whom and behind which checks. Every line of `who` now says those checks, and an action that is switched off.
-- **`lean.ts random --made-up` names the known difference** a new seed comes of, and the key its entry needs. The seed stays
-  a failure until someone enters it. `lean.ts break --tests` takes the slow suite's files.
-- **`tried.ts new` keeps new and staged files too**: it left them out without a word.
-- **`friction.ts size` counted 14 closed points as open**, those whose "Closed by" is in bold.
-
-**Decisions:**
-
-- `playheadOf` keeps its name and gets a comment that names `skillFrameAt`. A new name would have had every pending log
-  replayed, for a function with one reader outside its file.
-- Of the four points about the old engine's replay two are parked. The other two are sentences in docs/kit-process.md:
-  which command shows what a changed kit mark moves in the placement, and what to check before a log argues for an
-  exception.
-
-[The summary](friction-done/2026-12-27-round-152.md), [the new backlog](friction-done/2026-12-27-backlog-after-round-152.md):
-nothing open.

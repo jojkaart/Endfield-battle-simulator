@@ -47,8 +47,6 @@ longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).
   (scripts/probes/planning/found-round-151/: +11% on the plain one, for 5 points of
   complexity); which other teams should have a plainer version of their list beside the
   strong one.
-- Whether the Endministrator gets Eminent Repute for Prominent Edge, which makes [Estella's team with
-  them](teams/estella.md#the-most-of-estella-with-the-endministrator) a good one.
 - How often an attack puts the owner on the ground in a boss fight: three times a minute or
   more would make failed dodges worth simulating ([why](design/failed-dodge.md)).
 - The in-game tests, ranked: [in-game-tests.md](in-game-tests.md).
