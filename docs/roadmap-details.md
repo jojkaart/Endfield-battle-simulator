@@ -98,6 +98,10 @@ says how long it takes.
 - **Last Rite's best team**: controlled, with Arcane in slot 1 (round 156). The owner's Sundered Prince (2026-12-28) puts it
   8% behind Rossi and Akekuri. Estella does 6% of it, so who belongs in Estella's place is open; the slot tables of the Estella,
   Ink Melt, Si and Typhoeus pages have Last Rite with Khravengger, which flatters the row, most with Last Rite controlled.
+- **A search for damage drops a favourite's skills** though keeping them costs nothing: with Rossi and Akekuri every search left out
+  Estella's battle skill and combo, and one that had to keep them found a list 1.7% better for a casual player (round 159). `rules --guided`
+  can't be told to keep an operator's presses; whoever asks for a team around somebody needs that. Estella's teams with Kay and with the
+  Endministrator haven't been through the gear loop.
 - **A row over 10% behind gets its search from simple lists only with `--reach 20`** (round 157: worth it at 0.3 s, in
   the owner's Si team, the Kay team and Ink Melt it hid nobody). Not done: Estella's and the Perlica team's.
 - **Laevatain controlled, in Mimino's slot**, is about 5% ahead of Mimino for a casual player (round 157), 10% behind Gilberta:

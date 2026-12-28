@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-28: Round 159: a good team for Estella](2026-12-28-04-round-159-a-good-team-for-estella.md)
 - [2026-12-28: Round 158: who to control and who stands in slot 1 is asked first, and the roster wears what the owner has](2026-12-28-02-round-158-who-to-control-and-who-stands-in-slot-1-is-asked.md)
 - [2026-12-28: Round 157: searches for whoever a sweep left 10 to 20% behind, and four friction points](2026-12-28-01-round-157-searches-for-whoever-a-sweep-left-10-to-20-behind.md)
 - [2026-12-27: Round 156: Rossi and Last Rite beside Estella, together and apart](2026-12-27-09-round-156-rossi-and-last-rite-beside-estella-together-and.md)

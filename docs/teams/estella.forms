@@ -58,6 +58,13 @@ file: examples/variants/typhoeus-arcane-si-kay.rules.json
 @scenario examples/variants/si-endmin-rossi-akekuri
 # endmin-rossi
 file: examples/variants/si-endmin-rossi-akekuri.rules.json
+// … and the best who is none of the four big damage dealers, against her with Si controlled
+@scenario examples/variants/si-arcane-liino-kay
+# liino-kay
+file: examples/variants/si-arcane-liino-kay.rules.json
+@scenario examples/variants/si-akekuri-arcane-kay
+# akekuri-kay
+file: examples/variants/si-akekuri-arcane-kay.rules.json
 
 // What each part is worth
 @seeds 160 from 31001
@@ -127,6 +134,11 @@ controlled: Akekuri
 # kay.si
 = kay
 controlled: Si
+# kay.si-own
+= kay
+controlled: Si
+7 Si.u: u:Si & stg>=70 > Si.u
+11 Estella.b: sp>=100 & bf:Si.artful_intent > Estella.b
 @scenario examples/variants/estella-si-akekuri-endmin
 # endmin.si
 = endmin

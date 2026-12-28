@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Akekuri, Arcane and Kay, Si controlled, for a casual player (docs/teams/estella.md \"Is she the right one for the place?\"). Round 159 (2026-12-28), one whole search. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"infliction": {"atLeast": 2}}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Kay"}, "do": {"operator": "Kay", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}}
+  ]
+}

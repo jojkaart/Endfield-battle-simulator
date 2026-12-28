@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella.forms; code at 1ed0b41b with uncommitted changes; seeds 512 from 400001, 32 from 500001, 160 from 31001, 128 from 400001; made of lists=5041558894 builds=a5a549a3af player=b00d46bf98 kits=2c7aaf619a core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella.forms; code at de1823a0; seeds 512 from 400001, 32 from 500001, 160 from 31001, 128 from 400001; made of lists=a4dc8eccca builds=500adee153 player=b00d46bf98 kits=9004f618a1 core=62018dcb15 -->
 # A good team for Estella
 
 **In short** (round 159, 2026-12-28). The question was which three of the owner's operators make a team that is good *and* in which
@@ -17,8 +17,9 @@ her own skills matter. All 1,540 trios beside Estella were played, without the m
 - **Play the one with Rossi and Akekuri.** The page of today's team says Estella's battle skill is never pressed there and
   only the attacks and the ultimate are left. That was the search's doing: with the list below she plays her
   whole kit, and a casual player loses nothing by it.
-- **For more of her than that, today's team is already a good one.** Kay in Akekuri's place deals a little more to a casual player and
-  leaves her the same share, but that is nearly all battle skill: her combo hardly ever lights up.
+- **To have her as one of the two who do the damage: with Arcane and Kay.** It deals a little more than today's team to a casual player, and
+  [nobody but the four strongest damage dealers](#is-she-the-right-one-for-the-place) would do better in her place. But it is nearly all
+  battle skill: her combo hardly ever lights up. For the whole kit at that share today's team stays a good one.
 - **The Endministrator only after changing the sword once.** With Prominent Edge, which the owner has on them, the team is
   behind today's; with Eminent Repute it is level for a casual player, ahead for a fast one, and she does more in it than in any
   other good team.
@@ -144,16 +145,31 @@ of their own, a casual player, whoever does best controlled:
 | Si, Akekuri, the Endministrator | 38,238<!--endmin casual--> | Rossi | 62,852<!--endmin-rossi casual--> |
 
 So by damage alone she is never the right one, and least far off with Rossi and Akekuri: a quarter less, where the
-other three lose a third and more. WEAKER
+other three lose a third and more. The same look on simple lists at 50 weaker trios in which she does 30 to 70% of the damage found no better place: 21 to
+49% behind the best other one in every one.
+
+**It is four operators who are ahead of her**: Rossi, Typhoeus, Laevatain and Last Rite, in nearly every trio. When none of them is in the team, because
+they play elsewhere or because Estella is to be the one who hits, she holds her own. Here everybody with Si controlled, who is best in all of these,
+a casual player:
+
+| Beside | with Estella | the best other one but those four | deals |
+|---|---|---|---|
+| **Si, Arcane, Kay** | **53,413<!--kay.si-own casual-->** | Liino | 53,230<!--liino-kay casual--> |
+| Si, Akekuri, Arcane | 47,352<!--today.si casual--> | Kay | 52,167<!--akekuri-kay casual--> |
+
+So **with Arcane and Kay nobody but those four would be better in her place**. In today's team Kay would be, by a tenth, and beside the
+Endministrator by about 5%.
 
 ## Who to control
 
-Estella everywhere above, as the owner plays her. CONTROL
+Estella everywhere above, as the owner plays her. For whoever likes Si as well, the presses are the same and only the basic attacks are Si's:
 
 - **With Rossi and Akekuri: Estella.** With the same presses Si costs −2.6% ± 0.5<!--rossi.si/rossi casual--> for a casual player and
   −10.8% ± 0.4<!--rossi.si/rossi tight--> at 0.3 s, Akekuri −3.9% ± 0.4<!--rossi.akekuri/rossi casual-->, Rossi −7.0% ± 0.5<!--rossi.rossi/rossi casual-->.
-- **With Arcane and Kay**, Si gives +4.9% ± 0.4<!--kay.si/kay casual--> (casual) and +4.6% ± 0.3<!--kay.si/kay tight--> (at 0.3 s) with the same list.
-- **With the Endministrator**, Si gives +4.0% ± 0.4<!--endmin.si/endmin casual--> and +5.4% ± 0.3<!--endmin.si/endmin tight-->.
+- **With Arcane and Kay**, Si gives +4.9% ± 0.4<!--kay.si/kay casual--> (casual) and +4.6% ± 0.3<!--kay.si/kay tight--> (at 0.3 s) with the same list, and
+  +11.0% ± 0.5<!--kay.si-own/kay casual--> and +9.8% ± 0.3<!--kay.si-own/kay tight--> with two waits that Estella controlled gains nothing from: Si's ultimate
+  from 70% of the Stagger bar on, and Estella's battle skill only while Si's Artful Intent runs.
+- **With the Endministrator**, Si gives +4.0% ± 0.4<!--endmin.si/endmin casual--> and +5.4% ± 0.3<!--endmin.si/endmin tight-->; another search with Si controlled found nothing better.
 - In [today's team](estella-si-akekuri-arcane.md#who-to-control) Si gives a casual player +7.7% ± 0.2<!--today.si/today casual-->.
 
 ## What to farm
