@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 3542caf8; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=cfae29bb22 builds=083fdd3b5f player=40b92d04b7 kits=4bc124082d core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 568ad0b7; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=18d1a29b85 builds=34db0c12f1 player=40b92d04b7 kits=5baedbba74 core=62018dcb15 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 158, 2026-12-28): **play it with Arcane in Wulfgard's place**
@@ -168,8 +168,10 @@ is lit). Arcane's battle skill is never pressed.
 **Who to control with Arcane: Laevatain or Si**, whichever you like better. For a casual player the same list deals about as much with
 either (Si −1.1% ± 0.5<!--arcane.si-controlled/arcane casual-->). At 0.3 s the fast list is made for Laevatain (Si −9.5% ± 0.4<!--arcane-fast.si-controlled/arcane-fast tight-->);
 lists searched for Si end level with it, but ask for more signs to watch, so they aren't kept. **Laevatain has to stand in slot 1**:
-with anyone else there the team deals 8 to 23% less, whatever list and whichever of the two is controlled (round 158, `efsim rules
---guided --settle`).
+with these lists Si there deals −23.0%<!--arcane.si-slot1/arcane casual--> for a casual player and −19.9%<!--arcane-fast.si-slot1/arcane-fast tight--> at 0.3 s,
+Arcane −22.6%<!--arcane.arcane-slot1/arcane casual--> and −21.9%<!--arcane-fast.arcane-slot1/arcane-fast tight-->, Ardelia
+−22.7%<!--arcane.ardelia-slot1/arcane casual--> and −21.9%<!--arcane-fast.ardelia-slot1/arcane-fast tight-->. Lists searched for each of them don't
+make up for it (round 158).
 
 **Why Arcane, and only with this build.** Will above Intellect (WILL mode) lets the combo light on any
 Arts Infliction and repeat it: another stack of Heat for Laevatain, who fights with it. The

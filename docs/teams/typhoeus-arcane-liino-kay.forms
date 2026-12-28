@@ -160,6 +160,19 @@ controlled: Kay
 # casual.liino-controlled
 = casual
 controlled: Liino
+// Another in slot 1
+# casual.arcane-slot1
+= casual
+slot1: Arcane
+# casual.liino-slot1
+= casual
+slot1: Liino
+# casual.kay-slot1
+= casual
+slot1: Kay
+# fast.kay-slot1
+= fast
+slot1: Kay
 
 // Who fits the slots
 @scenario examples/typhoeus-arcane-liino-perlica

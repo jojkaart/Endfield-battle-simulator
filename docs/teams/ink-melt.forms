@@ -147,6 +147,25 @@ controlled: Si
 # arcane-fast.si-controlled
 = arcane-fast
 controlled: Si
+// Another in slot 1
+# arcane.si-slot1
+= arcane
+slot1: Si
+# arcane.arcane-slot1
+= arcane
+slot1: Arcane
+# arcane.ardelia-slot1
+= arcane
+slot1: Ardelia
+# arcane-fast.si-slot1
+= arcane-fast
+slot1: Si
+# arcane-fast.arcane-slot1
+= arcane-fast
+slot1: Arcane
+# arcane-fast.ardelia-slot1
+= arcane-fast
+slot1: Ardelia
 
 @scenario examples/variants/ink-melt-akekuri
 @seeds 512 from 400001

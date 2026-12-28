@@ -69,6 +69,25 @@ controlled: Akekuri
 # fast.arcane
 = fast
 controlled: Arcane
+// Another in slot 1
+# list.si-slot1
+= list
+slot1: Si
+# list.estella-slot1
+= list
+slot1: Estella
+# list.arcane-slot1
+= list
+slot1: Arcane
+# fast.si-slot1
+= fast
+slot1: Si
+# fast.estella-slot1
+= fast
+slot1: Estella
+# fast.arcane-slot1
+= fast
+slot1: Arcane
 
 // What to farm: Estella controlled, then Si
 # list.gauntlets

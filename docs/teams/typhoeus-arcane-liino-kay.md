@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 7fb61759; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=dd045a97dd builds=ab48092ddb player=be5155373a kits=96c29d1d2d core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 568ad0b7; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=d4e6b6483f builds=b6f5c5e4e6 player=be5155373a kits=a12e995b22 core=62018dcb15 -->
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
 **In short** (round 151, 2026-12-27; the lists are round 144's and before, searched again). For a casual player
@@ -434,7 +434,11 @@ starts, 128 seeds from 400001: Arcane −17.8% ± 0.4<!--casual.arcane-controlle
 same list.
 
 Asked again in round 158 with a list searched for each, starting from nothing (`efsim rules --guided --settle`): the others
-end 24 to 36% behind a list found in the same way for Typhoeus, and 18 to 25% at 0.3 s. Who stands in slot 1 changes nothing.
+end 24 to 36% behind a list found in the same way for Typhoeus, and 18 to 25% at 0.3 s.
+
+**Slot 1** only says which of two combos goes first that light up together, but that can cost something: **not Kay
+there**, −5.1% ± 0.4<!--casual.kay-slot1/casual casual--> for the casual player and −2.2% ± 0.1<!--fast.kay-slot1/fast tight--> at 0.3 s
+(casual: Arcane −1.3% ± 0.3<!--casual.arcane-slot1/casual casual-->, Liino −0.3% ± 0.2<!--casual.liino-slot1/casual casual-->).
 
 Lists searched for each of them in round 118, before the rule, are in
 [examples/variants/controlled](../../examples/variants/controlled/). They

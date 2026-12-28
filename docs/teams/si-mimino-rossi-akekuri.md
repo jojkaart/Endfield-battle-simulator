@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 7fb61759; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=62e54969c0 builds=a62dc29293 player=b4c416fd1a kits=f11c0d482f core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 568ad0b7; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=7b5e34f6ad builds=483d9a5065 player=b4c416fd1a kits=ee1c09cfc9 core=62018dcb15 -->
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
 **In short** (round 151, 2026-12-27): new casual lists, and a new one for fast reactions
@@ -55,14 +55,9 @@ Level 90, promotion 4, weapons at level 90, all gear fully upgraded.
 All four wear what the owner reported (2026-12-20, Akekuri's pieces
 confirmed on 2026-12-22).
 
-**Team order: any of Si, Akekuri or Rossi first is the same** (measured
-before round 91, not repeated). Slot 1
-matters: Si's ultimate cuts its operator's combo cooldown, and with
-Akekuri (Heat) there Si's battle skill inflicts Heat instead of Cryo.
-Each order got its own search (32 seeds from 4001, the list as it was,
-against Si first): Akekuri first −0.43% ± 1.09, Rossi first −0.73% ±
-1.04, Mimino first −1.73% ± 0.98 (−0.84% ± 0.79 on 48 seeds from 2001
-with the list a later search found for it). So Si stays first. The game's combo priority
+**Slot 1** matters: Si's ultimate cuts its operator's combo cooldown, and with
+Akekuri (Heat) there Si's battle skill inflicts Heat instead of Cryo. What that comes to:
+["Who to control"](#who-to-control). The game's combo priority
 setting (24 orders, 12 seeds): none beats the team order.
 
 ## What to play
@@ -507,6 +502,15 @@ beside Gilberta: take whichever feels better. The fast lists are made for Si con
 **With lists searched for Akekuri** (round 158, for the best place Akekuri had in quick searches of every operator controlled
 and in slot 1, `efsim rules --guided --settle`) Si's lists still deal more, by less than can be told: beside Gilberta 4.7% ± 0.6 for a casual player
 and 5.4% ± 0.3 at 0.3 s, beside Mimino 2.7% ± 0.6 and 3.7% ± 0.2. **Nobody else in slot 1 deals more than can be told either**, so Si stays there.
+With the lists above, against Si:
+
+| In slot 1 | Gilberta, casual | Gilberta, fast | Mimino, casual | Mimino, fast |
+|---|---|---|---|---|
+| Akekuri | +0.4% ± 0.4<!--gilberta.akekuri-slot1/gilberta casual--> | +0.5% ± 0.4<!--gilberta-fast.akekuri-slot1/gilberta-fast tight--> | +0.3% ± 0.5<!--mimino.akekuri-slot1/mimino casual--> | −0.4% ± 0.2<!--mimino-fast.akekuri-slot1/mimino-fast tight--> |
+| Gilberta or Mimino | +0.2% ± 0.4<!--gilberta.gilberta-slot1/gilberta casual--> | −0.8% ± 0.3<!--gilberta-fast.gilberta-slot1/gilberta-fast tight--> | −0.7% ± 0.5<!--mimino.mimino-slot1/mimino casual--> | +0.1% ± 0.2<!--mimino-fast.mimino-slot1/mimino-fast tight--> |
+| Rossi | −2.3% ± 0.5<!--gilberta.rossi-slot1/gilberta casual--> | −0.7% ± 0.4<!--gilberta-fast.rossi-slot1/gilberta-fast tight--> | −0.3% ± 0.6<!--mimino.rossi-slot1/mimino casual--> | −19.0% ± 0.3<!--mimino-fast.rossi-slot1/mimino-fast tight--> |
+
+Only Mimino's fast list isn't to be played with Rossi there: it was made for Si in slot 1.
 
 A list searched for Rossi in round 118 ended at −11.2% beside Gilberta (casual); it and the others of that round are in
 [examples/variants/controlled](../../examples/variants/controlled/) for the comparison,

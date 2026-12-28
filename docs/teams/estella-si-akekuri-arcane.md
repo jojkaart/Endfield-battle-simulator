@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 528546a8 with uncommitted changes; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=d184b1ad5d builds=5dfbedf943 player=6205de0bb1 kits=109c286430 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 568ad0b7; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=01682f763e builds=0b107556b4 player=6205de0bb1 kits=07d9ddb2a7 core=62018dcb15 -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
 **In short** (rounds 154 and 156, 2026-12-27): one rule list for everybody,
@@ -135,8 +135,10 @@ Both starts, against Estella controlled:
 The controlled operator's whole basic chain lands: Si's is worth about 7,400 DPS more in
 your hands, Estella's about 4,600. Both lists were searched again with Si controlled and stayed as
 they are (round 154). Everything else on this page has Estella controlled, as the owner plays her.
-Akekuri in slot 1, the owner's choice, is the best there is: with the lists above anyone else there costs 4 to 25%, and with
-lists searched for each nobody does better either (round 158, `efsim rules --guided --settle`).
+Akekuri in slot 1, the owner's choice, is the best there is. With the lists above (the fast one at 0.3 s) Si there deals
+−7.3%<!--list.si-slot1/list casual--> and −15.4%<!--fast.si-slot1/fast tight-->, Estella −8.0%<!--list.estella-slot1/list casual--> and
+−24.6%<!--fast.estella-slot1/fast tight-->, Arcane −8.9%<!--list.arcane-slot1/list casual--> and −20.9%<!--fast.arcane-slot1/fast tight-->; with lists
+searched for each it is less, but nobody does better (round 158).
 
 ## Who fits the slots
 
