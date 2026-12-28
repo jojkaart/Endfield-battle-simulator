@@ -16,7 +16,7 @@ import { diskCommit } from "./helpers/disk.ts";
 import { copyScriptClosure, staticImports } from "./helpers/script-copy.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
-  const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
+  const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t}`]));
   return { commit: "c", blobs, folders: new Map(Object.entries(folders)), text: (p) => files[p] ?? "", blobOf: (p) => blobs.get(p) ?? `blob-of-${p}` };
 }
 
@@ -93,6 +93,16 @@ describe("test-inputs: the closure", () => {
 });
 
 describe("test-inputs: the folders and the key", () => {
+  const disk = treeAt(diskCommit());
+  const files = suiteFiles(disk);
+  const keys = inputKeys(disk, files);
+  /** The test files that run again when these of the checkout's files change, by name: a path here would be an import to the keys (test-inputs.ts). */
+  const runAgain = (folder: string, ...changed: string[]) => {
+    const blobs = new Map([...disk.blobs, ...changed.map((p) => [p, "another"] as const)]);
+    const edited: Tree = { ...disk, blobs, folders: new Map([...disk.folders, [folder, "another"]]), text: (p) => disk.text(p), blobOf: (p) => blobs.get(p) ?? disk.blobOf(p) };
+    return [...keyReach(disk, edited, keys, inputKeys(edited, files)).byFile.keys()].map((f) => basename(f, ".test.ts"));
+  };
+
   it("reads a folder from a bare or joined literal, one file from its whole path, nothing from prose", () => {
     const t = tree({
       "tests/a.test.ts": 'const d = join(ROOT, "docs");\n',
@@ -102,8 +112,6 @@ describe("test-inputs: the folders and the key", () => {
       "tests/e.test.ts": 'const f = new URL("../docs/accuracy.md", import.meta.url);\n',
       "tests/f.test.ts": 'const d = new URL("../docs/", import.meta.url);\n',
       "tests/g.test.ts": "const f = `../docs/${name}.md`;\n",
-      // A scenario names its builds' files.
-      "tests/h.test.ts": 'const f = readFileSync("examples/a.scenario.json");\n',
     });
     const g = new ImportGraph(t);
     expect(g.folders(["tests/a.test.ts"])).toEqual(["docs"]);
@@ -112,20 +120,71 @@ describe("test-inputs: the folders and the key", () => {
     expect(g.folders(["tests/d.test.ts"])).toEqual(["tests/snapshots"]);
     expect(g.folders(["tests/e.test.ts"])).toEqual(["docs/accuracy.md"]);
     expect([g.folders(["tests/f.test.ts"]), g.folders(["tests/g.test.ts"])]).toEqual([["docs"], ["docs"]]);
-    expect(g.folders(["tests/h.test.ts"])).toEqual(["examples"]);
+  });
+
+  // Round 158 (the round-156 report point 2): fourteen changed lists ran 84 test files again that name other examples.
+  describe("the examples", () => {
+    const at = (name: string) => `examples/${name}.json`;
+    const examples: Readonly<Record<string, string>> = {
+      [at("ab.scenario")]: '{ "description": "see gone.json", "team": ["w.json", {}] }',
+      [at("ab-zero.scenario")]: '{ "team": ["w-zero.json"] }',
+      [at("ab.rules")]: "{}",
+      [at("w")]: "{}",
+      [at("w-zero")]: "{}",
+      [at("roster")]: '{ "Si": { "from": "variants/v.scenario.json" } }',
+      [at("variants/v.scenario")]: '{ "team": ["../w.json"] }',
+      [at("variants/v-casual.rules")]: "{}",
+      [at("other.scenario")]: "{}",
+    };
+    const treeWith = (code: string, files = examples) => tree({ ...files, "tests/a.test.ts": code }, { examples: `${Object.entries(files).join()}`, docs: "docs" });
+    const foldersOf = (code: string) => new ImportGraph(treeWith(code)).folders(["tests/a.test.ts"]);
+    const team = ["ab-zero.scenario", "ab.rules", "ab.scenario", "w-zero", "w"].map(at);
+    const variant = ["variants/v-casual.rules", "variants/v.scenario", "w-zero", "w"].map(at);
+
+    it.each([
+      ["a file, with its -zero companion, its list and its builds", 'read("examples/ab.scenario.json");', team],
+      ["one from the test's own place", 'new URL("../examples/ab.rules.json", import.meta.url);', team],
+      ["one under a folder in a template", "read(`${ROOT}/examples/variants/v.scenario.json`);", variant],
+      ["one at a commit", 'read("HEAD:examples/other.scenario.json");', [at("other.scenario")]],
+      ["one in a command line", 'run("rules examples/other.scenario.json --guided");', [at("other.scenario")]],
+      ["a scenario another names, and its builds", 'read("examples/roster.json");', [at("roster"), ...variant]],
+      ["the start of a name, to which code adds the rest", 'const TEAM = "examples/ab";\nread(`${TEAM}-zero.scenario.json`);', team],
+      ["the start of one in a template", "read(`../examples/ab${zero}.scenario.json`);", team],
+      ["a folder in the folder", 'read(join(ROOT, "examples/variants", name));', variant],
+    ])("are read by name: %s", (_, code, files) => expect(foldersOf(code)).toEqual([...files].sort()));
+
+    it.each([
+      ["the folder's name alone", 'readdirSync(join(ROOT, "examples"));'],
+      ["a name joined from parts", 'read(join(ROOT, "examples", "ab.scenario.json"));'],
+      ["a name added to the folder", 'read("examples/" + name);'],
+      ["a name in a template", "read(`../examples/${name}.scenario.json`);"],
+      ["a name's end in a template", "read(`${ROOT}/examples/${team}-zero.scenario.json`);"],
+      ["a URL's folder", 'new URL("../examples/", import.meta.url);'],
+      ["a file that isn't there", 'read("examples/gone.scenario.json");'],
+      ["cases that name theirs themselves", 'readForms("docs/teams/page.forms");'],
+    ])("are read as the folder where the text doesn't say which: %s", (_, code) => expect(foldersOf(code)).toContain("examples"));
+
+    it("move the key of a test that names one with any file it comes to, one that wasn't there too, and with no other", () => {
+      const keyWith = (code: string, files: Readonly<Record<string, string>>) => (inputKeys(treeWith(code, files), ["tests/a.test.ts"])[0] as InputKey).key;
+      const moves = (code: string, name: string) => keyWith(code, examples) !== keyWith(code, { ...examples, [name]: `${examples[name] ?? ""} ` });
+      const names = [...Object.keys(examples), at("ab-casual.rules"), at("variants/v-zero.scenario")];
+      const moving = (code: string) => names.filter((name) => moves(code, name)).sort();
+      expect(moving('read("examples/ab.scenario.json");')).toEqual([...team, at("ab-casual.rules")].sort());
+      expect(moving('read("examples/variants/v.scenario.json");')).toEqual([...variant, at("variants/v-zero.scenario")].sort());
+      expect(moving('readdirSync("examples");')).toEqual(names.sort());
+    });
+
+    it("of this checkout, changed, run again the tests that name them or list the folder", () => {
+      const [list, build] = ["variants/ink-melt-liino.rules", "chen-p5"].map((name) => runAgain("examples", at(name))) as [string[], string[]];
+      for (const some of [list, build]) expect(some).toEqual(expect.arrayContaining(["team-order", "policy-checks", "examples"]));
+      expect(build).toContain("kit-chen");
+      expect(list.filter((f) => f.startsWith("kit-c") || f.startsWith("search-loop") || f === "payoffs-chains")).toEqual([]);
+    });
   });
 
   // Round 132 (the round-132-early-checks report point 1): a journal entry ran 88 test files again, the core's among them.
   describe("a doc of this checkout, changed", () => {
-    const t = treeAt(diskCommit());
-    const files = suiteFiles(t);
-    const keys = inputKeys(t, files);
-    /** The test files that run again when these docs change, by name: a path here would be an import to the keys (test-inputs.ts). */
-    const again = (...docs: string[]) => {
-      const blobOf = (p: string) => (docs.includes(p) ? "another" : t.blobOf(p));
-      const edited: Tree = { ...t, folders: new Map([...t.folders, ["docs", "another"]]), blobOf };
-      return [...keyReach(t, edited, keys, inputKeys(edited, files)).byFile.keys()].map((f) => basename(f, ".test.ts"));
-    };
+    const again = (...docs: string[]) => runAgain("docs", ...docs);
 
     it("runs its readers again, by whichever path they name it", () => {
       const readers = again("docs/design/assumptions.md");

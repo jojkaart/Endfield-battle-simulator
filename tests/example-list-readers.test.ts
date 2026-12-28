@@ -36,6 +36,7 @@ const READERS: Readonly<Record<string, string>> = {
   "tests/slow/lean-same.test.ts": CORE,
   "tests/team-ab.test.ts": NAMES,
   "tests/team-pages.test.ts": "its pages are its own, with lists of the test's; of the real pages it reads the names of their cases",
+  "tests/test-inputs.test.ts": NAMES,
   "tests/testlock.test.ts": NAMES,
 };
 

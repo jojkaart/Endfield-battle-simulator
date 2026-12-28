@@ -21,7 +21,8 @@
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
 //   the top-level *.md files. One file named whole adds that file alone, a doc also from the module's own place
-//   ("../../docs/x.md"); an example adds the folder, since a scenario names its builds' files (round 132). A prose
+//   ("../../docs/x.md"). An example, or the start of its name, adds the files so named and what a run reads from there
+//   (ImportGraph.examplesNamed; round 158); what doesn't say which adds the folder. A prose
 //   message citing "docs/x.md" has spaces and adds nothing. fixtures/ enters as one
 //   tree id: nothing under it is listed or read here. tests/snapshots is read file by file where the closure names its
 //   files (snapshotReads: "examples.json", a piece a name is joined from), the folder whole where a closure file lists
@@ -249,13 +250,13 @@ const FOLDERS = [CRATE, "docs", "fixtures", "examples", "schemas", "scripts", "t
 export interface Tree {
   readonly commit: string;
   /**
-   * Path → blob id of every file under packages/, tests/, scripts/ and the top-level files. A blob id names one text
+   * Path → blob id of every file under packages/, tests/, scripts/, examples/ and the top-level files. A blob id names one text
    * (a made-up tree in a test too): ImportGraph's parses are shared by it (PARSED).
    */
   readonly blobs: ReadonlyMap<string, string>;
   /** Top-level folder (and tests/snapshots) → tree id. */
   readonly folders: ReadonlyMap<string, string>;
-  /** The .ts files' texts by path. */
+  /** The texts by path of the .ts files and those under examples/. */
   readonly text: (path: string) => string;
   /** A file's blob id anywhere in the commit (git rev-parse <commit>:<path>), or "none". */
   readonly blobOf: (path: string) => string;
@@ -275,7 +276,7 @@ export function treeAt(ref: string, cwd = ROOT): Tree {
     if (type === "blob") blobs.set(path, id);
     else folders.set(path, id);
   }
-  for (const line of git(["ls-tree", "-r", "-z", commit, "--", "packages", "tests", "scripts", "data"], cwd).split("\0")) {
+  for (const line of git(["ls-tree", "-r", "-z", commit, "--", "packages", "tests", "scripts", "data", "examples"], cwd).split("\0")) {
     const m = /^\d+ (\w+) (\w+)\t(.+)$/.exec(line);
     if (m) blobs.set(m[3] as string, m[2] as string);
   }
@@ -284,7 +285,7 @@ export function treeAt(ref: string, cwd = ROOT): Tree {
   if (missing.length) blobs.set("data/ not fetched", createHash("sha1").update(missing.join("\n")).digest("hex"));
   const snap = spawnSync("git", ["rev-parse", `${commit}:tests/snapshots`], { cwd, encoding: "utf8" });
   if (snap.status === 0) folders.set("tests/snapshots", snap.stdout.trim());
-  const ids = [...blobs].filter(([p]) => p.endsWith(".ts")).map(([, id]) => id);
+  const ids = [...blobs].filter(([p]) => p.endsWith(".ts") || p.startsWith("examples/")).map(([, id]) => id);
   const texts = new Map<string, string>();
   if (ids.length) {
     const out = execFileSync("git", ["cat-file", "--batch"], { cwd, input: ids.join("\n") + "\n", maxBuffer: 512 << 20 });
@@ -324,7 +325,7 @@ interface ModuleInfo {
   readonly stars: string[];
   /** What this file needs at run time: [module, name | "*"]. */
   readonly needs: { readonly from: string; readonly name: string }[];
-  /** Path-like string literals. */
+  /** Path-like string literals, and the examples a longer one names: `HEAD:examples/x.rules.json`, a command line. */
   readonly literals: string[];
   /** Path-like template literals whole, each substitution as `${}` (`tests/snapshots/${}`): a path built from parts. */
   readonly templates: string[];
@@ -334,6 +335,8 @@ interface ModuleInfo {
 const isData = (path: string) => !/\.(?:ts|md)$/.test(path);
 
 const pathLike = (s: string) => s.length > 0 && s.length < 200 && /^[\w.\-/${}@]+$/.test(s);
+/** The paths a literal's text names. */
+const pathsIn = (s: string): readonly string[] => (pathLike(s) ? [s] : (s.match(/(?<![\w.-])examples\/[\w./-]+\.json\b/g) ?? []));
 
 /**
  * A module's parse by path and blob id, shared by every ImportGraph of the process (round 72, the
@@ -416,14 +419,14 @@ function parseModule(path: string, text: string): ModuleInfo {
     if (n.parent && (ts.isImportDeclaration(n.parent) || ts.isExportDeclaration(n.parent)) && n.parent.moduleSpecifier === n) {
       // a module specifier: read as an import above
     } else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-      if (pathLike(n.text)) info.literals.push(n.text);
+      info.literals.push(...pathsIn(n.text));
       if (ts.isCallExpression(n.parent) && n.parent.expression.kind === ts.SyntaxKind.ImportKeyword) info.needs.push({ from: n.text, name: "*" });
       else if (/^\.\.?\/.*\.ts$/.test(n.text)) info.needs.push({ from: n.text, name: "*" });
       // A repository path of a module (`node packages/cli/src/main.ts`, `["scripts/x.ts"]`): the CLI or script it runs.
       else if (/^(packages|scripts|tests)\/[\w./-]*\.ts$/.test(n.text)) info.needs.push({ from: `@root/${n.text}`, name: "*" });
     } else if (ts.isTemplateExpression(n)) {
       const parts = [n.head.text, ...n.templateSpans.map((x) => x.literal.text)];
-      for (const p of parts) if (pathLike(p)) info.literals.push(p);
+      info.literals.push(...parts.flatMap(pathsIn));
       const whole = parts.join("${}");
       if (pathLike(whole)) info.templates.push(whole);
     }
@@ -599,16 +602,41 @@ export class ImportGraph {
     if (places.length === 0) return [];
     return [...this.tree.blobs.keys()].filter((p) => p.startsWith("scripts/probes/") && isData(p) && places.some((at) => p.startsWith(at)));
   }
+  /**
+   * The examples a path names, itself or as the start of their names ("examples/ink-melt", to which code adds an ending),
+   * with those of the same name in another ending (a scenario's -zero companion, its list) and the files all of these name
+   * (a team's builds, the roster's scenarios), and so on from there. None: it doesn't say which.
+   */
+  private examplesNamed(path: string): string[] {
+    const startOf = (example: string) => example.replace(/(?:-zero)?(?:\.(?:scenario|rules))?\.json$/, "");
+    const all = [...this.tree.blobs.keys()].filter((p) => p.startsWith("examples/"));
+    const named = new Set(/^examples\/\w/.test(path) ? all.filter((p) => p.startsWith(path)) : []);
+    for (const example of named) {
+      for (const p of all) if (p.startsWith(startOf(example))) named.add(p);
+      for (const [, name] of this.tree.text(example).matchAll(/"([^"\s]+\.json)"/g)) {
+        const there = posix.join(posix.dirname(example), name as string);
+        if (this.tree.blobs.has(there)) named.add(there);
+      }
+    }
+    return [...named];
+  }
   private foldersOf(f: string): Set<string> {
     const named = new Set<string>(this.probeData(f));
     for (const written of this.info(f).literals) {
       if (/\.ts$/.test(written) && (this.resolve(f, written) ?? this.resolve(f, `@root/${written}`))) continue;
       // A doc from the module's own place ("../../docs/accuracy.md") as from the top.
       const lit = written.replace(/^(?:\.\.\/)+(?=docs\/)/, "");
+      const examples = this.examplesNamed(/(?:^|\/)(examples\/.*)$/.exec(lit)?.[1] ?? "");
+      if (examples.length > 0) {
+        for (const p of examples) named.add(p);
+        continue;
+      }
+      // Its cases say which scenarios and lists they play.
+      if (lit.endsWith(".forms")) named.add("examples");
       for (const folder of FOLDERS) {
         const last = folder.split("/").pop() as string;
         if (lit.startsWith(`${folder}/`)) {
-          // One file named whole ("docs/accuracy.md"): that file, not its folder. An example names others: its builds.
+          // One file named whole ("docs/accuracy.md"): that file, not its folder. An example no name is known of may be any.
           const rest = lit.slice(folder.length + 1);
           named.add(!rest.includes("$") && /\.\w+$/.test(rest) && folder !== "examples" ? lit : folder);
         } else if (lit === last || lit === folder || lit.includes(`/${folder}/`) || lit.endsWith(`/${folder}`) || (folder.includes("/") && lit.includes(folder))) named.add(folder);
