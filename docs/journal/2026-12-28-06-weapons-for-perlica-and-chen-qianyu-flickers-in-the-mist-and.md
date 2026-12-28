@@ -40,8 +40,24 @@ main teams' operators all lose, mostly 5 to 30%. What is left:
 - Phantom Pain for a controlled Ember: +8% with one copy, +10% at 9/9/9 (means of four teams, wide).
 - Not Long Heritage for Last Rite (the owner asked): in her two Estella teams, where she is controlled, −16 to −4% with one copy, −13 to −4%
   at 9/9/9 against Sundered Prince without dupes (casual and fast, 24 seeds). Its Intellect is neither her main attribute (Strength) nor her
-  secondary one (Will), and she gives no Arts Amp, so its team half never starts.
+  secondary one (Will), and she gives no Arts Amp, so its team half never starts. Nor in teams built around her (the owner's point), below.
 - Within about 2% on the mean, or in the noise: Junction Point for Xaihi, Glorious Memory for a controlled Arclight, Phantom Pain for Snowshine.
+
+**Teams built around Last Rite.** Every trio beside a controlled Last Rite on simple lists (969 teams, casual; Typhoeus, Rossi and Laevatain,
+who would be the damage dealer, left out). The best: **Last Rite, Si, Arcane, Liino**, 59,900 casual and 73,200 at 0.3 s with searched lists
+(64 seeds from 400001, both starts), 58% of it her own hits; then Perlica (59,400) or Akekuri (58,700) in Liino's place, on simple lists. All ten best have
+Si and Arcane. In her 60 best teams, against Sundered Prince 9/9/4 (mean, range; 8 seeds):
+
+| Sword | |
+|---|---|
+| Khravengger 9/9/4 (not owned) | +13.0% (+6 to +19) |
+| Jade Vessel 9/9/4 (Si's) | −7.5% (−10 to −4) |
+| Seeker of Dark Lung 9/9/9 | −9.3% (−17 to −6) |
+| Long Heritage 9/9/9, 9/9/4 | −11.6% (−15 to −8), −14.7% (−18 to −11) |
+| Phantom Pain, either | −15.4% (−20 to −12) |
+
+In the best team, each sword with a rotation searched for it, Long Heritage 9/9/9 is −10.7% ± 0.5 casually; at 0.3 s −17.5% ± 0.3 on Sundered
+Prince's list. Khravengger's lead is what the web says (14%).
 
 **Kept.** The lists and teams: scripts/probes/planning/found-round-161/ (guided searches as the casual player, Perlica controlled; Chen's
 lists are round 159's simple ones). No build changed: Perlica keeps Stanza of Memorials, Chen Eminent Repute.

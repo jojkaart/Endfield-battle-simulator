@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found by efsim rules --guided from scratch/perl/lr0.start.rules.json: 73,253 DPS over 300 s at a 0.3 s reaction delay (32 seeds; start 70,050; the mean of scratch/perl/lr0-sp.scenario.json and scratch/perl/lr0-sp-zero.scenario.json); on 32 fresh seeds +3.29% ± 0.67; confirmed on 48 seeds from 2001 +3.44% ± 0.49, -0.6% for a harder list against the input list; complexity 50.",
+  "opener": [{"operator": "Liino", "cast": "battle"}],
+  "rules": [
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Last Rite"}, {"any": [{"combo": "Si"}, {"stagger": {"atLeast": 70}}]}]}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Liino"}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 25}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+  ]
+}
