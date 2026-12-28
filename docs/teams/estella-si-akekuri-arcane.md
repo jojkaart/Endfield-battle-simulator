@@ -7,12 +7,13 @@ a casual player, and **47,352<!--list.si casual--> if you control Si instead of 
 reacts to everything in 0.3 s there is [a second list](#if-you-react-fast), with 54,393<!--fast tight--> (Estella
 controlled).
 
-**Three other teams with Estella and Si deal more**, a tenth to four tenths of it, but then hardly any of it is Estella's: Rossi in
+**Three other teams with Estella and Si deal more**, a tenth to four tenths of it, but then little of it is Estella's: Rossi in
 Arcane's or Akekuri's slot, or Last Rite in Akekuri's. [Which one to play](#the-better-teams-and-which-one-to-play): the one with
 Rossi and Akekuri, for either player. The first piece [to farm](#what-to-farm) is Estella's Grizzled Edge Gauntlets for
 this team, and Rossi's LYNX Slab for [the others](#what-to-farm-for-the-better-teams).
 
-**Newer (round 159): [a good team for Estella](estella.md)**, with a list for Rossi and Akekuri in which she presses her battle skill and combo too.
+**Newer (round 159): [a good team for Estella](estella.md)**, with a list for Rossi and Akekuri in which she presses her battle skill and
+combo too, at no loss to a casual player. The lists for the better teams on this page leave both out.
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -198,8 +199,9 @@ The team is written in its slot order: whose element Si's battle skill takes is 
 
 **Which one to play:**
 
-- **To play Estella: the team this page is about.** Only there Estella's own skills matter, with about a quarter of the
-  damage. In the three better teams little is left to press for Estella but the ultimate, and Estella deals 5 to 11%.
+- **To have Estella do a good part of the damage: the team this page is about**, with about a quarter of it. In the three better
+  teams Estella deals 5 to 11% with the lists here, which press little of hers but the ultimate. With Rossi and Akekuri [a newer
+  list](estella.md#the-strongest-with-rossi-and-akekuri) presses her whole kit, for about 15%.
 - **The most damage: with Rossi and Akekuri, for either player.** A casual player has 8% more than with Last Rite and Arcane, a
   fast one a quarter more. Rossi and Arcane come next: 3% behind for a casual player, which can't be told from level, and 8% at
   0.3 s, which is no proof either. Rossi's build is the owner's.
@@ -213,9 +215,10 @@ The team is written in its slot order: whose element Si's battle skill takes is 
 - Whoever wants the most from Si, Akekuri and Rossi, with or without Estella, puts
   [Gilberta or Mimino](si-mimino-rossi-akekuri.md) beside them: both deal more still.
 
-**What it does to Estella.** The new damage is Rossi's or Last Rite's, not Estella's. With Rossi the SP goes into Rossi's
-battle skill: Estella's is never pressed, so hardly anything freezes solid, and that is what lights Estella's
-combo. What is left of Estella are the basic attacks and the ultimate.
+**What it does to Estella.** The new damage is Rossi's or Last Rite's, not Estella's. With the lists on this page the SP goes into
+Rossi's battle skill: Estella's is never pressed, so hardly anything freezes solid, and that is what lights Estella's
+combo. What is left of Estella are the basic attacks and the ultimate. It needn't be so beside Rossi and Akekuri: pressed right
+after Rossi's first combo press, her battle skill costs a casual player nothing ([the list](estella.md#the-strongest-with-rossi-and-akekuri)).
 
 ### With Rossi in Arcane's slot
 
@@ -343,8 +346,8 @@ Gains with every piece fully artificed, both starts, 128 seeds from 400001, agai
   casual player 1% and costs a fast one more.
 - **The four AIC pieces pay only complete**, but for the gloves; each of the others alone loses 1.5 to 3%. For what they add on
   the gauntlets, three pieces more, they come last.
-- **Decide on the team before farming.** The gauntlets are for this one alone: with Rossi or Last Rite in it, Estella only
-  attacks, and they bring nothing.
+- **Decide on the team before farming.** The gauntlets are for this one alone: with Rossi or Last Rite in it they bring
+  nothing, with [Estella's whole kit](estella.md#what-to-farm) pressed beside Rossi neither.
 - The LYNX Slab for Si is the one the Rossi teams want on Si too; the rest of Si's set for those teams doesn't suit this one.
 
 ### What to farm for the better teams
@@ -364,8 +367,8 @@ gear, casual / at 0.3 s. The lists stay the same with these too.
   Rossi's other three pieces, MI Security, stay. A second Scope T1 in that place is worth 0.5 to 1% less. The Frontiers
   Armor T2 pays only beside that second Scope, and in the Gilberta team not even then (−9 to −20%): leave it.
 - **Estella: which gloves depends on the team.** The gauntlets are for this page's team alone (+4 to 5% there); there the TAC
-  Gloves give +2.5% ± 0.0<!--list.tac-gloves/list casual--> / +2.3% ± 0.0<!--fast.tac-gloves/fast tight-->. With Rossi the gauntlets bring nothing and the TAC Gloves 1.4 to 1.9%, because Estella then only
-  attacks. **If you change between the teams, the TAC Gloves are the pair that helps in all of them.** With Last Rite
+  Gloves give +2.5% ± 0.0<!--list.tac-gloves/list casual--> / +2.3% ± 0.0<!--fast.tac-gloves/fast tight-->. With Rossi the gauntlets bring nothing and the TAC Gloves 1.4 to 1.9%.
+  **If you change between the teams, the TAC Gloves are the pair that helps in all of them.** With Last Rite
   controlled neither matters.
 - **Last Rite: Tide Surge stays.** Wave Swell Heavy Armor, Gauntlets, Hanging River O2 Tube and the LYNX Slab, a set of ours and
   not the owner's. The loops tried 41 builds, all with Khravengger, from every set, for both players, with Estella and with Last Rite controlled: the nearest other
