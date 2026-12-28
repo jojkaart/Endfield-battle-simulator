@@ -6,14 +6,14 @@ import { command } from "../command.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readRuleList, teamOperator } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
-import { REACH, readRoster, slotTable } from "../slot.ts";
+import { REACH, notPlayedLines, readRoster, slotTable } from "../slot.ts";
 import { notAnExample } from "./gear-loop.ts";
 import { ROOT, wholeAtLeast } from "./shared.ts";
 
 export default command({
   name: "slot",
   usage: `  efsim slot <scenario.json> <rules.json> --slot <operator>  Who fits this operator's slot of the team? Everyone else
-                                          of the roster in it, with the build there, the operator as they are and
+                                          of the roster in it whom the owner plays, with the build there, the operator as they are and
                                           nobody: each gets two guided searches from lists made of the given one and
                                           of what the others found; the operator as they are and whoever is no more
                                           than 10% behind them by then two more, from the simple lists of the team and
@@ -61,7 +61,8 @@ export default command({
     };
     const companion = zeroCompanion(file);
     const name = [basename(rulesFile, ".rules.json"), data().operators[slot]?.name ?? slot, basename(values.player ?? "tight", ".json")].join("-").toLowerCase();
-    return slotTable(
+    const all = values.with.length === 0;
+    const table = slotTable(
       data(),
       {
         scenario,
@@ -69,7 +70,7 @@ export default command({
         list: readRuleList(rulesFile),
         lists: values.lists.map(readRuleList),
         slot,
-        candidates: values.with.length > 0 ? [...new Set(values.with.map(candidate))] : free,
+        candidates: all ? free.filter((operator) => roster.get(operator)?.notPlayed === undefined) : [...new Set(values.with.map(candidate))],
         roster,
         player: readPlayer(values.player),
         seconds: wholeAtLeast(values.duration, "duration", 1),
@@ -78,5 +79,6 @@ export default command({
       (line) => process.stderr.write(line + "\n"),
       values.reach === undefined ? REACH : (wholeAtLeast(values.reach, "reach", 0) as number) / 100,
     );
+    return [table, ...(all ? notPlayedLines(data(), roster) : [])].join("\n");
   },
 });

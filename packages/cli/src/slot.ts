@@ -72,6 +72,8 @@ export interface Owned {
   readonly note?: string;
   /** The parts the owner named: when, and the doc that says so. */
   readonly confirmed?: { readonly [part in (typeof PARTS)[number]]?: string };
+  /** The owner has them and doesn't play them: when they said so, and why. */
+  readonly notPlayed?: string;
 }
 
 /** What of the builds the owner never named, a line for each such part or parts: "weapon and gear: Liino, Typhoeus". */
@@ -84,19 +86,27 @@ export function notConfirmed(builds: readonly { readonly name: string; readonly 
   return [...lacking].map(([parts, names]) => `${parts} not confirmed by the owner: ${names.join(", ")}`);
 }
 
-/** The operators of a roster file by id: `{"<name>": {"from": "<scenario or build file beside it>"} | {"build": {…}}}`, each with a `note` or none, and what the owner `confirmed` of it. */
+/** Whom a sweep of the roster leaves out, in a line for each reason. */
+export function notPlayedLines(data: GameData, roster: ReadonlyMap<string, Owned>): string[] {
+  const names = new Map<string, string[]>();
+  for (const [operator, { notPlayed }] of roster) if (notPlayed !== undefined) names.set(notPlayed, [...(names.get(notPlayed) ?? []), data.operators[operator]?.name ?? operator]);
+  return [...names].map(([why, who]) => `Left out (${why}): ${who.join(", ")}. --with <operator> asks for one.`);
+}
+
+/** The operators of a roster file by id: `{"<name>": {"from": "<scenario or build file beside it>"} | {"build": {…}}}`, each with a `note` or none, what the owner `confirmed` of it, and why they are `notPlayed`. */
 export function readRoster(data: GameData, file: string): Map<string, Owned> {
   const entries = Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, { from?: string; build?: Build } & Omit<Owned, "build">>);
   return new Map(
-    entries.map(([name, { from, build, note, confirmed }]) => {
+    entries.map(([name, { from, build, note, confirmed, notPlayed }]) => {
       if ((from === undefined) === (build === undefined)) throw new Error(`${file}: ${name}: give "from" (a file with the build) or "build"`);
+      if (notPlayed !== undefined && !/^\d{4}-\d\d-\d\d, \S/.test(notPlayed)) throw new Error(`${file}: ${name}: "notPlayed" is the day and why: "2026-12-28, the owner …"`);
       const problem = build && buildProblem(build);
       if (problem) throw new Error(`${file}: ${name}: ${problem}`);
       const there = from === undefined ? "" : resolve(dirname(file), from);
       if (from !== undefined && !existsSync(there)) throw new Error(`${file}: ${name}: there is no file ${there}`);
       const builds = build ? [build] : there.endsWith(".scenario.json") ? readScenario(there).team : [readBuild(there)];
       const id = teamOperator(data, builds.map(({ operator }) => operator), name);
-      return [id, { build: builds.find(({ operator }) => operator === id) as Build, ...(note === undefined ? {} : { note }), ...(confirmed === undefined ? {} : { confirmed }) }];
+      return [id, { build: builds.find(({ operator }) => operator === id) as Build, ...(note === undefined ? {} : { note }), ...(confirmed === undefined ? {} : { confirmed }), ...(notPlayed === undefined ? {} : { notPlayed }) }];
     }),
   );
 }

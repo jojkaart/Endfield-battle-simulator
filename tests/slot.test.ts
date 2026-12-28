@@ -15,7 +15,7 @@ import { readRuleList } from "../packages/cli/src/rules.ts";
 import { readPlayer } from "../packages/cli/src/player.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
-import { carried, inSlot, marginFor, notConfirmed, readRoster, slotTable, verdictLines, type Owned, type SlotQuestion } from "../packages/cli/src/slot.ts";
+import { carried, inSlot, marginFor, notConfirmed, notPlayedLines, readRoster, slotTable, verdictLines, type Owned, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 // guidedSearch and exampleChecks are stood in for on their modules (vi.spyOn, restored after each test), never by vi.mock:
@@ -200,6 +200,12 @@ describe("the roster", () => {
     }
   });
 
+  it("says whom the owner doesn't play: the male operators", () => {
+    expect([...roster].flatMap(([one, { notPlayed }]) => (notPlayed === undefined ? [] : [data.operators[one]?.name])).sort()).toEqual(["Alesh", "Antal", "Catcher", "Da Pan", "Lifeng", "Pogranichnik", "Wulfgard"]);
+    const some = new Map(["Alesh", "Si", "Wulfgard"].map((name) => [id(name), roster.get(id(name)) as Owned]));
+    expect(notPlayedLines(data, some)).toEqual(["Left out (2026-12-28, the owner plays no male operators): Alesh, Wulfgard. --with <operator> asks for one."]);
+  });
+
   it("tells what of a build isn't the owner's", () => {
     const builds = ["Typhoeus", "Si", "Kay", "Liino"].map((name) => ({ name, own: roster.get(id(name)) as Owned }));
     expect(notConfirmed(builds)).toEqual(["weapon and gear not confirmed by the owner: Typhoeus, Liino", "gear not confirmed by the owner: Kay"]);
@@ -214,6 +220,7 @@ describe("the roster", () => {
     expect(read({})).toThrow(/Si: give "from"/);
     expect(read({ build: { operator: id("Si") } })).toThrow(/Si: .*level/);
     expect(read({ from: "nowhere.scenario.json" })).toThrow(/Si: there is no file .*nowhere/);
+    expect(read({ from: join(ROOT, "examples/ink-melt.scenario.json"), notPlayed: "no" })).toThrow(/Si: "notPlayed" is the day and why/);
     expect(read({ from: join(ROOT, "examples/ink-melt.scenario.json") })().get(id("Si"))?.build.operator).toBe(id("Si"));
     expect(read({ from: join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json") })).toThrow(/Si isn't an operator/);
     rmSync(dir, { recursive: true });
@@ -612,8 +619,24 @@ describe("the run", () => {
     });
   });
 
+  const run = (values: object) => () => slotCommand.run({ values: { with: [], lists: [], ...values }, args: [join(ROOT, "examples/ink-melt.scenario.json"), join(ROOT, "examples/ink-melt.rules.json")], data: () => data, need: () => undefined } as unknown as Parameters<typeof slotCommand.run>[0]);
+
+  it("the command sweeps those the owner plays and names the others, whom --with asks for", () => {
+    search();
+    inFolder((out) => {
+      const from = join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json");
+      const file = join(out, "roster.json");
+      writeFileSync(file, JSON.stringify({ Liino: { from }, Arcane: { from, notPlayed: "2026-12-28, for a test" } }));
+      const rows = (values: object, folder: string) => {
+        const text = run({ slot: "Wulfgard", roster: file, duration: "5", out: join(out, folder), ...values })() as string;
+        return [/^ ?\d {2}Liino /m.test(text), /^ ?\d {2}Arcane /m.test(text), /^Left out \(2026-12-28, for a test\): Arcane\./m.test(text)];
+      };
+      expect(rows({}, "all")).toEqual([true, false, true]);
+      expect(rows({ with: ["Arcane"] }, "one")).toEqual([false, true, false]);
+    });
+  });
+
   it("the command refuses who isn't in the team, who isn't there to choose, and a folder of examples; one named twice is one row", () => {
-    const run = (values: object) => () => slotCommand.run({ values: { with: [], lists: [], ...values }, args: [join(ROOT, "examples/ink-melt.scenario.json"), join(ROOT, "examples/ink-melt.rules.json")], data: () => data, need: () => undefined } as unknown as Parameters<typeof slotCommand.run>[0]);
     expect(run({})).toThrow(/--slot/);
     expect(run({ slot: "Rossi" })).toThrow(/Rossi isn't an operator of the team/);
     expect(run({ slot: "Wulfgard", with: ["Yvonne"] })).toThrow(/--with Yvonne/);

@@ -1078,7 +1078,8 @@ be told. By hand it took most of a day five times.
 the scenario or build file that has their build, or the build itself where
 no file has it, and a `note` for the reader ("a default"). `confirmed` says
 which weapon and gear the owner named, when, and which doc has it. The rest we
-chose: the report says so of each build, and no page calls it the owner's. A stand-in has
+chose: the report says so of each build, and no page calls it the owner's. `notPlayed` (the day and
+why) is for whom the owner has and doesn't play: a sweep leaves them out and says so, `--with` asks for one. A stand-in has
 the operator's place in the team, start energy, combo priority and
 control. In the controlled operator's slot each of the new team is tried
 controlled, and the row says who it is.
