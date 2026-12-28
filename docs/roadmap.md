@@ -16,6 +16,7 @@ only where it hides such a mechanism.
 ## In progress
 
 - **Round 157**: steps 3 and 6, a deeper search for whoever a sweep left 10 to 20% behind, and the open friction reports.
+- **Round 158**: a search that first asks who to control and who stands in slot 1, then that question for the owner's teams.
 
 ## Next steps
 
