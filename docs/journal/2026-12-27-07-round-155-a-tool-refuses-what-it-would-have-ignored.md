@@ -24,5 +24,5 @@ what it was given, or says the wrong thing about how it ended, and its answer is
   better version is a walk away.
 - Who should be controlled is a line, by the same margin as the rows, and changes nothing by itself: the question stays the asker's.
 
-[The summary](../friction-done/2026-12-27-round-155.md), [the new backlog](../friction/2026-12-27-backlog-after-round-155.md):
+[The summary](../friction-done/2026-12-27-round-155.md), [the new backlog](../friction-done/2026-12-27-backlog-after-round-155.md):
 nothing open.

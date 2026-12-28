@@ -98,10 +98,10 @@ says how long it takes.
 - **Last Rite's best team**: controlled, with Arcane in slot 1 (round 156). The owner's Sundered Prince (2026-12-28) puts it
   8% behind Rossi and Akekuri. Estella does 6% of it, so who belongs in Estella's place is open; the slot tables of the Estella,
   Ink Melt, Si and Typhoeus pages have Last Rite with Khravengger, which flatters the row, most with Last Rite controlled.
-- **A row over 10% behind gets no search from simple lists**, and that hides some: beside Typhoeus one by hand
-  brought Si 4 to 5% more for the casual player and 8 to 9% at 0.3 s in Kay's slot and Arcane's, and there Si now can't
-  be told from Arcane (round 153); Gilberta, Rossi and Ardelia got 2% at most. A row 10 to 20% behind that matters is worth
-  one: a guided search without a rules file.
+- **A row over 10% behind gets its search from simple lists only with `--reach 20`** (round 157: worth it at 0.3 s, in
+  the owner's Si team, the Kay team and Ink Melt it hid nobody). Not done: Estella's and the Perlica team's.
+- **Laevatain controlled, in Mimino's slot**, is about 5% ahead of Mimino for a casual player (round 157), 10% behind Gilberta:
+  only if the owner wants to play Laevatain there.
 - **A sweep plays one controlled operator and one team order, the scenario's.** For Estella's team that
   hid 7% (casual): Si controlled with the same list. For Last Rite in Akekuri's slot it hid 10%: Last Rite
   controlled, only with a list searched for that, and Arcane, not the newcomer, in slot 1. No other page's sweep
