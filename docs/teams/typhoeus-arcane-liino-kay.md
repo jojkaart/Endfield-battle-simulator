@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 1abc74a5 with uncommitted changes; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=dd045a97dd builds=238706edf6 player=be5155373a kits=d7b4146c93 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 7fb61759; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=dd045a97dd builds=ab48092ddb player=be5155373a kits=96c29d1d2d core=62018dcb15 -->
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
 **In short** (round 151, 2026-12-27; the lists are round 144's and before, searched again). For a casual player
@@ -299,7 +299,7 @@ list above in the first two columns and to the fast one in the third.
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
 | **Kay** | **73,027<!--casual casual-->** | **77,026<!--casual logs-->** | **92,411<!--fast tight-->** |
-| Ardelia | 66,301<!--ardelia casual--> (−9.2% ± 0.3<!--ardelia/casual casual-->) | 70,300<!--ardelia logs--> (−8.7% ± 0.2<!--ardelia/casual logs-->) | 88,627<!--ardelia-fast tight--> (−4.1% ± 0.1<!--ardelia-fast/fast tight-->) |
+| Ardelia | 67,059<!--ardelia casual--> (−8.2% ± 0.3<!--ardelia/casual casual-->) | 71,165<!--ardelia logs--> (−7.6% ± 0.2<!--ardelia/casual logs-->) | 89,631<!--ardelia-fast tight--> (−3.0% ± 0.1<!--ardelia-fast/fast tight-->) |
 | Perlica (P5) | 61,218<!--perlica casual--> (−16.2% ± 0.2<!--perlica/casual casual-->) | 64,230<!--perlica logs--> (−16.6% ± 0.2<!--perlica/casual logs-->) | 78,118<!--perlica-fast tight--> (−15.5% ± 0.1<!--perlica-fast/fast tight-->) |
 
 **[Ardelia's list for a casual player](../../examples/variants/typhoeus-arcane-liino-ardelia.rules.json) is Kay's with three changes:**

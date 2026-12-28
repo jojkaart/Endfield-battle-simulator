@@ -1,12 +1,12 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at ba3cde97; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=fcb95a13f4 builds=065bb1288f player=40b92d04b7 kits=a945fc0d85 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 7fb61759; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=4a1ec220fd builds=58a7e3f0b7 player=40b92d04b7 kits=0dd17ca4e2 core=62018dcb15 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
-**In short** (round 151, 2026-12-27): one list for every player,
-[10 rules](#what-to-play), new in this round. It deals
-59,110<!--list casual--> DPS over 300 s to a casual player and 71,212<!--list tight--> to
-one who reacts to everything in 0.3 s. **More comes from
-[who stands in Wulfgard's place](#is-wulfgard-replaceable-2026-12-25)**: Arcane, Liino and Akekuri
-all deal more. [To farm](#what-to-farm) for it: two pieces of Si's.
+**In short** (round 158, 2026-12-28): **play it with Arcane in Wulfgard's place**
+([the lists](#is-wulfgard-replaceable-2026-12-25)). That deals 68,528<!--arcane casual--> DPS over 300 s to a casual
+player and 81,694<!--arcane-fast tight--> to one who reacts to everything in 0.3 s, with
+[a list](../../examples/variants/ink-melt-arcane.rules.json) as plain as the team's own. Liino or Akekuri there do about as well.
+With Wulfgard, whom the owner doesn't play, it is 59,769<!--list casual--> and 72,148<!--list tight-->, one list of
+[10 rules](#what-to-play) for every player. [To farm](#what-to-farm) for it: two pieces of Si's.
 
 EndfieldHub's top-rated team (2026-11-05 list), simulated under the
 assumptions of the owner's first team
@@ -70,15 +70,15 @@ before had.
 
 | Change | Casual player | At 0.3 s |
 |---|---|---|
-| no battle skill of Ardelia's | −18.9% ± 0.4<!--no-ardelia-b/list casual--> | −20.9% ± 0.2<!--no-ardelia-b/list tight--> |
-| no battle skill of Si's | −29.3% ± 0.4<!--no-si-b/list casual--> | −29.4% ± 0.2<!--no-si-b/list tight--> |
-| Si's battle skill last instead of first | −0.4% ± 0.2<!--si-b-last/list casual--> | −4.2% ± 0.2<!--si-b-last/list tight--> |
-| Laevatain's battle skill also while the enemy burns | −3.8% ± 0.5<!--burning/list casual--> | −8.9% ± 0.3<!--burning/list tight--> |
-| no ultimate of Wulfgard's | −2.5% ± 0.4<!--no-wulf-ult/list casual--> | −6.4% ± 0.2<!--no-wulf-ult/list tight--> |
-| Wulfgard's ultimate as soon as it's ready | −2.8% ± 0.5<!--wulf-ready/list casual--> | −4.9% ± 0.3<!--wulf-ready/list tight--> |
+| no battle skill of Ardelia's | −19.8% ± 0.4<!--no-ardelia-b/list casual--> | −21.9% ± 0.2<!--no-ardelia-b/list tight--> |
+| no battle skill of Si's | −29.2% ± 0.5<!--no-si-b/list casual--> | −29.2% ± 0.2<!--no-si-b/list tight--> |
+| Si's battle skill last instead of first | −0.4% ± 0.3<!--si-b-last/list casual--> | −4.2% ± 0.2<!--si-b-last/list tight--> |
+| Laevatain's battle skill also while the enemy burns | −4.0% ± 0.5<!--burning/list casual--> | −9.1% ± 0.3<!--burning/list tight--> |
+| no ultimate of Wulfgard's | −2.6% ± 0.4<!--no-wulf-ult/list casual--> | −6.6% ± 0.2<!--no-wulf-ult/list tight--> |
+| Wulfgard's ultimate as soon as it's ready | −2.9% ± 0.5<!--wulf-ready/list casual--> | −5.0% ± 0.3<!--wulf-ready/list tight--> |
 | Laevatain's ultimate as soon as it's ready | −0.2% ± 0.4<!--laevatain-u-ready/list casual--> | −4.3% ± 0.2<!--laevatain-u-ready/list tight--> |
 | Laevatain's combo also in her ultimate's form | −1.7% ± 0.4<!--twilight/list casual--> | −0.8% ± 0.2<!--twilight/list tight--> |
-| Ardelia's ultimate too, when it's ready | −1.1% ± 0.4<!--ardelia-u/list casual--> | −2.1% ± 0.2<!--ardelia-u/list tight--> |
+| Ardelia's ultimate too, when it's ready | −1.2% ± 0.4<!--ardelia-u/list casual--> | −2.1% ± 0.2<!--ardelia-u/list tight--> |
 
 A casual player may press Laevatain's ultimate as soon as it is ready and loses nothing by it; a fast one
 should wait for her combo first.
@@ -90,23 +90,23 @@ the one there was until round 151 (from round 126):
 
 | Player | the list before | **the new list** | the new one against it |
 |---|---|---|---|
-| casual | 58,679<!--list-old casual--> | **59,110<!--list casual-->** | **+0.7% ± 0.2<!--list/list-old casual-->** |
-| as in the logs | 61,669<!--list-old logs--> | **62,822<!--list logs-->** | +1.9% ± 0.2<!--list/list-old logs--> |
-| everything in 0.3 s | 67,865<!--list-old tight--> | **71,212<!--list tight-->** | **+4.9% ± 0.1<!--list/list-old tight-->** |
+| casual | 59,352<!--list-old casual--> | **59,769<!--list casual-->** | **+0.7% ± 0.2<!--list/list-old casual-->** |
+| as in the logs | 62,441<!--list-old logs--> | **63,574<!--list logs-->** | +1.8% ± 0.2<!--list/list-old logs--> |
+| everything in 0.3 s | 68,850<!--list-old tight--> | **72,148<!--list tight-->** | **+4.8% ± 0.1<!--list/list-old tight-->** |
 
-By start: casual 60,953<!--list casual full--> from full energy and 57,268<!--list casual zero--> from
-zero, at 0.3 s 75,181<!--list tight full--> and 67,242<!--list tight zero-->. By reaction (128 seeds): 70,768<!--list 0.1-->
-at 0.1 s, 71,115<!--list 0.2--> at 0.2 s, 70,009<!--list 0.45--> at 0.45 s, 69,240<!--list 0.6--> at 0.6 s.
+By start: casual 61,635<!--list casual full--> from full energy and 57,903<!--list casual zero--> from
+zero, at 0.3 s 76,186<!--list tight full--> and 68,110<!--list tight zero-->. By reaction (128 seeds): 71,664<!--list 0.1-->
+at 0.1 s, 72,059<!--list 0.2--> at 0.2 s, 70,940<!--list 0.45--> at 0.45 s, 70,139<!--list 0.6--> at 0.6 s.
 
 *How it was found* (round 151). Six searches from the list before found nothing. Then the look at who fits
 Wulfgard's slot gave every operator the others' lists to start from, and Akekuri's, with Wulfgard in
 her place, played 8% better at 0.3 s, for many more signs to watch. Twelve searches from it and its plainer
 forms ended here, six more from here found nothing worth another sign.
 [That first one](../../scripts/probes/planning/found-round-151/ink-melt.rules.json), with 72<!--list-most complexity--> points of
-complexity against 52<!--list complexity-->, is +2.9%<!--list-most/list tight--> on this one at 0.3 s and −9.9%<!--list-most/list casual--> for a casual player.
+complexity against 52<!--list complexity-->, is +3.1%<!--list-most/list tight--> on this one at 0.3 s and −10.0%<!--list-most/list casual--> for a casual player.
 
 **Star of Tomorrow suits Wulfgard better** than Rational Farewell: +2.6% ± 0.4<!--list.star-of-tomorrow/list casual--> casual
-and +3.4% ± 0.2<!--list.star-of-tomorrow/list tight--> at 0.3 s with this very list, both weapons at 9/9/9 (128 seeds). The
+and +3.3% ± 0.2<!--list.star-of-tomorrow/list tight--> at 0.3 s with this very list, both weapons at 9/9/9 (128 seeds). The
 example keeps his own weapon. The owner has a Star of Tomorrow at full dupes, on Mimino,
 who isn't in this team.
 
@@ -121,10 +121,10 @@ hits included):
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Laevatain | 58.5%<!--list casual Laevatain own--> | 43.0%<!--list casual Laevatain credited--> | 57.8%<!--list tight Laevatain own--> | 40.7%<!--list tight Laevatain credited--> |
-| Si | 26.3%<!--list casual Si own--> | 32.0%<!--list casual Si credited--> | 27.4%<!--list tight Si own--> | 33.1%<!--list tight Si credited--> |
-| Ardelia | 6.5%<!--list casual Ardelia own--> | 19.0%<!--list casual Ardelia credited--> | 6.1%<!--list tight Ardelia own--> | 20.3%<!--list tight Ardelia credited--> |
-| Wulfgard | 8.7%<!--list casual Wulfgard own--> | 6.0%<!--list casual Wulfgard credited--> | 8.8%<!--list tight Wulfgard own--> | 5.9%<!--list tight Wulfgard credited--> |
+| Laevatain | 58.5%<!--list casual Laevatain own--> | 42.7%<!--list casual Laevatain credited--> | 57.8%<!--list tight Laevatain own--> | 40.3%<!--list tight Laevatain credited--> |
+| Si | 26.3%<!--list casual Si own--> | 31.8%<!--list casual Si credited--> | 27.3%<!--list tight Si own--> | 32.9%<!--list tight Si credited--> |
+| Ardelia | 6.5%<!--list casual Ardelia own--> | 19.6%<!--list casual Ardelia credited--> | 6.1%<!--list tight Ardelia own--> | 21.0%<!--list tight Ardelia credited--> |
+| Wulfgard | 8.7%<!--list casual Wulfgard own--> | 5.9%<!--list casual Wulfgard credited--> | 8.7%<!--list tight Wulfgard own--> | 5.8%<!--list tight Wulfgard credited--> |
 
 **Wulfgard is worth more to this team than what he is credited with**: it loses about 15%
 without him (casual, its list searched again), because the others use up the
@@ -141,10 +141,10 @@ list above:
 
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
-| **Arcane** (P0, WILL) | **67,830<!--arcane casual-->** (+14.8% ± 0.3<!--arcane/list casual-->) | 70,688<!--arcane logs--> (+12.5% ± 0.2<!--arcane/list logs-->) | **80,866<!--arcane-fast tight-->** (+13.6% ± 0.2<!--arcane-fast/list tight-->) |
-| **Liino** (P0) | **66,111<!--liino casual-->** (+11.8% ± 0.3<!--liino/list casual-->) | 68,948<!--liino logs--> (+9.8% ± 0.2<!--liino/list logs-->) | **82,154<!--liino-fast tight-->** (+15.4% ± 0.1<!--liino-fast/list tight-->) |
-| Akekuri (P5) | 64,355<!--akekuri casual--> (+8.9% ± 0.3<!--akekuri/list casual-->) | 66,866<!--akekuri logs--> (+6.4% ± 0.2<!--akekuri/list logs-->) | 82,312<!--akekuri-fast tight--> (+15.6% ± 0.1<!--akekuri-fast/list tight-->) |
-| Wulfgard (P5) | 59,110<!--list casual--> | 62,822<!--list logs--> | 71,212<!--list tight--> |
+| **Arcane** (P0, WILL) | **68,528<!--arcane casual-->** (+14.7% ± 0.3<!--arcane/list casual-->) | 71,469<!--arcane logs--> (+12.4% ± 0.2<!--arcane/list logs-->) | **81,694<!--arcane-fast tight-->** (+13.2% ± 0.2<!--arcane-fast/list tight-->) |
+| **Liino** (P0) | **66,916<!--liino casual-->** (+12.0% ± 0.3<!--liino/list casual-->) | 69,854<!--liino logs--> (+9.9% ± 0.2<!--liino/list logs-->) | **83,236<!--liino-fast tight-->** (+15.4% ± 0.1<!--liino-fast/list tight-->) |
+| Akekuri (P5) | 65,110<!--akekuri casual--> (+8.9% ± 0.3<!--akekuri/list casual-->) | 67,714<!--akekuri logs--> (+6.5% ± 0.2<!--akekuri/list logs-->) | 83,457<!--akekuri-fast tight--> (+15.7% ± 0.1<!--akekuri-fast/list tight-->) |
+| Wulfgard (P5) | 59,769<!--list casual--> | 63,574<!--list logs--> | 72,148<!--list tight--> |
 
 **At 0.3 s the three are level**: Akekuri's fast list is new, more than a tenth better than the one before.
 For a casual player Arcane is a little ahead of Akekuri, by about as much as can be told. A gap between two
@@ -204,7 +204,7 @@ below 100 SP; Laevatain's battle skill at every 100 SP that are left.
 buffs have no element: her weapon's (Bedazzling Night Debut: each heal raises the
 healed operator's ATK, stacked and nearly always up; checked by damage on
 the logs, [open problems](../open-problems.md), "Liino: her one-sided
-landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.4% ± 0.0<!--liino.jet/liino casual-->
+landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.5% ± 0.0<!--liino.jet/liino casual-->
 (casual) and −9.2% ± 0.0<!--liino-fast.jet/liino-fast tight--> (at 0.3 s), with Valiant −13.0% ± 0.1<!--liino.valiant/liino casual--> and −13.3% ± 0.0<!--liino-fast.valiant/liino-fast tight-->,
 the lists unchanged. No development log has Laevatain and
 Liino in one team, so nothing real confirms this pairing yet. On an enemy with more Heat
@@ -225,13 +225,13 @@ else Laevatain's basic attacks:
 8. Si's battle skill when the button offers it, below 250 SP.
 9. The enemy isn't burning (no Combustion): Laevatain's battle skill.
 
-What it has that the one before hadn't: **Ardelia's ultimate** (−11.2% ± 0.2<!--akekuri-fast.no-ardelia-ult/akekuri-fast tight--> without rule 6's first
+What it has that the one before hadn't: **Ardelia's ultimate** (−11.3% ± 0.3<!--akekuri-fast.no-ardelia-ult/akekuri-fast tight--> without rule 6's first
 half), and Akekuri's **not when the enemy is about to be Staggered** (−6.4% ± 0.3<!--akekuri-fast.each-ready/akekuri-fast tight--> as soon as it is
 ready): the Stagger lights Akekuri's combo, and that would end the ultimate early.
 
 **Akekuri's Heat Infliction adds nothing.** The owner expected her to fit, as her battle
 skill applies Heat Infliction and Laevatain feeds on it. Neither list presses it: at 0.3 s
-it costs −7.9% ± 0.3<!--akekuri-fast.akekuri-battle/akekuri-fast tight--> right before her ultimate and −7.5% ± 0.3<!--akekuri-fast.akekuri-battle-200/akekuri-fast tight--> at 200 SP (in the
+it costs −8.0% ± 0.3<!--akekuri-fast.akekuri-battle/akekuri-fast tight--> right before her ultimate and −7.6% ± 0.3<!--akekuri-fast.akekuri-battle-200/akekuri-fast tight--> at 200 SP (in the
 list before round 126, pressed often, 8 to 50%). Laevatain's Heat stacks matter, but she fills them herself: a press of
 Akekuri's costs the same 100 SP as one of hers for the same one stack, and deals
 about 20,000 against about 50,000. What Akekuri does give: team ATK (her weapon,
@@ -280,9 +280,9 @@ both starts, 128 seeds from 400001:
 | In Wulfgard's slot | Casual | At 0.3 s |
 |---|---|---|
 | Arcane | −1.6% ± 0.3<!--arcane.si-today/arcane casual--> | +0.2% ± 0.4<!--arcane-fast.si-today/arcane-fast tight--> |
-| Liino | −1.9% ± 0.2<!--liino.si-today/liino casual--> | −2.1% ± 0.0<!--liino-fast.si-today/liino-fast tight--> |
-| Akekuri | −1.8% ± 0.2<!--akekuri.si-today/akekuri casual--> | −3.4% ± 0.3<!--akekuri-fast.si-today/akekuri-fast tight--> |
-| Wulfgard | −1.3% ± 0.4<!--list.si-today/list casual--> | −4.0% ± 0.2<!--list.si-today/list tight--> |
+| Liino | −2.0% ± 0.2<!--liino.si-today/liino casual--> | −2.1% ± 0.0<!--liino-fast.si-today/liino-fast tight--> |
+| Akekuri | −1.8% ± 0.2<!--akekuri.si-today/akekuri casual--> | −3.5% ± 0.3<!--akekuri-fast.si-today/akekuri-fast tight--> |
+| Wulfgard | −1.3% ± 0.4<!--list.si-today/list casual--> | −4.1% ± 0.2<!--list.si-today/list tight--> |
 
 The AIC Fieldwork set that [the Rossi teams](si-mimino-rossi-akekuri.md#what-to-farm) want on Si costs 3 to 6% in every one of these four.
 
@@ -295,10 +295,10 @@ that is already there. Fully artificed, both starts, 128 seeds from 400001, agai
 
 | In Wulfgard's slot | Casual | At 0.3 s |
 |---|---|---|
-| Wulfgard | **+2.4% ± 0.5<!--list.laevatain-aic/list casual-->** | **+4.1% ± 0.2<!--list.laevatain-aic/list tight-->** |
-| Arcane | −6.7% ± 0.3<!--arcane.laevatain-aic/arcane casual--> | −12.1% ± 0.3<!--arcane-fast.laevatain-aic/arcane-fast tight--> |
+| Wulfgard | **+2.3% ± 0.5<!--list.laevatain-aic/list casual-->** | **+4.1% ± 0.2<!--list.laevatain-aic/list tight-->** |
+| Arcane | −6.7% ± 0.3<!--arcane.laevatain-aic/arcane casual--> | −12.5% ± 0.3<!--arcane-fast.laevatain-aic/arcane-fast tight--> |
 | Liino | −4.6% ± 0.4<!--liino.laevatain-aic/liino casual--> | −11.0% ± 0.2<!--liino-fast.laevatain-aic/liino-fast tight--> |
-| Akekuri | −6.3% ± 0.3<!--akekuri.laevatain-aic/akekuri casual--> | −8.3% ± 0.3<!--akekuri-fast.laevatain-aic/akekuri-fast tight--> |
+| Akekuri | −6.3% ± 0.3<!--akekuri.laevatain-aic/akekuri casual--> | −8.6% ± 0.3<!--akekuri-fast.laevatain-aic/akekuri-fast tight--> |
 
 - **Why it turns.** Hot Work gives its wearer +50% Heat DMG for 10 s when *they* set the enemy on fire (Combustion). Beside Wulfgard his
   ultimate often does that, and Laevatain's set sleeps. With anyone else in the slot the fire is hers. AIC Fieldwork's
