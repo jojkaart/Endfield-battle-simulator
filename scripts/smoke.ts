@@ -99,6 +99,7 @@ export const SMOKE_FILES = [
   "tests/repair.test.ts",
   "tests/rule-searches.test.ts",
   "tests/slot.test.ts",
+  "tests/slot-run.test.ts",
 ] as const;
 /** The rotation search's beam widths: what a search finds rests on every timing rule (round 127, the round-124-ultimates-in-turn report point 2: broken since a rule's first commit, found by the third premerge). */
 const SMOKE_BEAMS = "tests/slow/search-beams.test.ts";

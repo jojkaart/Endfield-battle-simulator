@@ -254,7 +254,7 @@ describe("lint:changed's closing lines for what has no pass", () => {
     for (const rest of [[], ["tests/c.test.ts"]]) expect(restLines(true, rest, times).slice(1).map((l) => l.trim().split("   ")[0])).toEqual(["npm run smoke", "node scripts/premerge.ts --only test,logs"]);
     expect(["packages/engine/src/timeline/clock.ts", "packages/data/kits/operators/chr_0016_laevat.json", "packages/lean/src/compiler/acting.ts", "packages/lean/core/src/gates.rs", "packages/lean/src/contribution.ts", "packages/engine/src/planning/policy.ts", "docs/a.md"].map(movesFights)).toEqual([true, true, true, true, false, false, false]);
     // The searches over lists and slots, which a kit's change broke unseen (round 129).
-    expect(["tests/slot.test.ts", "tests/rule-searches.test.ts", "tests/repair.test.ts", "tests/unaided.test.ts"].map((t) => inSmoke(t))).toEqual([true, true, true, false]);
+    expect(["tests/slot-run.test.ts", "tests/rule-searches.test.ts", "tests/repair.test.ts", "tests/unaided.test.ts"].map((t) => inSmoke(t))).toEqual([true, true, true, false]);
   });
 });
 
