@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-27: Round 156: Rossi and Last Rite beside Estella, together and apart](2026-12-27-09-round-156-rossi-and-last-rite-beside-estella-together-and.md)
 - [2026-12-27: Round 153: who fits the slots beside Typhoeus](2026-12-27-08-round-153-who-fits-the-slots-beside-typhoeus.md)
 - [2026-12-27: Round 155: a tool refuses what it would have ignored](2026-12-27-07-round-155-a-tool-refuses-what-it-would-have-ignored.md)
 - [2026-12-27: Round 154: Estella's slots, who to control, and what to farm for Estella and Ink Melt](2026-12-27-06-round-154-estella-s-slots-who-to-control-and-what-to-farm.md)

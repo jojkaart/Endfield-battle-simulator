@@ -78,6 +78,12 @@ build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
 = list
 controlled: Si
 build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# list.tac-gloves
+= list
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# fast.tac-gloves
+= fast
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
 # list.si-pieces
 = list
 build: Si.gear.1.id=item_equip_t4_suit_atk02_hand_03
@@ -230,7 +236,7 @@ build: Si.gear.1.id=item_equip_t4_parts_wuling00_hand_02
 build: Si.gear.2.id=item_equip_t4_parts_wuling00_edc_01
 build: Si.gear.3.id=item_equip_t4_suit_heal01_edc_03
 
-// Who fits the slots
+// Who fits the slots: the better teams
 @scenario examples/variants/estella-si-akekuri-rossi
 @seeds 512 from 400001
 @seeds 32 from 500001 for shares
@@ -239,12 +245,30 @@ file: examples/variants/estella-si-akekuri-rossi.rules.json
 # rossi-fast
 file: examples/variants/estella-si-akekuri-rossi-precise.rules.json
 @seeds 128 from 400001
-# rossi.gauntlets
-= rossi
-build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
 # rossi.slab
 = rossi
 build: Rossi.gear.3.id=item_equip_t4_suit_heal01_edc_03
+# rossi.tac-gloves
+= rossi
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# rossi.gauntlets
+= rossi
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# rossi.si
+= rossi
+controlled: Si
+# rossi-fast.slab
+= rossi-fast
+build: Rossi.gear.3.id=item_equip_t4_suit_heal01_edc_03
+# rossi-fast.tac-gloves
+= rossi-fast
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# rossi-fast.gauntlets
+= rossi-fast
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# rossi-fast.si
+= rossi-fast
+controlled: Si
 @scenario examples/variants/estella-si-rossi-arcane
 @seeds 512 from 400001
 @seeds 32 from 500001 for shares
@@ -256,6 +280,35 @@ file: examples/variants/estella-si-rossi-arcane-precise.rules.json
 # rossi-for-akekuri.slab
 = rossi-for-akekuri
 build: Rossi.gear.3.id=item_equip_t4_suit_heal01_edc_03
+# rossi-for-akekuri.tac-gloves
+= rossi-for-akekuri
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# rossi-for-akekuri.gauntlets
+= rossi-for-akekuri
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# rossi-for-akekuri.bracing-slab
+= rossi-for-akekuri
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+# rossi-for-akekuri.si
+= rossi-for-akekuri
+controlled: Si
+# rossi-for-akekuri-fast.slab
+= rossi-for-akekuri-fast
+build: Rossi.gear.3.id=item_equip_t4_suit_heal01_edc_03
+# rossi-for-akekuri-fast.tac-gloves
+= rossi-for-akekuri-fast
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# rossi-for-akekuri-fast.gauntlets
+= rossi-for-akekuri-fast
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# rossi-for-akekuri-fast.bracing-slab
+= rossi-for-akekuri-fast
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+# rossi-for-akekuri-fast.si
+= rossi-for-akekuri-fast
+controlled: Si
 @scenario examples/variants/estella-si-lastrite-arcane
 @seeds 512 from 400001
 @seeds 32 from 500001 for shares
@@ -263,10 +316,43 @@ build: Rossi.gear.3.id=item_equip_t4_suit_heal01_edc_03
 file: examples/variants/estella-si-lastrite-arcane.rules.json
 # lastrite-fast
 file: examples/variants/estella-si-lastrite-arcane-precise.rules.json
+# lastrite.estella
+file: examples/variants/controlled/estella-si-lastrite-arcane-estella.rules.json
+controlled: Estella
+# lastrite-fast.estella
+file: examples/variants/controlled/estella-si-lastrite-arcane-estella-precise.rules.json
+controlled: Estella
 @seeds 128 from 400001
-# lastrite.si
-= lastrite
-controlled: Si
 # lastrite.gauntlets
 = lastrite
 build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# lastrite.tac-gloves
+= lastrite
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# lastrite.bracing-slab
+= lastrite
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+# lastrite.khravengger
+= lastrite
+build: Last Rite.weapon.id=wpn_claym_0013
+# lastrite-fast.gauntlets
+= lastrite-fast
+build: Estella.gear.1.id=item_equip_t4_suit_crush_fracture_hand_01
+# lastrite-fast.tac-gloves
+= lastrite-fast
+build: Estella.gear.1.id=item_equip_t4_suit_phy01_hand_01
+# lastrite-fast.bracing-slab
+= lastrite-fast
+build: Arcane.gear.3.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.3.artifice=[3,3,3]
+# lastrite-fast.khravengger
+= lastrite-fast
+build: Last Rite.weapon.id=wpn_claym_0013
+@scenario examples/variants/estella-si-rossi-lastrite
+@seeds 512 from 400001
+@seeds 32 from 500001 for shares
+# both
+file: examples/variants/estella-si-rossi-lastrite.rules.json
+# both-fast
+file: examples/variants/estella-si-rossi-lastrite-precise.rules.json

@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Found, not taken: Estella, Si, Akekuri, Rossi for the casual player. +1.1 to +1.6% on the page's list for 4 points of complexity more (46 against 42), less than they cost. Round 156 (2026-12-27), both starts, 256 seeds nothing was chosen on. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Rossi"}, "do": [{"operator": "Rossi", "cast": "combo", "shows": "Moment of Blazing Shadow: sequence 2"}, {"operator": "Rossi", "cast": "battle"}]},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"staggered": true}]}, "do": [{"operator": "Rossi", "cast": "ultimate"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}}
+  ]
+}

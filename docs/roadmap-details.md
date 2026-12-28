@@ -93,15 +93,20 @@ says how long it takes.
 - Which slots: Mimino's in the owner's Si team, Wulfgard's in Ink Melt (round 151), the
   three beside Estella (round 154) and the three beside Typhoeus (round 153) are ranked for both players. None is left
   that a page recommends. Of the Perlica team's only the eleven who came nearest beside Kay were tried.
-- **Two at once**: Rossi and Last Rite both beat whoever they replace beside Estella and Si, each alone;
-  the four together were not tried, nor who then belongs in Estella's place.
+- **Two at once** was tried beside Estella and Si alone: Rossi and Last Rite, each better than whoever they replace, are worse
+  together (round 156: both want the same SP). Typhoeus's teams and Mimino's are open.
+- **Last Rite's best team**: controlled, with Arcane in slot 1 (round 156). The owner's Sundered Prince (2026-12-28) puts it
+  8% behind Rossi and Akekuri. Estella does 6% of it, so who belongs in Estella's place is open; the slot tables of the Estella,
+  Ink Melt, Si and Typhoeus pages have Last Rite with Khravengger, which flatters the row, most with Last Rite controlled.
 - **A row over 10% behind gets no search from simple lists**, and that hides some: beside Typhoeus one by hand
   brought Si 4 to 5% more for the casual player and 8 to 9% at 0.3 s in Kay's slot and Arcane's, and there Si now can't
   be told from Arcane (round 153); Gilberta, Rossi and Ardelia got 2% at most. A row 10 to 20% behind that matters is worth
   one: a guided search without a rules file.
-- **A sweep plays one controlled operator, the scenario's.** For Estella's team that hid 7% (casual):
-  Si controlled with the same list. No other page's sweep asked it either; Mimino's page has the
-  table for its own teams. A `--controlled-variant` of the best list takes seconds.
+- **A sweep plays one controlled operator and one team order, the scenario's.** For Estella's team that
+  hid 7% (casual): Si controlled with the same list. For Last Rite in Akekuri's slot it hid 10%: Last Rite
+  controlled, only with a list searched for that, and Arcane, not the newcomer, in slot 1. No other page's sweep
+  asked it either; Mimino's page has the table for its own teams. A `--controlled-variant` of the best list takes
+  seconds and finds the first kind, not the second.
 - **What it can't find by itself**: against the best lists known, Liino in
   Wulfgard's slot (0.3 s) ended 6% short and Gilberta in Mimino's (casual) 8%. So hand it the
   lists there are (`--lists`), as round 151 did. A row that matters and stands within 10% is worth
@@ -117,8 +122,7 @@ says how long it takes.
 `efsim gear-loop` ([gear.md](design/gear.md#the-gear-loop-round-71)) under
 `casual` and `logs`, for the player of round 119:
 
-- the stand-ins' gear: Rossi and Last Rite beside Estella wear what they wear elsewhere
-  (Last Rite's is a default, not the owner's), and Liino, Arcane and Akekuri in Ink Melt were looped
+- the stand-ins' gear: Liino, Arcane and Akekuri in Ink Melt were looped
   once each (round 154: nothing worth it);
 - **Arcane in INT mode** beside Perlica: +4% for the casual player, −7% for
   the precise one, no list searched for the latter;

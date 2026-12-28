@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Estella, Si, Rossi and Last Rite, for a casual player with Last Rite controlled (docs/teams/estella-si-akekuri-arcane.md \"Rossi and Last Rite together\"). Round 156 (2026-12-27): the best of the round's searches. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": [{"operator": "Rossi", "cast": "ultimate"}, {"operator": "Si", "cast": "ultimate"}]},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"not": {"infliction": {"element": "heat"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}}
+  ]
+}

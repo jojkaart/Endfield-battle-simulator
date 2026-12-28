@@ -1,15 +1,13 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Estella's team with Last Rite in Akekuri's slot, for a casual player (docs/teams/estella-si-akekuri-arcane.md \"Who fits the slots\"). Round 154 (2026-12-27): the best of efsim slot's lists and one more search. The numbers are on the page. The example checks pass.",
+  "description": "Estella's team with Last Rite in Akekuri's slot, for a casual player with Last Rite controlled (docs/teams/estella-si-akekuri-arcane.md \"With Last Rite in Akekuri's slot\"). Round 156 (2026-12-27): a plainer version of the best of nine searches, the one to play. The numbers are on the page. The example checks pass.",
   "opener": [],
   "rules": [
-    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Last Rite"}, "do": [{"operator": "Last Rite", "cast": "combo"}, {"operator": "Si", "cast": "combo"}, {"operator": "Last Rite", "cast": "ultimate"}]},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Last Rite", "cast": "battle"}]},
+    {"when": {"sp": {"atLeast": 200}}, "do": [{"operator": "Last Rite", "cast": "battle"}, {"operator": "Estella", "cast": "battle"}]},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
-    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
-    {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Last Rite", "cast": "battle"}]},
-    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
-    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Last Rite", "cast": "battle"}}
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Estella", "cast": "ultimate"}]}
   ]
 }

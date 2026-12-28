@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 516 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 517 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-27: Round 156: Rossi and Last Rite beside Estella, together and apart
+
+**Goal.** Roadmap step 4 for the owner, who plays Estella and has nearly everybody: Rossi and Last Rite both beside Estella and
+Si; what the two should wear there; which of the teams to play.
+
+**Done** (numbers: [Estella's page](teams/estella-si-akekuri-arcane.md#the-better-teams-and-which-one-to-play)):
+
+- **Both together: no.** 53,300 casual and 63,000 at 0.3 s, 9 to 18% behind each of the three teams with one of them. 19
+  searches (two team orders, each of the four controlled, one to three lucks, from nothing too). Both live off the same SP, and Rossi's
+  combo uses up the Cryo that Last Rite's combo needs. Lists that give the SP to Last Rite end at 48,000 to 50,000.
+- **Last Rite's team was played wrong**: with Last Rite controlled, not Estella, and Arcane, not Last Rite, in slot 1 it deals 63,800
+  (casual) and 71,600 (0.3 s) instead of round 154's 57,100 and 64,100, with the plainest list of the page (30 points). The controlled
+  operator alone, with the old list, showed 2%; the rest came once a list was searched for it (+8% on that).
+- **Better lists**: Rossi in Arcane's slot at 0.3 s +5.8%; in Akekuri's +2.6% casual, +4.5% at 0.3 s. Three that are
+  better by less than their complexity costs are kept in scripts/probes/planning/found-round-156/.
+- **Gear.** Last Rite keeps Tide Surge and the LYNX Slab: of 41 other builds the nearest set is 8 to 10% behind, for both
+  players and whoever is controlled. The roster's note says that it is ours. Khravengger is worth 13% on the next 6★. Rossi: the LYNX Slab (2 to 4% in every team).
+  Estella: the TAC Gloves help in every team where Estella is controlled, the Grizzled gauntlets only in the page's own.
+
+**Decisions:**
+
+- Which to play: for Estella's own sake the page's team (Estella 26% of the damage, elsewhere 5 to 11%). At 0.3 s Rossi and Akekuri, 7 to
+  9% ahead, which is under the 10% that say something. Casual: Last Rite and Arcane 6% ahead of Rossi and Akekuri, just over the 5%, if
+  Last Rite has the signature weapon; the owner hasn't said.
+- estella-si-lastrite-arcane has Arcane in slot 1 and Last Rite controlled now; the lists with Estella controlled are in
+  examples/variants/controlled/.
+- The combos stand together at the head of the new lists. Moving Last Rite's or Arcane's there from further down changed nothing.
+
+**Dead ends:** Last Rite with Akekuri in Arcane's place (52,500); Si's Eternal Xiranite pieces (+0.7 to 2% in one team, −3% in the
+next); the Frontiers Armor T2 for Rossi (−9 to −20% in the Gilberta team).
+
+**Noted:** a slot sweep keeps the scenario's controlled operator and slot order while it searches, so a row can stand far too low
+for whoever deals most when controlled ([details](roadmap-details.md#the-team-pages-slots)).
 
 ## 2026-12-27: Round 153: who fits the slots beside Typhoeus
 
@@ -350,31 +384,3 @@ and `verify-at` stays where it was. CLAUDE.md is at 120 KB.
 - tests/doc-links.test.ts holds CLAUDE.md under 125 KB, so that a round adding a paragraph sees it.
 - Next in size: "Snapshots …" (39 KB, of which this was a part) and "Tests" (22 KB). Not touched: the owner was asked
   about the views only.
-
-## 2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built
-
-**Goal:** a simulated enemy stands still and every hit lands. If the real one's walking cost melee operators 15% and ranged
-ones 3%, our team comparisons would lean. Does it?
-
-**Answer:** hardly ([moving-enemy.md](design/moving-enemy.md)). 97 development fights, each number outside a Stagger
-against the same one inside, where the enemy can't move:
-
-- Hits seldom miss: 1.9 ± 0.6% of a melee operator's damage, 1.2 ± 0.3% of a ranged one's, 0.3 ± 0.1% of a far one's.
-- Time: the controlled operator pauses 8.5 ± 1.0% (melee), 6.9 ± 1.6% (ranged) and 3.5 ± 2.4% (far: Typhoeus alone) more
-  of the time before its next attack. Dodges and hits taken are in it, so it is a ceiling.
-- Played on ten teams (a throwaway): −0.6 to −5.3% of DPS for a casual player, Laevatain's teams the most. The gap of two
-  teams moves by 6 points at most, only a tie turns, no slot gets another best operator. For fast reactions one pair ends
-  7% apart after a tie, once its list is searched with the walks: "can't tell" there.
-
-**Decisions:** no mechanism. Typhoeus walks least but three quarters of the damage is her basic attacks, so she loses as
-much as Si. The notes of failed-dodge.md are corrected (below), its answer stands.
-
-**An error of ours found on the way:** Rossi seemed to pause 22% of the time, twice the others. The lock `zmdlogs gates`
-gives after her battle skill lies 5 s before the cast: its jump goes past the frame that frees her. Eight pauses had
-it, round 137's table too; controlled-idle.ts now counts from her last landing, and she is like the others (14.5%). The
-view itself is in the roadmap's small ones.
-
-**Done:** scripts/probes/enemy/missed-hits.ts (the logs' tables) and walking.ts (the teams, with
-docs/tried/2026-12-26-walking.diff).
-
-**Limits:** the far class is one operator, and the players are good ones. How much of a pause is walking, no log says.

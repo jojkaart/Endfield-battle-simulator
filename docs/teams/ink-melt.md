@@ -253,7 +253,7 @@ simplest lists there are: Antal gained 6 points, the others 2 at most, and none 
 | Akekuri | +9.8% | +12.9% |
 | Perlica | +4.6% | +3.0% |
 | Rossi | +0.3% | −6.2% |
-| Last Rite | −2.3% | −10.3% |
+| Last Rite (with Khravengger, which the owner doesn't have) | −2.3% | −10.3% |
 | Kay | −2.9% | −2.9% |
 | Alesh | −3.2% | −6.6% |
 | Gilberta | −4.7% | −8.0% |
