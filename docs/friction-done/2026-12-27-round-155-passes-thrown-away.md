@@ -42,3 +42,8 @@ points, the most costly first; together about 40 minutes, nearly all of it a sec
 - The reports named the function at fault each time, and a finished check waited in the last agent's scratch folder: the eight points
   took an hour.
 - `test-inputs.ts --changed <a> <b> --why` answered in seconds what had run again for nothing.
+
+## Outcome (round 157)
+
+- 1 (An edit during a premerge throws away the suite's passes, those it can't touch too, without a word): done (4da080e7): a passed file whose own inputs weren't written since the suite started keeps its pass, and one line says how many were dropped and by which paths. Beyond the suggestion: a path written during the run and put back drops its files' passes too, by its time on the disk. Not seen: an untracked file made and deleted during the run, and an edit put back in a run that was killed.
+- 2 (lint:changed says nothing of the tests that only start a script): done (6b90ee49): its last lines name the functions that scripts call as they start and `premerge --only test`; probes aren't counted, nor a function only one script calls, which its own tests cover.

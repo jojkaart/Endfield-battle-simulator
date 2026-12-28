@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-28: Round 157: searches for whoever a sweep left 10 to 20% behind, and four friction points](2026-12-28-01-round-157-searches-for-whoever-a-sweep-left-10-to-20-behind.md)
 - [2026-12-27: Round 156: Rossi and Last Rite beside Estella, together and apart](2026-12-27-09-round-156-rossi-and-last-rite-beside-estella-together-and.md)
 - [2026-12-27: Round 153: who fits the slots beside Typhoeus](2026-12-27-08-round-153-who-fits-the-slots-beside-typhoeus.md)
 - [2026-12-27: Round 155: a tool refuses what it would have ignored](2026-12-27-07-round-155-a-tool-refuses-what-it-would-have-ignored.md)

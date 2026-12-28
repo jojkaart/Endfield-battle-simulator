@@ -243,7 +243,8 @@ her ultimate), Frontiers' damage bonus and SP.
 searches each, from the lists above and from each other's, 64 seeds, both starts, against the best list it
 has for Wulfgard (at 0.3 s one with many more signs to watch than the one above, 3% ahead of it). Under 5%
 (casual) and 10% (at 0.3 s) it can't tell: so Arcane, Akekuri and Liino are better than Wulfgard, and Perlica
-to Gilberta about as good.
+to Gilberta about as good. In round 157 those 10 to 20% behind at 0.3 s got two more searches, one of them from the
+simplest lists there are: Antal gained 6 points, the others 2 at most, and none is ahead of Wulfgard.
 
 | In the slot | Casual | At 0.3 s |
 |---|---|---|
@@ -257,7 +258,7 @@ to Gilberta about as good.
 | Alesh | −3.2% | −6.6% |
 | Gilberta | −4.7% | −8.0% |
 | Typhoeus | −6.0% | −13.5% |
-| Antal | −7.3% | −13.5% |
+| Antal | −7.3% | −7.4% |
 | nobody | −14.8% | −18.6% |
 
 The others (Chen Qianyu, the Endministrator, Arclight, Lifeng, Estella, Purrchena, Mimino, Xaihi, Snowshine,

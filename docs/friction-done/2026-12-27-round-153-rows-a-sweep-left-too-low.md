@@ -50,3 +50,8 @@ worktree-agent-afdc700361a98fc43, merged at 667fd904. Two points, the most costl
 - `efsim slot`'s folder has every row's scenario, -zero companion and lists, so each search of its own began from a file that was there.
 - `scripts/team-pages.ts` played only the changed cases: a list exchanged on a page cost seconds.
 - `judge-lists.ts` showed the finalists under other players, which is how a list that only holds at exactly 0.3 s was seen.
+
+## Outcome (round 157)
+
+- 1 (`efsim slot` stops searching a row that is over 10% behind, and some stand there only for want of that search): done (92544fc7): `--reach <percent>`, not part of the folder's question, and the report names the command for the rows up to 20% behind. Used on 42 rows in the same round: five gained 3 to 6 points, all at 0.3 s, and no recommendation turned (rules.md "Who fits this slot").
+- 2 (The minutes `slot` says are left were two to three and a half times too many for a whole roster): done (f4697166): the third and fourth search are counted for the rows close by now, and for the same share of those without a list yet; "about". The round's seven sweeps, of two to twelve rows each, said 0.9 to 1.9 times what they took.
