@@ -21,7 +21,7 @@ her own skills matter. All 1,540 trios beside Estella were played, without the m
   [nobody but the four strongest damage dealers](#is-she-the-right-one-for-the-place) would do better in her place. But it is nearly all
   battle skill: her combo hardly ever lights up. For the whole kit at that share today's team stays a good one.
 - **The Endministrator only after changing the sword once.** With Prominent Edge, which the owner has on them, the team is
-  behind today's; with Eminent Repute it is level for a casual player, ahead for a fast one, and she does more in it than in any
+  behind today's (at 0.3 s by too little to tell); with Eminent Repute it is level for a casual player, ahead for a fast one, and she does more in it than in any
   other good team.
 
 DPS over 300 s, Estella controlled, the mean of a start with full and one with empty ultimates, on seeds nothing was chosen on. "Her
