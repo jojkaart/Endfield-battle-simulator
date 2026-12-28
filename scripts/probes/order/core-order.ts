@@ -10,7 +10,7 @@ import { type KitHit } from "@efsim/engine";
 import { LeanCore, compileFight, compileRules, energyAtStart, type Seen, type Watched } from "@efsim/lean";
 import { composeCheck, devFixtures } from "@efsim/logs";
 import { playWatched, watchLog } from "../../../packages/cli/src/watchedlog.ts";
-import { exampleTeams } from "../../../packages/cli/src/rules.ts";
+import { exampleTeams } from "../../../packages/cli/src/exampleteams.ts";
 import { readFight } from "../../lean-fights.ts";
 import { printHelp } from "../../usage.ts";
 

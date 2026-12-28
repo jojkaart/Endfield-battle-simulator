@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { framesOf, playRules, resolveRuleList, simulate, type GameData, type KitTrigger, type OperatorKit } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { exampleTeams } from "../packages/cli/src/exampleteams.ts";
+import { readRuleList } from "../packages/cli/src/rules.ts";
 import { fightOf, type Act } from "../scripts/lean-kits.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 

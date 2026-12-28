@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { readScenario } from "@efsim/cli";
 import { createContext, replayStates, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, LeanCore, USUAL_PLAYER, Unsupported, builtCore, compareFight, compileFight, compileRules, energyAtStart, engineReplay, pressesOf } from "@efsim/lean";
-import { exampleTeams } from "../packages/cli/src/rules.ts";
+import { exampleTeams } from "../packages/cli/src/exampleteams.ts";
 import { readFight } from "../scripts/lean-fights.ts";
 
 // Built here, where no time limit of a test counts it.

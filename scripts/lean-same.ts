@@ -6,7 +6,7 @@
 import type { PlayerProfile, RotationAction } from "@efsim/engine";
 import { energyAtStart } from "@efsim/lean";
 import type * as Lean from "@efsim/lean";
-import { exampleTeams } from "../packages/cli/src/rules.ts";
+import { exampleTeams } from "../packages/cli/src/exampleteams.ts";
 import { rotationOf } from "./lean-kits.ts";
 import { ABOUTS, fightIn, madeUp, openerOf } from "./lean-made-up.ts";
 import { countIn, hadWords, randomLists } from "./lean-random.ts";

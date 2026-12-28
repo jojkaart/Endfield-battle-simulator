@@ -45,7 +45,8 @@ import { gainText } from "../packages/cli/src/assume.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { pct } from "../packages/cli/src/format.ts";
 import { PLAYER_NAMES } from "../packages/cli/src/player.ts";
-import { RULES_SECONDS, exampleLists, exampleTeams, pairedText, readRules as readList, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { exampleLists, exampleTeams } from "../packages/cli/src/exampleteams.ts";
+import { RULES_SECONDS, pairedText, readRules as readList, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { printHelp } from "./usage.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
@@ -53,7 +54,7 @@ import { youngGenerationEnv } from "./young-generation.ts";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * The default teams: rules.ts exampleTeams, every examples/<name>.rules.json with both scenarios beside it (round 56,
+ * The default teams: exampleteams.ts exampleTeams, every examples/<name>.rules.json with both scenarios beside it (round 56,
  * the round-55-combo-order report point 3: the default pair left out the owner's team, Typhoeus, Arcane, Liino and Kay,
  * and Ink Melt, the two a combo-order change moved most). A new team page's rules file joins the default run by being
  * there, and the example tests read the same list (round 71).

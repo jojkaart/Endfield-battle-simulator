@@ -1,7 +1,7 @@
 // efsim rules: play a rule-based rotation (engine policy.ts) over a long fight and report its DPS, spread,
 // robustness to the reaction delay, which rules fired and how learnable it is.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -59,32 +59,6 @@ const describeLearn = (l: Learnability) => `complexity ${l.complexity}`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/**
- * The example teams: every examples/<name>.rules.json with its <name>.scenario.json and <name>-zero.scenario.json beside
- * it, sorted. scripts/team-ab.ts's default teams and the example lists' tests (tests/policy-checks.test.ts,
- * tests/policy-stepping.test.ts) read this one list (round 71, the si-mimino-rossi-endmin-team report point 2: each test
- * kept its own copy, and a new team meant five hand edits; docs/design/rules.md "Adding an example team").
- */
-export function exampleTeams(root = ROOT): string[] {
-  const dir = join(root, "examples");
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".rules.json"))
-    .map((f) => f.slice(0, -".rules.json".length))
-    .filter((t) => existsSync(join(dir, `${t}.scenario.json`)) && existsSync(join(dir, `${t}-zero.scenario.json`)))
-    .sort();
-}
-
-/** Every list of examples/ and examples/variants/ with the scenario it is played on; `precise`: for fast reactions alone. */
-export function exampleLists(root = ROOT): { readonly rules: string; readonly scenario: string; readonly precise: boolean }[] {
-  const [examples, variants] = [join(root, "examples"), join(root, "examples/variants")];
-  const teams = exampleTeams(root).map((team) => ({ rules: join(examples, `${team}.rules.json`), scenario: join(examples, `${team}.scenario.json`), precise: false }));
-  return [...teams, ...readdirSync(variants).filter((file) => file.endsWith(".rules.json")).sort().map((file) => {
-    const [, team, kind] = /^(.*?)(-casual|-precise)?(?:-stronger)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
-    const dir = existsSync(join(variants, `${team}.scenario.json`)) ? variants : examples;
-    return { rules: join(variants, file), scenario: join(dir, `${team}.scenario.json`), precise: kind === "-precise" };
-  })];
-}
-
 /** A rule list file, `<ref>:<path>` as it was at a commit, checked against schemas/rules.schema.json (operators still by ID or name: resolveRuleList). */
 export function readRuleList(file: string): RuleList {
   return checkedRuleList(JSON.parse(readFileSync(scenarioFile(file), "utf8")), file);
@@ -121,10 +95,10 @@ const oneLine = (v: unknown): string =>
  * A rules list as the examples write it (round 60, the round-57-teams report point 2: the searches' `--out` wrote
  * operator ids, a `do` array for every rule and one line per JSON token, and each example was translated by hand):
  * operators by name, a bare `do` for one press, the opener on one line, one rule (and one set) per line. `description`
- * replaces the list's own; `file`: where it is to stand, by which its schema is found. It reads back (readRuleList,
- * resolveRuleList) to the same list.
+ * replaces the list's own; `file`: where it is to stand, by which its schema is found (none: beside the example teams).
+ * It reads back (readRuleList, resolveRuleList) to the same list.
  */
-export function ruleListText(data: GameData, list: RuleList, description = list.description, file = join(ROOT, "examples", "x.rules.json")): string {
+export function ruleListText(data: GameData, list: RuleList, description = list.description, file?: string): string {
   const named = (v: unknown): unknown => {
     if (typeof v === "string") return data.operators[v]?.name ?? v;
     if (Array.isArray(v)) return v.map(named);
@@ -135,8 +109,9 @@ export function ruleListText(data: GameData, list: RuleList, description = list.
     const steps = Array.isArray(r.do) ? r.do : [r.do];
     return oneLine(named({ when: r.when, do: steps.length === 1 ? steps[0] : steps, ...(r.note !== undefined ? { note: r.note } : {}), ...(r.set !== undefined ? { set: r.set } : {}) }));
   };
+  const schema = file === undefined ? "../schemas/rules.schema.json" : relative(dirname(resolve(file)), join(ROOT, "schemas", "rules.schema.json"));
   const fields = [
-    `  "$schema": ${JSON.stringify(relative(dirname(resolve(file)), join(ROOT, "schemas", "rules.schema.json")).split(sep).join("/"))}`,
+    `  "$schema": ${JSON.stringify(schema.split(sep).join("/"))}`,
     ...(description !== undefined ? [`  "description": ${JSON.stringify(description)}`] : []),
     ...(list.filler !== undefined ? [`  "filler": ${JSON.stringify(list.filler)}`] : []),
     // The sets before the opener, on one line while they fit, as the examples write them.
@@ -1190,4 +1165,3 @@ export function rulesTable(data: GameData, scenario: TimelineScenario, rows: rea
   }
   return lines.join("\n");
 }
-

@@ -1,6 +1,6 @@
 // The checks on a rules run (docs/design/rules.md "Checks on a run"): what a player of each example list would do. The
 // lean core finds the cuts (tests/lean-rulefight.test.ts has each rule of theirs). Split from tests/policy-stepping.test.ts in round 59 (the Kay team made it 41 s).
-// The example teams are rules.ts exampleTeams (round 71): a new examples/ team is checked by being there.
+// The example teams are exampleteams.ts exampleTeams (round 71): a new examples/ team is checked by being there.
 // The checks play the lists' own 300 s fight (round 72), which pins docs/open-problems.md:
 // known model error "The Estella example list fails the example checks at 300 s".
 // scans: examples/
@@ -11,7 +11,8 @@ import { loadGameData } from "@efsim/data";
 import { checkProblems, guardEdits, onlyModifiersRead, PLAYER_PROFILES, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs, type PlayerProfile } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore, RuleFight } from "@efsim/lean";
-import { exampleLists, exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { exampleLists, exampleTeams } from "../packages/cli/src/exampleteams.ts";
+import { readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns, cutsOf, exampleChecks, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
