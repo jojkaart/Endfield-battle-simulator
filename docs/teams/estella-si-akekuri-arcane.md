@@ -177,7 +177,7 @@ Last Rite controlled well ahead (below).
 
 Round 156 (2026-12-27) searched the three better teams again and tried Rossi and Last Rite together. 512 fresh seeds
 from 400001, both starts, each team with its own list for either player and the operator controlled who does best.
-Last Rite has the owner's weapon, Sundered Prince, taken to be without dupes; the lists were searched with Khravengger:
+Last Rite has the owner's weapon, Sundered Prince without dupes; the lists were searched with Khravengger:
 
 | Team | Controlled | Casual | As in the logs | At 0.3 s | Estella's share of the damage |
 |---|---|---|---|---|---|
