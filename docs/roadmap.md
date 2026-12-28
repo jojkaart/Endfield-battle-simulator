@@ -16,6 +16,8 @@ only where it hides such a mechanism.
 ## In progress
 
 - **Round 159**: a team built around Estella, whom the owner likes and wants to make use of: good, and with her kit mattering in it.
+- **Round 160**: friction: another operator in slot 1 as a variant and on the pages, a cheaper second stage of `--settle`,
+  a roster edit by one command, a finished sweep gone on with.
 
 ## Next steps
 
@@ -36,7 +38,7 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
 5. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
-6. **The friction backlog**: two reports open (rounds 156 and 157, five points), [two points](friction/2026-12-28-backlog-after-round-157.md) parked.
+6. **The friction backlog**: [two points](friction/2026-12-28-backlog-after-round-157.md) parked, the rest in round 160.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the
 longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).

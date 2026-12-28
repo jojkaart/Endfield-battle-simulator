@@ -40,5 +40,5 @@ Akekuri without a second Thermite Cutter.
 **Dropped:** lists for Si controlled in Ink Melt (level, more to watch); Detonation Unit for Arcane (better in these teams, but the
 owner keeps one weapon in all of them); a sweep for the changed weapons (they gain less than their rows are behind).
 
-**For next time:** a finished list played on all sixteen pairs (48 seeds, a minute) already shows that nobody else in slot 1 comes near,
-which quick searches take 20 to 40 minutes a player for. Who to control it can't say: it was made for one of them.
+**For next time:** a finished list played on all sixteen pairs (48 seeds, a minute) is a first look at slot 1, no more: it
+exaggerates the loss, for it was made for one order (15% where lists searched for each lose 4%, beside Estella at 0.3 s).
