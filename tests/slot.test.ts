@@ -283,11 +283,11 @@ describe("the run", () => {
   /** The example checks, fights of 300 s, find a cut where this says so. */
   const checks = (fails: (list: RuleList, second: boolean, player: PlayerProfile | undefined) => boolean) =>
     vi.spyOn(ruleruns, "exampleChecks").mockImplementation((_data, _given, second, list, player) => (fails(list, second !== undefined, player) ? [[{} as CutUltimate]] : [[]]));
-  /** What a seed deals beside a team with whoever is named, in their teams' thousands; the empty slot 0.8. */
+  /** What a seed deals beside a team with whoever is named, in their teams' thousands; the empty slot 0.8. Another list deals something else (its length), or the slot takes it for the same. */
   const deals = (share: Readonly<Record<string, number>>) =>
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {
       const [own = 0.8] = fight.team.flatMap(({ operator }) => share[data.operators[operator]?.name ?? ""] ?? []);
-      return Array.from({ length: seeds }, (_, i) => ({ dps: own * (1000 + list.rules.length + (first + i) / 1000), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun);
+      return Array.from({ length: seeds }, (_, i) => ({ dps: own * (1000 + list.rules.length + JSON.stringify(list.rules).length / 1e6 + (first + i) / 1000), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun);
     });
   beforeEach(() => {
     begun = [];
@@ -321,6 +321,49 @@ describe("the run", () => {
       const text = slotTable(data, { ...question, candidates: [id("Perlica"), id("Gilberta")] }, out);
       expect(readdirSync(out).flatMap((file) => /^(.*)\.4\.rules/.exec(file)?.[1] ?? [])).toEqual(["gilberta", "mimino", "perlica"]);
       expect(text).toContain("\nSearched twice, not four times, for being over 10% behind Mimino by then: empty slot.\n");
+    });
+  });
+
+  // Round 153: Si was 15.3% behind in Arcane's slot, and 7.4% after a search from the simple lists.
+  it("names those 10 to 20% behind and how to ask; a wider reach goes on in the finished folder with those alone, to the table it has from the start", () => {
+    search(ruleLess);
+    deals({ Perlica: 0.85, Mimino: 1, Gilberta: 0.95, Liino: 0.75 });
+    const asked = { ...question, candidates: ["Perlica", "Gilberta", "Liino"].map(id) };
+    const without = (text: string, out: string) => text.replaceAll(out, "").replace(/^\d+ of \d+ lists are.*\n/m, "").replace(/^The searches took.*$/m, "");
+    inFolder((out) => {
+      const narrow = slotTable(data, asked, out);
+      expect(narrow).toContain("\nNo more than 20% behind, and maybe only for want of the other two searches: Perlica. The same command with --reach 20 makes those alone.\n");
+      const searches = begun.length;
+      const wide = slotTable(data, asked, out, undefined, 0.2);
+      expect(begun.slice(searches).map(({ team, options }) => [team.includes(id("Perlica")), options?.walk])).toEqual([[true, false], [true, true]]);
+      expect(wide).toContain("\nSearched twice, not four times, for being over 20% behind Mimino by then: Liino, empty slot.\n");
+      expect(wide).not.toContain("--reach");
+      begun = [];
+      inFolder((fresh) => expect(without(wide, out)).toBe(without(slotTable(data, asked, fresh, undefined, 0.2), fresh)));
+    });
+  });
+
+  // Round 153: a sweep of 90 minutes had said 233, for it counted the last two searches for everyone.
+  it("the minutes left count the last two searches for those close by now, and as many of the rest", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now * 60_000);
+    search();
+    const searches = vi.mocked(guided.guidedSearch).getMockImplementation() as typeof guided.guidedSearch;
+    vi.mocked(guided.guidedSearch).mockImplementation((...args) => {
+      now += args[3]?.walk ? 3 : 1;
+      return searches(...args);
+    });
+    deals({ Perlica: 0.5, Mimino: 1, Gilberta: 0.95 });
+    const minutes = (reach?: number) => {
+      const said: string[] = [];
+      return { said, of: (out: string) => (slotTable(data, { ...question, candidates: ["Perlica", "Gilberta"].map(id) }, out, (line) => said.push(line), reach), said.flatMap((line) => / (\d+) min left$/.exec(line)?.[1] ?? []).map(Number)) };
+    };
+    inFolder((out) => {
+      // Mimino, Perlica, Gilberta, nobody. 3 + 4 searches and Mimino's 4; none of Perlica's; Gilberta's 4 and half of
+      // nobody's, who is 20% behind then and has no other start for a second search.
+      expect(minutes().of(out)).toEqual([11, 10, 15, 12, 11, 10, 9, 7, 6, 3, 0]);
+      // What is there already takes no time.
+      expect(minutes(0.6).of(out)).toEqual([7, 6, 3, 0]);
     });
   });
 

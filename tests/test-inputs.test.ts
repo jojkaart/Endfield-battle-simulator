@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, scanLiteralLines, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
 import { codeLines, codeText } from "./helpers/code-text.ts";
-import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
+import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, startedWith, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
@@ -454,6 +454,25 @@ describe("the tests that name a change", () => {
     expect(callerWords(r.callers)).toBe("latest ← estimate; too many callers: hub (9)");
     // latest alone changed: its own file's exported caller is one too.
     expect([...callersOf(new Map([["latest", ["scripts/zz-r84.ts"]]]), new ImportGraph(t), text).names]).toEqual([["report", ["scripts/zz-r84.ts"]], ["estimate", ["scripts/yy-r84.ts"]]]);
+  });
+
+  // Round 157 (the round-155-passes-thrown-away report point 2): two tests that start a script failed on printHelp.
+  it("counts the scripts that call a changed function as they start, not those that call it later or another of its name, nor a probe; one script alone is none", () => {
+    const usage = "export function help() {}\nexport const WIDTH = 1;\n";
+    const files: Record<string, string> = {
+      "scripts/usage.ts": usage,
+      "scripts/guarded.ts": 'import { help } from "./usage.ts";\nif (process.argv[1]) {\n  if (help()) process.exit(0);\n}\n',
+      "scripts/value.ts": 'import { help as said } from "./usage.ts";\nconst x = [said()];\n',
+      "scripts/probes/probe.ts": 'import { help } from "../usage.ts";\nhelp();\n',
+      "scripts/later.ts": 'import { help } from "./usage.ts";\nexport function run() { help(); }\nconst go = () => help();\n',
+      "scripts/named.ts": 'import { help } from "./other.ts";\nhelp();\n',
+      "scripts/other.ts": "export function help() {}\nexport function once() {}\n",
+      "scripts/once.ts": 'import { once } from "./other.ts";\nonce();\n',
+      "scripts/width.ts": 'import { WIDTH } from "./usage.ts";\nconsole.log(WIDTH);\n',
+    };
+    const text = (f: string) => files[f] ?? "";
+    const changed = new Map([["help", ["scripts/usage.ts"]], ["WIDTH", ["scripts/usage.ts"]], ["once", ["scripts/other.ts"]]]);
+    expect([...startedWith(changed, new ImportGraph(tree(files)), text)]).toEqual([["help", 2]]);
   });
 
   it("splits the related tests into the named ones and the rest, and says the suites' commands apart", () => {

@@ -624,7 +624,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
      30 s; for a timing rule or the lean core also 600 fights of made-up kits
      (tests/lean-made-up-fights.test.ts). Its last lines name what is still
      to run: steps 2 and 3 for a change that moves fights (a timing rule, a
-     kit, the lean core), for any other the files it reaches without a pass.
+     kit, the lean core), the whole test suite for a function that scripts
+     call as they start (a test that only starts one is named by nothing;
+     round 157), for any other the files it reaches without a pass.
   2. `npm run smoke` (scripts/smoke.ts, 2 to 3 min), before the first
      measure, team table or search with the change: the tests that play whole
      fights (every kit's, the searches over rotations, lists and slots, the
@@ -760,7 +762,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   merge's related tests) counts as arriving 15 min earlier. A premerge
   suite step that passed at the same clean tree before (any worktree's
   premerge or verify-at: the git directory's efsim-premerge-passes.jsonl)
-  isn't run again (`--no-reuse` runs it). snapshots:update writes into a
+  isn't run again (`--no-reuse` runs it). An edit while a suite runs costs
+  the passes of the test files that read what was edited, whether they ran
+  before it or after, and premerge says which paths; every file's, where
+  one was written and put back (premerge.ts `standingPasses`; round 157).
+  snapshots:update writes into a
   staging directory and replaces tests/snapshots/ by renames at the end,
   so a job reading the tree meanwhile (a snapshot commit, accuracy
   --compare) never sees an emptied file.

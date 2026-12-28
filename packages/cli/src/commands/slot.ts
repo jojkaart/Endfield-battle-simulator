@@ -6,7 +6,7 @@ import { command } from "../command.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readRuleList, teamOperator } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
-import { readRoster, slotTable } from "../slot.ts";
+import { REACH, readRoster, slotTable } from "../slot.ts";
 import { notAnExample } from "./gear-loop.ts";
 import { ROOT, wholeAtLeast } from "./shared.ts";
 
@@ -28,6 +28,8 @@ export default command({
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  As for rules (default tight)
                 [--roster <file>]         The operators and their builds (default examples/roster.json)
                 [--duration <s>]          The fights' length (default 300)
+                [--reach <percent>]       How far behind still gets the two more searches (default ${100 * REACH}); the same command
+                                          with a larger one goes on in a finished folder, with those rows alone
                 [--out <folder>]          Each one's list and scenario (default scratch/slot/<rules>-<operator>-<player>;
                                           never inside examples/)
 `,
@@ -38,6 +40,7 @@ export default command({
     player: { type: "string" },
     roster: { type: "string" },
     duration: { type: "string" },
+    reach: { type: "string" },
     out: { type: "string" },
   },
   long: () => true,
@@ -73,6 +76,7 @@ export default command({
       },
       values.out === undefined ? join(ROOT, "scratch/slot", name) : notAnExample(values.out, "--out"),
       (line) => process.stderr.write(line + "\n"),
+      values.reach === undefined ? REACH : (wholeAtLeast(values.reach, "reach", 0) as number) / 100,
     );
   },
 });

@@ -150,6 +150,8 @@ export function borderPlaces(then: readonly string[], now: readonly string[]): s
 /** Shows of each entry the lean core is handed whether it matters. */
 const BORDER_TEST = "tests/slow/lean-mutations.test.ts";
 
+const TEST_SUITE = "node scripts/premerge.ts --only test";
+
 /** The seconds up to which restLines gives the files themselves to run, not both suites. */
 const REST_BY_NAME_S = 120;
 
@@ -157,13 +159,18 @@ const REST_BY_NAME_S = 120;
  * What is still to run, each command on a line of its own. A change that moves fights can turn a test nothing names:
  * smoke, then both suites. For any other, `rest`, the test files it reaches that a run left without a pass at this code
  * (`times`: their premerge seconds). Round 132: the names stood in lines of up to 300 files in the middle of the output,
- * nobody ran them, and premerge found the failures one a run.
+ * nobody ran them, and premerge found the failures one a run. `started`: the changed functions that so many scripts call as
+ * they start (test-inputs.ts startedWith); the tests that start one are named by nothing, so the whole suite.
  */
-export function restLines(fights: boolean, rest: readonly string[], times: ReadonlyMap<string, number>): string[] {
+export function restLines(fights: boolean, rest: readonly string[], times: ReadonlyMap<string, number>, started: ReadonlyMap<string, number> = new Map()): string[] {
   const early = `  ${BOTH_SUITES}   (background mode, once the behaviour is final and committed, before the last measure: one run names every failure, and premerge takes its passes)`;
   if (fights) return ["lint:changed: the change moves fights, which can turn tests that nothing here names. Still to run, in this order:", "  npm run smoke   (2 to 3 min, before a measure, a table or a search is played with it)", early];
-  if (!rest.length) return [];
   const isSlow = (f: string) => f.startsWith("tests/slow/");
+  if (started.size) {
+    const words = [...started].map(([name, scripts]) => `${name} (${scripts})`).join(", ");
+    return [`lint:changed: scripts call what changed as they start: ${words}. Nothing here names a test that only starts one. Still to run:`, rest.some(isSlow) ? early : early.replace(BOTH_SUITES, TEST_SUITE)];
+  }
+  if (!rest.length) return [];
   const seconds = rest.reduce((sum, f) => sum + (times.get(f) ?? (isSlow(f) ? SLOW_FILE_S : UNTIMED_S)), 0);
   const [fast, slow] = [rest.filter((f) => !isSlow(f)), rest.filter(isSlow)];
   const byName = [...(fast.length ? [`  npx vitest run ${fast.join(" ")}`] : []), ...(slow.length ? [`  npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}`] : [])];
@@ -642,9 +649,11 @@ async function main(argv: string[]): Promise<number> {
   // failed only at premerge, six commits on): the test files naming a declaration the changed scripts and packages
   // changed (test-inputs.ts namedTestsOf, --related --named's), run within NAMED_BUDGET_S of their premerge times.
   const sources = changedCode.filter(namesTests);
+  let onStart: ReadonlyMap<string, number> = new Map();
   if (sources.length) {
     const wholeRun = new Set(checks.filter((c) => c.names === ".").map((c) => c.test));
-    const { names, named, common, viaCallers, callers } = namedTestsOf(sources, mergeBase, graph.tree.text, graph.tree.text, graph.tree);
+    const { names, named, common, viaCallers, callers, started } = namedTestsOf(sources, mergeBase, graph.tree.text, graph.tree.text, graph.tree);
+    onStart = started;
     const commonLine = tooCommonLine(common);
     if (commonLine) process.stdout.write(`lint:changed: ${commonLine}\n`);
     // Round 84 (the round-73-a-lint-guard report point 1): the tests reaching a changed function through its callers.
@@ -691,7 +700,7 @@ async function main(argv: string[]): Promise<number> {
   // Round 70 (the round-68-unaided report point 3, agent D's): a new test file another live worktree adds too.
   for (const l of sameNewTests(base)) process.stdout.write(`${l}\n`);
   const suiteTimes = (suite: "test" | "logs") => latestTimes(readTimes(timesFile()), suite, "files").map((t) => [t.name, t.s] as const);
-  for (const l of restLines(changed.some(movesFights), unrun, new Map([...suiteTimes("test"), ...suiteTimes("logs")]))) process.stdout.write(`${l}\n`);
+  for (const l of restLines(changed.some(movesFights), unrun, new Map([...suiteTimes("test"), ...suiteTimes("logs")]), onStart)) process.stdout.write(`${l}\n`);
   for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);
   return failed.length ? 1 : 0;
 }
