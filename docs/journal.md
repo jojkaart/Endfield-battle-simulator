@@ -76,6 +76,7 @@ three lucks, from nothing (`--guided --settle`) and from what those found:
   with anyone but Arcane there: 71,800 with the plainest list, 73,300 with the strongest.
 - **Liino's slot is nearly free** (`efsim slot`, both players): Rossi, Xaihi, Akekuri, Perlica, Kay, the Endministrator and Ardelia
   are within 5% for a casual player. Si's and Arcane's are not: 15 and 23% less in the best simple-list team without them.
+- **Last Rite's gear is the owner's**: they wear what the page has (asked, the same day).
 - **Nothing to farm**: the gear loops found +5.8% for eleven pieces on the first casual list; on the final one no change alone gives more than
   about 1%, and Arcane's Bracing Slab costs a fast player 3%.
 

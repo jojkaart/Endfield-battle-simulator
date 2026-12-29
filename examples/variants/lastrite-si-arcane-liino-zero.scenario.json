@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "A team built around Last Rite, who is controlled (docs/teams/lastrite-si-arcane-liino.md). Arcane in slot 1. Last Rite's weapon is the owner's, Sundered Prince without dupes, her gear and Liino's are ours; Si's and Arcane's are the owner's. No ultimate energy at the start. For rule lists only: no timeline rotation.",
+  "description": "A team built around Last Rite, who is controlled (docs/teams/lastrite-si-arcane-liino.md). Arcane in slot 1. Everybody's build is the owner's (Last Rite's: Sundered Prince without dupes, Tide Surge and the LYNX Slab) but Liino's gear, which is ours. No ultimate energy at the start. For rule lists only: no timeline rotation.",
   "team": [
     {
       "operator": "chr_0032_lizhiyan",

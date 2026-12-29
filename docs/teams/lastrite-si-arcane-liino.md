@@ -9,9 +9,9 @@ Perlica do as well there ([below](#who-fits-liinos-slot)).
 Files: [the team](../../examples/variants/lastrite-si-arcane-liino.scenario.json) (full ultimate energy at the start),
 [-zero](../../examples/variants/lastrite-si-arcane-liino-zero.scenario.json), and the lists linked below.
 
-**The builds.** Last Rite P0 with Sundered Prince without dupes, the owner's (2026-12-28). **Last Rite's gear is ours, not the owner's**: Wave Swell
-Heavy Armor, Tide Surge Gauntlets, Hanging River O2 Tube and LYNX Slab, fully artificed; so is Liino's (Eternal Xiranite Light Armor,
-LYNX Gauntlets T1, two LYNX Slabs). Si and Arcane wear the owner's. Arcane is in WILL mode.
+**The builds.** Last Rite, Si and Arcane are the owner's. Last Rite: P0, Sundered Prince without dupes, Wave Swell Heavy Armor, Tide Surge
+Gauntlets, Hanging River O2 Tube and LYNX Slab (2026-12-28), full artifice assumed. Arcane is in WILL mode. Only Liino's gear is ours: Eternal
+Xiranite Light Armor, LYNX Gauntlets T1, two LYNX Slabs.
 
 The team in its slot order: **Arcane**, Last Rite, Si, Liino. Si shortens the combo cooldown of whoever is in slot 1, and puts Cryo on the
 enemy as long as that isn't a Heat operator: Last Rite's combo needs the Cryo. With fast reactions Last Rite goes first
@@ -134,7 +134,7 @@ a fast one Arcane.
 | nobody | −19.7% | −20.1% |
 
 **The first seven can't be told apart for a casual player**, nor most of them at 0.3 s. So take whom you like, or whom another team
-doesn't need: Akekuri and Rossi wear the owner's gear, for the others it is ours. With Arcane in slot 1 it stays as close, except for
+doesn't need: Akekuri, Rossi, Gilberta, Mimino and the Endministrator wear the owner's gear, for the others it is ours. With Arcane in slot 1 it stays as close, except for
 Akekuri, who loses 4% there. The lists: scripts/probes/planning/found-round-161/lastrite-slot/.
 
 **Si and Arcane can't be replaced so easily.** On simple lists, where this team deals 59,900, the best trio without Arcane
@@ -180,7 +180,7 @@ Nothing from the protocol pass crate is worth it for Last Rite.
 | Last Rite: Rift Trekker HVY Plate and a second Hanging River O2 Tube for the Wave Swell Heavy Armor and the LYNX Slab, together | +0.5% ± 0.0<!--list.lastrite-pieces/list casual--> | +0.5% ± 0.0<!--fast.lastrite-pieces/fast tight--> |
 | All of it, with Bracing Slabs for both of Arcane's arms, Hot Work Hands PPE for Arcane's Wraps, and Pulser Labs Light Armor, two Invasion Cores and Frontiers LITE Gloves for Liino | +3.9% ± 0.4<!--list.gear-all/list casual--> | −4.2% ± 0.3<!--fast.gear-all/fast tight--> |
 
-- **Nothing to farm for this team, once Last Rite wears Tide Surge**: no change by itself gives more than about 1%, and the first two cost a
+- **Nothing to farm for this team**: no change by itself gives more than about 1%, and the first two cost a
   fast player 3%. The last row is every change the search made for a casual player, eleven pieces.
 - **Last Rite: three pieces of Tide Surge.** In the next best sets the team deals about 9% (MI Security) and 11 to 13% (Type 50 Yinglung,
   AIC Fieldwork) less. The HVY Plate without the second O2 Tube breaks the set and costs 10%.

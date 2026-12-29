@@ -173,8 +173,8 @@ level with Akekuri there (−1%), Perlica 6% behind.
 **All of it with Estella controlled.** With Si controlled today's team gains 7.7%, Laevatain's in Arcane's slot 0.5% (each the
 same list as before): of that lead over Arcane 1 to 2% is left for a casual player, which can't be told from level. At 0.3 s it
 stays at about 10%.
-Whoever isn't in one of the owner's teams wears gear chosen for another team or a default, Last Rite and
-Laevatain too: for them the gaps are less sure than for Rossi, whose build is the owner's.
+Whoever isn't in one of the owner's teams wears gear chosen for another team or a default, Laevatain too: for them the gaps
+are less sure than for Rossi and Last Rite, whose gear is the owner's.
 
 **Rossi beats whoever stands there in every slot.** Last Rite's row is out of date: it has Khravengger, and the owner's
 Last Rite has Sundered Prince (2026-12-28). With that and Estella controlled, Last Rite is level with Akekuri; with
@@ -370,8 +370,8 @@ gear, casual / at 0.3 s. The lists stay the same with these too.
   Gloves give +2.5% ± 0.0<!--list.tac-gloves/list casual--> / +2.3% ± 0.0<!--fast.tac-gloves/fast tight-->. With Rossi the gauntlets bring nothing and the TAC Gloves 1.4 to 1.9%.
   **If you change between the teams, the TAC Gloves are the pair that helps in all of them.** With Last Rite
   controlled neither matters.
-- **Last Rite: Tide Surge stays.** Wave Swell Heavy Armor, Gauntlets, Hanging River O2 Tube and the LYNX Slab, a set of ours and
-  not the owner's. The loops tried 41 builds, all with Khravengger, from every set, for both players, with Estella and with Last Rite controlled: the nearest other
+- **Last Rite: Tide Surge stays.** Wave Swell Heavy Armor, Gauntlets, Hanging River O2 Tube and the LYNX Slab, what the owner's
+  Last Rite wears (2026-12-28). The loops tried 41 builds, all with Khravengger, from every set, for both players, with Estella and with Last Rite controlled: the nearest other
   mixture of Tide Surge pieces is 1% behind, the nearest other set (AIC Fieldwork or Type 50 Yinglung) 8 to 10%. The weapon matters
   more: against Khravengger the team deals 13% less with the owner's Sundered Prince or with Amaranthine Tassel, and 19% less with the
   best 5★ (Seeker of Dark Lung at full dupes).

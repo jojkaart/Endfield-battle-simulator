@@ -158,7 +158,7 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   is clearly better, by 4 to 9% on Sundering Steel.
   **A comparison of weapons in teams that don't use the operator says little: look at whether the weapon's skill can trigger at all.**
 
-- **[Last Rite's team](teams/lastrite-si-arcane-liino.md)** (2026-12-28), open: her gear is ours, not the owner's; and the teams with Rossi,
+- **[Last Rite's team](teams/lastrite-si-arcane-liino.md)** (2026-12-28), open: the teams with Rossi,
   Xaihi, Akekuri, Perlica or Ardelia in Liino's slot, level with it so far, have only `slot`'s searches (their lists:
   scripts/probes/planning/found-round-161/lastrite-slot/).
 
