@@ -50,7 +50,7 @@ the 2026-12-16 update that added Mimino).
     assumptions you can switch (`efsim assumptions`).
 - **Accuracy:** 133 battle logs from ZMDLogs, 55 of them from game 1.7, are
   replayed against the engine. In the fights nobody debugs against, a
-  fight's total is 2.5% off on average (Accuracy below).
+  fight's total is 3.0% off on average (Accuracy below).
 - **Team numbers were redone** (2026-12-23) after three rules changed: a
   controlled melee operator's attacks take as long as in the logs, a combo
   trigger during its cooldown is lost, and pressing a combo uses its icon
@@ -74,12 +74,12 @@ compared with the engine's.
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
 | Development (debugged against) | 103 | 93.6% | 1.4% | 97 |
-| … kit fights | 52 | 96.1% | 0.9% | 51 |
-| … stage fights | 45 | 90.7% | 1.5% | 42 |
-| … several enemies under one id | 6 | 93.0% | 3.8% | 4 |
-| Hold-out (only ever measured) | 30 | 86.8% | 2.5% | 26 |
-| … kit fights | 15 | 95.3% | 1.7% | 14 |
-| … stage fights | 15 | 81.4% | 3.3% | 12 |
+| … kit fights | 52 | 96.1% | 1.2% | 50 |
+| … stage fights | 45 | 90.7% | 1.5% | 43 |
+| … several enemies under one id | 6 | 92.9% | 3.2% | 4 |
+| Hold-out (only ever measured) | 30 | 86.8% | 3.0% | 25 |
+| … kit fights | 15 | 95.6% | 1.7% | 14 |
+| … stage fights | 15 | 81.2% | 4.4% | 11 |
 
 - **Hold-outs** are never debugged against, so their row is the honest
   estimate.
