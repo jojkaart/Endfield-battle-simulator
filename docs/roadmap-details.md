@@ -129,6 +129,7 @@ The owner's list (2026-12-28) is [examples/owned-weapons.json](../examples/owned
 its dupes. Every 4★ and 5★ weapon is the owner's too, at full dupes (the same day).
 **One build an operator, the same in every team** (the owner, the same day): the weapon has to be switched by hand with every change
 of team, so one that is better in one team alone isn't worth recommending, however clear its gain there; the same goes for gear.
+An operator can be in any number of teams (the owner, 2026-12-29): that another team has them is no reason against them, and no page says so.
 **Who the owner doesn't play** (the same day): the male operators, which by the game's profiles are Alesh, Antal, Catcher, Da Pan, Lifeng,
 Pogranichnik and Wulfgard. No page recommends a team with one of them, and no sweep spends a search on them.
 Every owned weapon was tried on every operator of the pages' teams with the lists as they are (24 seeds from 400001, both starts):

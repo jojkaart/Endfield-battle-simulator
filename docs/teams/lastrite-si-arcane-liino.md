@@ -133,9 +133,9 @@ a fast one Arcane.
 | Mimino | −14.6% | −14.1% |
 | nobody | −19.7% | −20.1% |
 
-**The first seven can't be told apart for a casual player**, nor most of them at 0.3 s. So take whom you like, or whom another team
-doesn't need: Akekuri, Rossi, Gilberta, Mimino and the Endministrator wear the owner's gear, for the others it is ours. With Arcane in slot 1 it stays as close, except for
-Akekuri, who loses 4% there. The lists: scripts/probes/planning/found-round-161/lastrite-slot/.
+**The first seven can't be told apart for a casual player**, nor most of them at 0.3 s. So take whom you like: everybody here has the
+weapon and gear they wear in every other team, so nothing has to be switched. Akekuri, Rossi, Gilberta, Mimino and the Endministrator
+wear the owner's gear, for the others it is ours. With Arcane in slot 1 it stays as close, except for Akekuri, who loses 4% there. The lists: scripts/probes/planning/found-round-161/lastrite-slot/.
 
 **Si and Arcane can't be replaced so easily.** On simple lists, where this team deals 59,900, the best trio without Arcane
 deals 50,800 (Gilberta, Si, Perlica) and the best without Si 46,200 (Arcane, Liino, Kay).
