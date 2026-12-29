@@ -91,11 +91,13 @@ compared with the engine's.
   not whether it would have allowed the presses.
 - **The harder test** is the same presses under the simulator's own rules for
   SP, cooldowns, animations and combo icons. There a fight comes out 21% low
-  on average (2026-12-29), about half of it hits that don't happen and half
-  hits that are weaker: a combo it can't press in time is dropped or late, and
-  the statuses, buffs and Staggers that hung on it are missing afterwards. Of
-  operators in at least five fights it hits Mi Fu (−28%) and Xaihi (−25%)
-  most, Alesh and Estella hardly at all
+  on average (2026-12-29). About 13 of those points come from the test: it
+  follows the log's script, so a combo whose icon lights a second later than
+  it did in the game is dropped instead of pressed late, with all that hung on
+  it. With every press made on time it is 8% low, of which 2 to 4 points at
+  most have no known cause, and combos light almost as often as in the game
+  (−3%). A rotation the simulator plays itself presses when the icon lights,
+  so it doesn't pay the 13
   ([the causes known so far](docs/open-problems.md#the-unaided-simulation-of-the-logs-round-65-2026-12-08)).
 - **Left out** of a fight's total: a hit of the replay's that the log shows
   to have missed.

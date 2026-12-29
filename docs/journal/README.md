@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-29: Round 162: what the 21% of the unaided simulation is made of](2026-12-29-01-round-162-what-the-21-of-the-unaided-simulation-is-made-of.md)
 - [2026-12-28: Weapons for Perlica and Chen Qianyu, Flickers in the Mist and Glorious Memory](2026-12-28-06-weapons-for-perlica-and-chen-qianyu-flickers-in-the-mist-and.md)
 - [2026-12-28: Chen Qianyu's and the Endministrator's swords: Sundering Steel and Grand Vision](2026-12-28-05-chen-qianyu-s-and-the-endministrator-s-swords-sundering.md)
 - [2026-12-28: Round 159: a good team for Estella](2026-12-28-04-round-159-a-good-team-for-estella.md)

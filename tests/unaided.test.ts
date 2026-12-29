@@ -36,6 +36,27 @@ describe("unaidedRun", () => {
     expect(window.presses.some((p) => p.start !== p.logged)).toBe(true);
   });
 
+  it("tells `waive` how long a gate would hold a press, null where it would drop it", () => {
+    const f = devFixture("5082");
+    const drops = unaidedRun(data, "5082", { ...f }, { waive: (p) => p.own === null });
+    // Only drops are made on time: nothing is left dropped, the holds stay.
+    expect(drops.presses.filter((p) => p.waived).length).toBeGreaterThan(0);
+    expect(drops.presses.every((p) => p.start !== null && (!p.waived || p.waived.own === null))).toBe(true);
+    expect(drops.presses.some((p) => (p.start as number) > p.logged && !p.waived)).toBe(true);
+  });
+
+  it("makes a dropped skill press later under `keep`, when the simulation allows it", () => {
+    const f = devFixture("5082");
+    const plain = unaidedRun(data, "5082", { ...f });
+    const keep = unaidedRun(data, "5082", { ...f }, { keep: true });
+    const kept = keep.presses.filter((p) => p.kept);
+    expect(plain.presses.some((p) => p.kept)).toBe(false);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((p) => p.start !== null && p.start > p.logged && p.dropped === undefined && p.kind !== "basic")).toBe(true);
+    // Each before its operator's next logged press of the same kind is judged: a wanted press is never made twice.
+    expect(new Set(keep.presses.map((p) => `${p.operator}|${p.skillId}|${p.logged}`)).size).toBe(new Set(plain.presses.map((p) => `${p.operator}|${p.skillId}|${p.logged}`)).size);
+  });
+
   it("tops up an ultimate the simulation's energy can't pay by default, and drops it under topUp false", () => {
     // 5082: Yvonne's ultimate at 36.13 s, 176.9 of its 220 energy then (141.8 until round 128 gave her attack 3's shots
     // their flight, whose late start had cost the run a chain).

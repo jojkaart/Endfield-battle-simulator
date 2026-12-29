@@ -6,9 +6,14 @@
 //   all         every refused press made as logged: its refusals are the first causes, its damage what is left with no drift
 //   only:<gate> the refusals of one gate obeyed, every other waived: what that gate alone costs from a run with no drift
 //   but:<gate>  one gate's refusals waived in the plain run: what the gate costs there
+//   upto:<n>    (--sizes, instead of the gates' runs) the holds of at most n frames waived: what presses a little early
+//               for their gate cost, which the logged frames' grain explains (scripts/probes/unaided/noise-floor.ts)
+//   over:<n>    (--sizes) the longer holds and the drops waived, the holds of at most n frames obeyed
+//   drops       (--sizes) the dropped presses alone waived
+//   keep        (--sizes) a dropped skill press stays wanted and is made when the simulation allows it (unaidedRun `keep`)
 //   but:check   the refusals waived that the log check's own replay shows too (its window shut, an older icon up, its
 //               cooldown not over, its lock not over): the ones that question a rule, not the simulation's timing
-// Usage: node scripts/probes/unaided/first-causes.ts --out <absolute file.jsonl> [--workers n] [ids…]   collects (under the lock)
+// Usage: node scripts/probes/unaided/first-causes.ts --out <absolute file.jsonl> [--sizes] [--workers n] [ids…]   collects (under the lock)
 //        node scripts/probes/unaided/first-causes.ts --from <file.jsonl> [--stage] [--list <gate>] [--operator <id part>]
 // --from's tables read the kit fights (fightcategory.ts), --stage the stage fights; --list prints a gate's first causes.
 import { spawn } from "node:child_process";
@@ -21,6 +26,8 @@ import { devFixtures, fightCategory, gateRowKey, gateRows, logBuffReplay, unaide
 import { printHelp } from "../../usage.ts";
 
 const ONE_GATE: readonly UnaidedGate[] = ["lock", "queue", "window", "cooldown", "energy"];
+/** The hold lengths --sizes splits at, in frames. */
+const SIZES = [2, 4, 8, 15, 30];
 /** A slack below this many frames is early (gatesview.ts EARLY_FRAMES): the placement's grain above it. */
 const EARLY = -1;
 
@@ -60,7 +67,7 @@ export function checkRefuses(gate: UnaidedGate, c: CheckSide): boolean {
   return gate === "window" ? c.shut === true : gate === "queue" ? c.older !== undefined || c.shut === true : gate === "cooldown" ? c.cooldown !== undefined : gate === "lock" ? c.lock !== undefined : false;
 }
 
-function collect(out: string, ids: readonly string[], shard: number, shards: number): void {
+function collect(out: string, ids: readonly string[], shard: number, shards: number, sizes: boolean): void {
   const data = loadGameData();
   const fights = devFixtures(ids.length ? { ids } : {}).filter(({ fx }) => !fx.severalTargets);
   for (const [i, { short, fx }] of fights.entries()) {
@@ -70,14 +77,21 @@ function collect(out: string, ids: readonly string[], shard: number, shards: num
     const side = (p: { readonly operator: string; readonly logged: number }) => checkSide(rows.get(`${p.operator}@${p.logged}`));
     const variants: [string, UnaidedWaive | undefined][] = [
       ["plain", undefined], ["all", () => true],
-      ...ONE_GATE.map((g): [string, UnaidedWaive] => [`only:${g}`, (p) => p.gate !== g]),
-      ...ONE_GATE.map((g): [string, UnaidedWaive] => [`but:${g}`, (p) => p.gate === g]),
-      ["but:check", (p) => checkRefuses(p.gate, side(p))],
+      ...(sizes ? [
+        ...SIZES.map((n): [string, UnaidedWaive] => [`upto:${n}`, (p) => p.own !== null && p.own <= n]),
+        ...SIZES.map((n): [string, UnaidedWaive] => [`over:${n}`, (p) => p.own === null || p.own > n]),
+        ["drops", (p) => p.own === null] as [string, UnaidedWaive],
+        ["keep", undefined] as [string, undefined],
+      ] : [
+        ...ONE_GATE.map((g): [string, UnaidedWaive] => [`only:${g}`, (p) => p.gate !== g]),
+        ...ONE_GATE.map((g): [string, UnaidedWaive] => [`but:${g}`, (p) => p.gate === g]),
+        ["but:check", (p) => checkRefuses(p.gate, side(p))] as [string, UnaidedWaive],
+      ]),
     ];
     const { category } = fightCategory(data, fx);
     for (const [variant, waive] of variants) {
-      const run = unaidedRun(data, short, fx, { replay, ...(waive ? { waive } : {}) });
-      const detail = variant === "plain" || variant === "all";
+      const run = unaidedRun(data, short, fx, { replay, ...(waive ? { waive } : {}), ...(variant === "keep" ? { keep: true } : {}) });
+      const detail = variant === "plain" || variant === "all" || variant === "keep";
       const row: CauseRow = {
         log: short, category, variant, logged: run.logged.total, simulated: run.simulated.total, presses: run.presses.length,
         perOperator: Object.fromEntries(run.team.map((op) => [op, [run.logged.perOperator[op] ?? 0, run.simulated.perOperator[op] ?? 0] as const])),
@@ -131,12 +145,12 @@ function main(): void {
   const [out, from, shard] = [at("--out"), at("--from"), at("--shard")];
   if (out && shard) {
     const [i, n] = shard.split("/").map(Number) as [number, number];
-    collect(resolve(out), ids, i, n);
+    collect(resolve(out), ids, i, n, args.includes("--sizes"));
   } else if (out) {
     writeFileSync(resolve(out), "");
     const n = Number(at("--workers") ?? 1);
     for (let i = 0; i < n; i++) {
-      spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "--out", resolve(out), "--shard", `${i}/${n}`, ...ids], { stdio: "inherit" })
+      spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), "--out", resolve(out), "--shard", `${i}/${n}`, ...(args.includes("--sizes") ? ["--sizes"] : []), ...ids], { stdio: "inherit" })
         .on("exit", (code) => { if (code) process.exitCode = 1; });
     }
   }

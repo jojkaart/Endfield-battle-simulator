@@ -61,8 +61,9 @@ the words in quotes.
   have them; whether Liino's volley outlives her own ultimate.
 - **Rules nobody doubted**: the [ASSUMED] lines no reading names ("Time gates"
   15), those a simulation meets often first.
-- **Unaided simulation** ("The unaided simulation of the logs"): no one cause
-  is left; perhaps 3 to 6 of the 21 points are a simulation's own error. Si's
+- **Unaided simulation** ("The unaided simulation of the logs"): 13 of the 21
+  points are the test's own (dropped presses), 2 to 4 have no known cause:
+  Last Rite's combo hits first, then Arcane's own attacks and lasers. Si's
   two combos it can't press ("Time gates" 16), Typhoeus's aerial combo behind
   an older icon ([test 131](in-game-tests.md#test-131)).
 - **Operator bias** ("Operator bias"): the hold-outs' mean of +1.2%;

@@ -143,10 +143,15 @@ export interface UnaidedPress {
    * logged frame all the same (forcedPress), so no later press pays for it: what refuses a press then is a first cause.
    */
   readonly waived?: { readonly own: number | null };
+  /** With unaidedRun's `keep`: dropped at first and made later, at the first frame the simulation allowed it (`start`). */
+  readonly kept?: true;
 }
 
-/** Which presses unaidedRun makes at their logged frame though a gate refuses them there (`waive`). */
-export type UnaidedWaive = (press: { readonly operator: string; readonly skillId: string; readonly logged: number; readonly gate: UnaidedGate }) => boolean;
+/** The skill kinds `keep` keeps wanted: a basic attack is its moment's, a skill's button stays there. */
+const KEPT_KINDS: ReadonlySet<SkillType | null> = new Set<SkillType | null>(["combo", "battle", "ultimate"]);
+
+/** Which presses unaidedRun makes at their logged frame though a gate refuses them there (`waive`); `own`: how many frames the gate would have held it, null where it would have dropped it. */
+export type UnaidedWaive = (press: { readonly operator: string; readonly skillId: string; readonly logged: number; readonly gate: UnaidedGate; readonly own: number | null }) => boolean;
 
 /**
  * The simulation's side of a window the check opened by an event and the simulation had shut at the press
@@ -761,9 +766,12 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
  * after each started press's cast, with the run's context: any later frame's state up to the next press is it advanced
  * (unaidedstate.ts unaidedHitStateRows reads a stack at a landing so). `waive`: the refused presses made at their logged
  * frame all the same (UnaidedPress.waived; round 124): with every gate waived each refusal left is a first cause, and
- * one gate waived alone, or every gate but one, is what that gate costs.
+ * one gate waived alone, or every gate but one, is what that gate costs. `keep` (round 162): a skill's press the
+ * simulation can't make by its operator's next one stays wanted, and is made as soon as the simulation allows it, up to
+ * its operator's next logged press of the same kind: a player presses an icon when it lights, where the plain run
+ * throws the press away with all it would have led to.
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly waive?: UnaidedWaive; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void; readonly afterPress?: (state: TimelineState, press: number, ctx: TimelineContext) => void } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly waive?: UnaidedWaive; readonly keep?: boolean; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void; readonly afterPress?: (state: TimelineState, press: number, ctx: TimelineContext) => void } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
@@ -852,9 +860,28 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     }
     return made;
   };
+  // `keep`: the dropped presses still wanted, by operator and kind, each with its place in `presses`.
+  const wanted = new Map<string, { readonly p: Pending; readonly at: number }>();
+  /** Makes the wanted press that can start soonest, where one can by `by`: whether there was one. */
+  const makeWanted = (by: number): boolean => {
+    let best: { key: string; p: Pending; at: number; start: number } | undefined;
+    for (const [key, w] of wanted) {
+      const r = earliestStart(ctx, state, { operator: w.p.operator, skill: w.p.skillId, at: Math.max(state.frame, w.p.logged) });
+      if (!("error" in r) && r.frame <= Math.max(by, state.frame) && r.frame <= end && (!best || r.frame < best.start)) best = { key, ...w, start: r.frame };
+    }
+    if (!best) return false;
+    if (divesBy(best.start)) return true;
+    wanted.delete(best.key);
+    const { dropped: _, ...press } = presses[best.at] as UnaidedPress;
+    presses[best.at] = { ...press, start: best.start, own: best.start - best.p.logged, kept: true };
+    state = applyNow(ctx, advance(ctx, state, best.start), { operator: best.p.operator, skill: best.p.skillId });
+    opts.afterPress?.(state, best.at, ctx);
+    return true;
+  };
   for (;;) {
     const heads = [...queues.values()].filter((q) => q.length).map((q) => q[0] as Pending).sort((a, b) => a.logged - b.logged || a.index - b.index);
     divesBy(heads[0]?.logged ?? end);
+    if (wanted.size && makeWanted(heads[0]?.logged ?? end)) continue;
     if (!heads.length) break;
     for (const h of heads) {
       if (h.kind !== "combo" || !enemyOnly.has(h.operator) || evidenced.has(h)) continue;
@@ -874,7 +901,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
       let j = judged.get(p);
       if (!j) {
         j = judge(ctx, state, p, until(p), opts.topUp !== false);
-        if (j.gate && opts.waive?.({ operator: p.operator, skillId: p.skillId, logged: p.logged, gate: j.gate })) j = waivedPress(ctx, state, j);
+        if (j.gate && opts.waive?.({ operator: p.operator, skillId: p.skillId, logged: p.logged, gate: j.gate, own: j.start === null ? null : j.own })) j = waivedPress(ctx, state, j);
         judged.set(p, j);
       }
       if (!firstJudged.has(p)) firstJudged.set(p, { base: Math.max(p.logged, state.frame), j });
@@ -931,6 +958,8 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
       const w = at.comboWindow[windowKey(ctx, p.operator, p.skillId)];
       watched.push({ press: presses.at(-1) as UnaidedPress, check: opener.stretch ?? null, sim: w ? simOpening(windowKey(ctx, p.operator, p.skillId), w) : null });
     }
+    wanted.delete(`${p.operator}:${p.kind}`);
+    if (opts.keep && best.start === null && KEPT_KINDS.has(p.kind)) wanted.set(`${p.operator}:${p.kind}`, { p, at: presses.length - 1 });
     if (best.start === null || best.start > end) continue;
     const at = advance(ctx, best.pre, best.start);
     opts.atPress?.(at, presses.length - 1);

@@ -589,21 +589,50 @@ neither it nor the second ultimate its energy pays happens. 1cd1 (−34.8%):
 the unlogged opener above. 2ca3 (−3.4%): its Amp share is a whole-game
 pause's. Each is its fight's own; nothing built.
 
-*How much of the 21% is a simulation's own error?* A sober estimate, not a
-measurement. About 13 to 14 points hang on presses made at a logged frame
-a few frames before our gate opens, and on what follows. Three quarters of
-the locks and a third of the windows are refused in the log check too:
-where the log's hits put the cast, not what a player did. A simulated
-player presses when he may, so a rotation or a rule list doesn't pay
-these; it pays a gate that is wrong by itself, of which we know (a)'s
-0.6 to 0.9 points at most and the flights. The remaining 7 to 8 points: 1.5
-are the log check's own error and lucky crits, 1.2 to 1.3 the hidden
-holds a simulation doesn't get, and about 5 weaker or missing hits,
-part of them teammates' own attacks and the bosses' interrupted
-weaknesses. So 3 to 6 points, perhaps, are errors a team comparison also has,
-the rest is the replaying. The uncertainty is as large as the number: a
-single press carries 10 to 30 points of its fight, and the mean over 97
-fights has a standard error of about 2.
+*How much of the 21% is a simulation's own error?* Measured in round 162
+(docs/journal/2026-12-29-01-round-162-what-the-21-of-the-unaided-simulation-is-made-of.md; 97 fights, one
+target each); round 128's estimate here was wrong in its main point.
+
+- **13 points: the presses the simulation drops**, 400 of 9096, 257 of them
+  combos. Not the ones a few frames early, as this paragraph said: making
+  every press held for 4 frames or less on time changes nothing (kit fights
+  −21.5 → −20.6%, stage −20.5 → −20.4%), for 30 or less neither; making only
+  the dropped ones does nearly all (−9.3 and −9.5%, every press made −9.0
+  and −6.7%; `first-causes.ts --sizes`). A dropped combo is one whose
+  trigger comes a second or two after the log's press, because the presses
+  before it had drifted. The test then throws it away; a player presses when
+  the icon lights. With a dropped skill kept wanted until it can be made
+  (unaidedRun `keep`) the stage fights come to −14.3%, the kit fights only
+  to −20.0%: a late combo isn't what the log's next presses were timed for.
+- **8 points with every press on time**, whose known parts are 1.8 (2.9) for
+  moving presses by 2 (4) frames, which a log's own grain is
+  (`noise-floor.ts --on-time`); 1.6 for lucky crits (the rate itself is
+  right, 9.3% of 26,912 hits against the model's 9.0%: it is the big hits of
+  uploaded runs that crit; `crits/logged-against-model.ts`); 0.5 for buffs
+  only the log has (potions, a stage's); 0.2 for hits the simulation counts
+  at their chance to land (Liino's beats, Ardelia's sheep); and the log
+  check's own error, up to 2.2. So 2 to 4 points at most are left. They
+  aren't spread evenly: with every press on time the median against the log
+  is Last Rite −11%, Rossi −10% (most of it her ultimate's slashes, 43 crits
+  of 44 in uploaded runs), Gilberta −10%, Arcane −8% (66 fights), Typhoeus
+  −4%, Si and Laevatain −3%, Kay 0%, Estella +2%.
+- **No rule leans one way.** Combo windows an event opened: 1650 in the
+  check, 1599 in the simulation with the presses on time (−3.1%;
+  `window-balance.ts`). Hits that land less often: 3.2 of 8.6 points, most of
+  it at a cap, where a disturbed state can only lose (`landing-balance.ts`):
+  Zhuang Fangyi's nine-blade strikes are one fight's (4d60, ten → four), Mi
+  Fu's and the Endministrator's Crushes come at three stacks instead of four.
+
+**Still possible:** Last Rite's combo hits, weaker in 7 of 10 fights and
+stronger in none; Arcane's own attacks off the field and her ultimate's
+lasers, fewer in most fights (small). A combo's hits inside its own slow-down
+come out together
+at its end in the logs (Liino's first hit 26 frames after the cast in 93 of
+93 casts, the simulation 9; Si's first slash 23 frames in 71 of 162, 14 in
+46): a few frames on a small hit, not looked into. Projectiles and entities
+that hit early on average (Liino's fireworks 16 frames, Tangtang's spouts
+11, Typhoeus's volley 5, Ardelia's sheep 23; `landing-offsets.ts`) have no
+measured flight.
 
 **Not looked into (round 99):** 8bca went from −39.8 to −44.2% when
 Typhoeus's icon began to come up at her cooldown's end (kit assumption
