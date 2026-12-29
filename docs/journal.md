@@ -4,9 +4,32 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 525 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 526 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-29: Round 164: Datafield's rotations as a check, and human habits as starting lists
+
+**Goal.** Two questions of the owner's: do datafield.cc's teams, played with its own rotations and gear, come out in the same order
+here, as a source of leads for our bugs; and can those hand-built rotations be distilled into rules that bring a list close with
+little search.
+
+**Datafield** ([datafield-comparison.md](datafield-comparison.md)). 255 rotations of 28 teams converted and played. Each
+team's best: where at least 95% of the steps play (14 teams) ours is 0.97 of the site's DPS and the order agrees at 0.91; over all
+28 it is 0.87 and 0.74. The big differences were mostly the conversion's (a swap before the Final Strike had hit, Purrchena's
+headbutt left out, Arcane's mode, a fight of twice the length), not the engine's. Leads left: Last Rite, whom the logs
+show too low as well, then Rossi, Yvonne, Kay.
+
+**The habits** ([rules.md](design/rules.md) "What hand-built rotations share"). `plainLists` is now written by them: one
+operator gets the SP, up to two others set up every 15 or 30 s, combos and ultimates as they are ready. Without any search the
+best of the 52 deals 88.6% of a searched list's damage, the old ones 83.3%. A whole search ends level with before (+0.4 ± 1.0%),
+so the gain is the time to a good list, not a better end. Dropped: ultimates as one block at the Stagger (better before a
+search, not after one at its complexity and CPU), a rule for a full gauge, the attacker's ultimate only inside the Stagger.
+
+**A defect of the searches.** Their check for an ultimate cut short blamed Avywenna's combo for the lance her next battle skill
+recalls. The search guarded against it, at 22% of the damage, and then dropped her ultimate: lists ended at 42,000 DPS from a start
+of 51,800. Fixed in `RuleFight.cutsOwnUltimate`, with a test that fails on the old code. Round 163's Electric results
+with Avywenna are too low and are searched again.
 
 ## 2026-12-29: Round 163: the best team for each damage type
 
@@ -372,45 +395,3 @@ next); the Frontiers Armor T2 for Rossi (−9 to −20% in the Gilberta team).
 
 **Noted:** a slot sweep keeps the scenario's controlled operator and slot order while it searches, so a row can stand far too low
 for whoever deals most when controlled ([details](roadmap-details.md#the-team-pages-slots)).
-
-## 2026-12-27: Round 153: who fits the slots beside Typhoeus
-
-**Goal:** roadmap step 3's last part: rank who fits the slots of Kay (Perlica's too), Liino and Arcane beside Typhoeus, for the
-casual player and at 0.3 s. No engine, kit or core change.
-
-**Done:** ten sweeps (`efsim slot`). In the owner's team the whole roster in each of the three slots, for both players; in the
-Perlica team Liino's and Arcane's, with the eleven who came nearest beside Kay (ten in Liino's). Then some thirty searches of their
-own for the rows that stood near. Winners judged on 256 seeds from 1700001, the pages' numbers on 512 from 400001.
-
-**Nobody clearly beats one of the owner's four.** Best stand-ins, against the team's own list for that player:
-
-| Slot | Casual | At 0.3 s |
-|---|---|---|
-| Kay's | Ardelia −9.2% | Ardelia −4.1% (can't tell) |
-| Liino's | Si −2.0% (can't tell) | Si −4.0% (can't tell) |
-| Arcane's | Si −9.7% | Si −7.1% (can't tell) |
-| Liino's, beside Perlica | Gilberta −1.9% (can't tell) | Gilberta −1.8% (can't tell) |
-
-Beside Perlica Kay is level with Liino and Arcane too (+5.0% and −1.9% casual), and does more still in Perlica's
-place. The tables, the lists in words and why are on the two pages. Eight rule lists and four teams are new in
-examples/variants/, a list for each row of the table above.
-
-**The teams' own lists stay.** The sweeps found nothing better for Kay's team. For Perlica's one 1.1% better
-at 0.3 s for 3 points of complexity: under the 0.4% a point.
-
-**What a sweep hides.** `efsim slot` gives a row that is over 10% behind no search from simple lists. By hand that
-search brought Si 4 to 5% (casual) and 8 to 9% (0.3 s) more in Kay's and Arcane's slots, and turned Arcane's slot at 0.3 s
-into "can't tell". For Gilberta, Rossi and Ardelia, in the slots where they had one (Gilberta Liino's, and Arcane's at
-0.3 s; Rossi Liino's, casual; Ardelia Arcane's, casual), it found at most 2%. Perlica's, Akekuri's, Xaihi's and
-Wulfgard's rows and all from Laevatain's down never had one.
-
-**Decisions:**
-
-- Ardelia's fast list is the steady one. A plainer one (complexity 58) won by the price at 0.3 s, but for a player as in the
-  logs it was 20% behind her casual list; one 0.7% stronger lost 4% to it at 0.45 s.
-- Si in Arcane's slot has one list for every player: the casual one found was 0.9% better for 3 points more.
-- The rough tables stand on the pages as plain numbers with their seeds, as Ink Melt's does; the lists behind the rows further
-  down aren't kept.
-
-**New:** `scripts/probes/planning/judge-lists.ts` picks among many found lists: 96 seeds to choose, the finalists on 256
-fresh ones and under the other players, the lists in words.

@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-29: Round 164: Datafield's rotations as a check, and human habits as starting lists](2026-12-29-03-round-164-datafield-s-rotations-as-a-check-and-human-habits.md)
 - [2026-12-29: Round 163: the best team for each damage type](2026-12-29-02-round-163-the-best-team-for-each-damage-type.md)
 - [2026-12-29: Round 162: what the 21% of the unaided simulation is made of](2026-12-29-01-round-162-what-the-21-of-the-unaided-simulation-is-made-of.md)
 - [2026-12-28: Weapons for Perlica and Chen Qianyu, Flickers in the Mist and Glorious Memory](2026-12-28-06-weapons-for-perlica-and-chen-qianyu-flickers-in-the-mist-and.md)

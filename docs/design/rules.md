@@ -445,7 +445,10 @@ layer (Avywenna's Thunderlances EX), or a buff with no modifiers but an
 SP cost's that the skill needs, or that a trigger of its cast or hit
 pays for (Da Pan's Prep Ingredients, Zhuang Fangyi's free battle skill,
 Mi Fu's Trail and Mangle, Camille's Hunter Pursuit); a test lists them
-all, so a new kit's is read once. tests/policy-checks.test.ts runs every example list
+all, so a new kit's is read once. Nor is it cut by the press before that
+one (round 164: Avywenna's combo, right before the battle skill that
+recalls her ultimate's lance; searches had guarded against it and then
+dropped her ultimate). tests/policy-checks.test.ts runs every example list
 (ruleruns.ts `exampleChecks`: 2 seeds full energy, 1 from zero,
 the lists' own fight, `rulesScenario`'s 300 s and crit mode, since round
 72) and expects no cut, and a constructed End Stance
@@ -1186,10 +1189,9 @@ place now, cli searchstarts.ts, which `efsim rules --guided`, `efsim slot` and
 the probe team-parts.ts use:
 
 - **The lists there are**, played on 16 seeds, the best first (`bestStarts`).
-- **The simple lists of the team** (`plainLists`): every combo and ultimate as it
-  gets ready, in either order, and one battle skill at 100 SP, alone, after
-  another's that waits for 200 SP, or after one that waits for a state of its
-  operator's own to end: 56 for a team with Si, seconds to play.
+- **The simple lists of the team** (`plainLists`), 52, by the habits of the next
+  section: ultimates and combos as they get ready, one battle skill at 100 SP, up to
+  two others' before it, each again every 15 or 30 s; seconds to play.
 - **Several of them** (`searchFromEach`): a quick search from each, the lists
   found paired on seeds from 3001, and the best one's search goes on, walking
   unless `--rounds` is given. It ends with the list a single search from that
@@ -1199,6 +1201,43 @@ the probe team-parts.ts use:
 best simple lists, twice, the second time told and searched from on other seeds
 (why: the next section). A start is chosen by its DPS alone, on the scenario and its
 zero-energy start: neither its complexity nor a `--scenario-variant` counts.
+
+### What hand-built rotations share (round 164)
+
+The owner's idea (2026-12-29): the rotations on datafield.cc are made by people who play the game, so what they
+have in common should bring a list near theirs with little search. Its 251 simple entries are 41 different
+rotations of 28 teams of four, about 65 s each (`scripts/probes/datafield/habits.ts`; the site and what it is good for:
+[datafield-comparison.md](../datafield-comparison.md)):
+
+- **One operator attacks**, in 35 of 41, and has most of the battle skills.
+- **The others' battle skills are setups**: one or two in a rotation each, the first press of the fight among them.
+- **A combo goes as soon as it lights**, whatever lit it.
+- **SP is spent as it comes**, not saved for the Stagger.
+- **The ultimates go as one block at the Stagger**: 48% in the six steps before the Finisher, 36% after it; the
+  supporters' first, the attacker's last and inside it.
+
+As rules for a fight of 300 s, against the lists searches had found for 16 teams (casual player, 48 fresh seeds, both starts;
+each set's best list as `bestStarts` tells it):
+
+| Lists | How many | Of the searched list's DPS, mean | Worst team |
+|---|---|---|---|
+| The simple lists until round 164 | 55 | 83.3% | 62.4% |
+| Up to two setups, again every 15 s | 28 | 88.2% | 72.4% |
+| ... or every 30 s | 52 | 88.6% | 72.4% |
+| ... or the ultimates as a block at the Stagger | 104 | 89.3% | 72.7% |
+
+The 52 are what `plainLists` gives now. **A whole search ends where it did before**: from nothing for 12 teams (casual, one
+round, 96 fresh seeds), the lists found from them deal 0.4 ± 1.0% more than those found from the old ones, at 52 points of
+complexity against 49 and 7% more CPU; with the block 1.1 ± 0.8% more, at 56 points and 20% more CPU, which by the price of
+complexity is no better. So what they give is a good list in seconds; a search still adds 4 to 27% to the Typhoeus, Ink
+Melt, Mimino and Last Rite teams, 0 to 3% to the other four.
+
+- **The setups are what matters**: none, one and two of them make 66, 85 and 88% (all ways to time the ultimates).
+- **The block matters where the attacker's ultimate is most of it**: Last Rite's team 93.0 → 96.4%, the Electric one 74.9 → 81.1%, no
+  other by over 0.4 points. A rotation of 65 s has one Stagger and full bars before it; a fight of 300 s has ultimates to spend between.
+- **Dropped, worth nothing here**: the attacker's battle skill when their own gauge is full (0.0 to 0.6 points), the supporters'
+  ultimates at once with the attacker's inside the Stagger or up to 12 s after a supporter's.
+- **What the habits leave to the search** are the Typhoeus teams (72 to 90%) and Liino's Ink Melt (81%).
 
 ### Who is controlled, and who is in slot 1 (round 158)
 

@@ -30,23 +30,25 @@ afterEach(() => void vi.restoreAllMocks());
 describe("the simple lists of a team", () => {
   const lists = plainLists(data, TEAM);
 
-  it("press every combo and ultimate as soon as it is ready, in either order, and one battle skill at 100 SP last", () => {
+  it("press every ultimate as it is ready, its own last, then every combo as it lights, and one battle skill at 100 SP last", () => {
     for (const { opener, rules } of lists) {
       expect(opener).toEqual([]);
       const casts = rules.map((rule) => stepsOf(rule).map(({ cast }) => cast).join());
-      expect(casts.slice(0, 8).sort()).toEqual([...Array<string>(4).fill("combo"), ...Array<string>(4).fill("ultimate")]);
+      expect(casts.slice(0, 8)).toEqual([...Array<string>(4).fill("ultimate"), ...Array<string>(4).fill("combo")]);
+      expect(rules.slice(0, 8).map(({ when }) => Object.keys(when).join())).toEqual(casts.slice(0, 8));
+      const operators = rules.map((rule) => stepsOf(rule)[0]?.operator);
+      expect(operators[3]).toBe(operators.at(-1));
       expect(rules.at(-1)).toMatchObject({ when: { sp: { atLeast: 100 } }, do: [{ cast: "battle" }] });
     }
-    expect(new Set(lists.map(({ rules }) => stepsOf(rules[0] as RuleList["rules"][number])[0]?.cast))).toEqual(new Set(["combo", "ultimate"]));
     expect(new Set(lists.map(({ rules }) => JSON.stringify(rules.at(-1)?.do)))).toEqual(new Set(TEAM.map((operator) => JSON.stringify([{ operator, cast: "battle" }]))));
   });
 
-  it("have before it nothing, another's at 200 SP, or the one that renews a state its operator shows", () => {
+  it("have before it the battle skills of up to two others, by the clock or as a state their operator shows ends", () => {
     const before = lists.map(({ rules }) => rules.slice(8, -1));
-    expect(before.every((some) => some.length < 2)).toBe(true);
-    const when = before.flat().map((rule) => JSON.stringify(rule.when));
-    expect(when).toContain('{"sp":{"atLeast":200}}');
-    expect(when.some((one) => one.startsWith(`{"not":{"buff":{"operator":"${id("Si")}"`))).toBe(true);
+    expect(new Set(before.map((some) => some.length))).toEqual(new Set([0, 1, 2]));
+    const when = new Set(before.flat().map((rule) => JSON.stringify(rule.when)));
+    for (const every of [15, 30]) expect(when).toContain(JSON.stringify({ all: [{ since: { operator: id("Rossi"), cast: "battle", atLeast: every } }, { sp: { atLeast: 100 } }] }));
+    expect([...when].some((one) => one.startsWith(`{"all":[{"not":{"buff":{"operator":"${id("Si")}"`))).toBe(true);
   });
 });
 
@@ -72,10 +74,10 @@ describe("the best start", () => {
   it("without a list is one of the best simple ones, twice, each time told and searched from with other luck", () => {
     const played = dealing(spOf);
     const starts = simpleStarts(data, runs, [scenario]);
-    // Two of them are worth something else here.
-    expect(starts.map(({ file, luck }) => [file, luck])).toEqual([["simple list 1", 0], ["simple list 2", 0], ["simple list 3", 1], ["simple list 4", 1]]);
+    // Three of them are worth something else here.
+    expect(starts.map(({ file, luck }) => [file, luck])).toEqual([["simple list 1", 0], ["simple list 2", 0], ["simple list 3", 0], ["simple list 4", 1], ["simple list 5", 1], ["simple list 6", 1]]);
     expect(new Set(played.mock.calls.map(([, , , first]) => first))).toEqual(new Set([1, 100_001]));
-    expect(simpleStarts(data, runs, [scenario], 3).map(({ luck }) => luck)).toEqual([6, 6, 7, 7]);
+    expect(simpleStarts(data, runs, [scenario], 3).map(({ luck }) => luck)).toEqual([6, 6, 6, 7, 7, 7]);
   });
 
   it("is none that a search has begun or ended with, in whatever words, and no two are the same", () => {
