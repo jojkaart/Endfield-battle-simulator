@@ -90,11 +90,11 @@ compared with the engine's.
   these numbers say how well the simulator knows damage, buffs and statuses,
   not whether it would have allowed the presses.
 - **The harder test** is the same presses under the simulator's own rules for
-  SP, cooldowns, animations and combo icons. There a fight comes out 25% low
-  on average (2026-12-24), about half of it hits that don't happen and half
+  SP, cooldowns, animations and combo icons. There a fight comes out 21% low
+  on average (2026-12-29), about half of it hits that don't happen and half
   hits that are weaker: a combo it can't press in time is dropped or late, and
   the statuses, buffs and Staggers that hung on it are missing afterwards. Of
-  operators in at least five fights it hits Mi Fu (−36%) and Rossi (−31%)
+  operators in at least five fights it hits Mi Fu (−28%) and Xaihi (−25%)
   most, Alesh and Estella hardly at all
   ([the causes known so far](docs/open-problems.md#the-unaided-simulation-of-the-logs-round-65-2026-12-08)).
 - **Left out** of a fight's total: a hit of the replay's that the log shows
