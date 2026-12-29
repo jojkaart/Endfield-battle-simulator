@@ -54,18 +54,29 @@ export function bestStarts(runs: SearchRuns, starts: readonly Start[], count: nu
   return best.slice(0, count);
 }
 
+/** Seconds between two presses of a teammate's battle skill that sets something up. */
+const SETUP_EVERY = [15, 30] as const;
 /**
- * The simple lists of a team: every combo and every ultimate as soon as it is ready, in either order; one battle skill at
- * 100 SP, alone or after another's that waits for 200 SP or for a state of its operator's own to end (Si's Artful Intent).
+ * The simple lists of a team, by the habits hand-built rotations share (docs/design/rules.md "What hand-built rotations
+ * share"): one operator's battle skill gets the SP, after those of none, one or two others, each again every 15 or 30 s (for
+ * 15: as a state its operator shows ends, Si's Artful Intent); every combo as it lights; every ultimate as it is ready, that
+ * operator's last.
  */
 export function plainLists(data: GameData, team: readonly string[]): ResolvedRuleList[] {
   const press = (operator: string, cast: PolicyStep["cast"], when: PolicyCue): PolicyRule => ({ when, do: { operator, cast } });
+  const battle = (operator: string, ...when: readonly PolicyCue[]) => press(operator, "battle", { all: [...when, { sp: { atLeast: 100 } }] });
   const combos = team.map((id) => press(id, "combo", { combo: id }));
-  const ultimates = team.map((id) => press(id, "ultimate", { ultimate: id }));
-  const at = (sp: number, id: string) => press(id, "battle", { sp: { atLeast: sp } });
-  const renewed = team.flatMap((operator) => visibleBuffs(data, operator).map((buff) => press(operator, "battle", { not: { buff: { operator, buff } } })));
-  const battles = team.flatMap((id) => [[], ...team.filter((other) => other !== id).map((other) => [at(200, other)]), ...renewed.map((rule) => [rule])].map((before) => [...before, at(100, id)]));
-  return battles.flatMap((some) => [[...combos, ...ultimates, ...some], [...ultimates, ...combos, ...some]]).map((rules) => resolveRuleList(data, team, { opener: [], rules }));
+  const again = (operator: string, every: number): PolicyRule => {
+    const [buff] = every === SETUP_EVERY[0] ? visibleBuffs(data, operator) : [];
+    return battle(operator, buff === undefined ? { since: { operator, cast: "battle", atLeast: every } } : { not: { buff: { operator, buff } } });
+  };
+  return team.flatMap((sink) => {
+    const others = team.filter((id) => id !== sink);
+    const ultimates = [...others, sink].map((id) => press(id, "ultimate", { ultimate: id }));
+    const setups = [...others.map((id) => [id]), ...others.flatMap((one, i) => others.slice(i + 1).map((other) => [one, other]))];
+    const before = [[], ...setups.flatMap((some) => SETUP_EVERY.map((every) => some.map((id) => again(id, every))))];
+    return before.map((some) => resolveRuleList(data, team, { opener: [], rules: [...ultimates, ...combos, ...some, press(sink, "battle", { sp: { atLeast: 100 } })] }));
+  });
 }
 
 /** A list to search from under its name; `luck`: the search's (GuidedOptions.luck), where it isn't the options'. */

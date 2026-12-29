@@ -170,7 +170,8 @@ export class RuleFight {
   /**
    * The battle skills and combos that ended something their operator's own ultimate gave, sooner than it would have ended
    * without the press (engine CutUltimate): gone 2 s after it, and still on in the same fight without it
-   * and their next ones.
+   * and their next ones. What one of those next ones was there to spend, and did, the press before it didn't end
+   * (Avywenna's combo, then the battle skill that recalls her ultimate's lance; round 164).
    */
   cutsOwnUltimate(run: Again): CutUltimate[] {
     const { seed, energy, presses } = run;
@@ -178,13 +179,16 @@ export class RuleFight {
     const frames = [...new Set(judged.flatMap(({ frame }) => [frame - 1, this.horizon(frame)]))].sort((a, b) => a - b);
     const { buffs } = this.core.playOne(seed, { presses, buffsAt: frames }, { energy });
     const buffsAt = (frame: number) => buffs[frames.indexOf(frame)] as readonly BuffOn[];
-    return judged.flatMap((press) => {
+    return judged.flatMap((press, i) => {
       const { frame, skill, ultimate, given } = press;
       const kit = this.kitOf(skill);
+      const idOf = (buff: number) => this.names.buffs[buff]?.id as string;
+      const next = judged.slice(i + 1).filter((x) => x.frame <= this.horizon(frame) && this.isSameOperatorsSkill(skill, x.skill));
+      const spentNext = (buff: number) => next.some((x) => spentByPress(kit, this.skillId(x.skill), idOf(buff)) && buffsAt(x.frame - 1).some((on) => on.buff === buff && isOn(on, x.frame)));
       const later = buffsAt(this.horizon(frame));
       const isOver = (buff: number) => !later.some((x) => x.buff === buff && isOn(x, this.horizon(frame)));
       const had = buffsAt(frame - 1).filter((x) => given.includes(x.buff) && x.given >= ultimate && isOn(x, frame));
-      const gone = [...new Set(had.map((x) => x.buff))].filter((buff) => isOver(buff) && !spentByPress(kit, this.skillId(skill), this.names.buffs[buff]?.id as string));
+      const gone = [...new Set(had.map((x) => x.buff))].filter((buff) => isOver(buff) && !spentByPress(kit, this.skillId(skill), idOf(buff)) && !spentNext(buff));
       return gone.length === 0 ? [] : this.lostBy(press, gone, run);
     });
   }

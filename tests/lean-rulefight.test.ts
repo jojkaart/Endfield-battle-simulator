@@ -124,6 +124,35 @@ describe("cutting one's own ultimate short", () => {
     expect(alone.core.cutsOwnUltimate(seen)).toEqual([]);
   });
 
+  it("names no press before the one that is there to spend the buff: Avywenna's combo, her battle skill right after it", () => {
+    const avywenna = operatorId(data, "Avywenna");
+    // Perlica's Electric Infliction lights the combo.
+    const perlica = operatorId(data, "Perlica");
+    const given = readScenario("examples/avywenna-thunderlances.scenario.json");
+    const build = readScenario("examples/typhoeus-arcane-liino-perlica.scenario.json").team.find((x) => x.operator === perlica) as TimelineScenario["team"][number];
+    const full = { ...rulesScenario(data, { ...given, team: [...given.team, build] }, 30), startEnergy: { [avywenna]: "full" as const } };
+    const two = { scenario: full, core: new RuleFight(data, full) };
+    const press = (operator: string, cast: "ultimate" | "combo" | "battle", when: RuleList["rules"][number]["when"]) => ({ when, do: { operator, cast } });
+    const seen = play(
+      {
+        opener: [],
+        rules: [
+          press("Avywenna", "ultimate", { all: [{ ultimate: "Avywenna" }, { combo: "Avywenna" }] }),
+          press("Avywenna", "battle", { not: { since: { operator: "Avywenna", cast: "combo", atLeast: 5 } } }),
+          press("Avywenna", "combo", { combo: "Avywenna" }),
+          press("Perlica", "battle", { since: { operator: "Perlica", cast: "battle", atLeast: 60 } }),
+        ],
+      },
+      1,
+      two,
+    );
+    const at = (skill: string) => seen.presses.find(([, x]) => x !== null && two.core.names.skills[x]?.id === `${avywenna}_${skill}`)?.[0] as number;
+    expect(at("ultimate_skill")).toBeLessThan(at("combo_skill"));
+    expect(at("normal_skill")).toBeGreaterThan(at("combo_skill"));
+    expect(at("normal_skill") - at("combo_skill")).toBeLessThan(2 * FPS);
+    expect(two.core.cutsOwnUltimate(seen)).toEqual([]);
+  });
+
   it("names a buff that is gone 2 s after the press, and without it is on then, to end when it says", () => {
     const seeded: TimelineScenario = { ...scenario, options: { ...scenario.options, seed: 1 }, rotation: [] };
     const rotation = run.presses.flatMap(([at, skill]) => (skill === null ? [] : [{ at, operator: core.names.operators[core.names.skills[skill]?.operator as number] as string, skill: core.names.skills[skill]?.id as string }]));
