@@ -47,7 +47,7 @@ two furthest under the log as well ([open-problems.md](open-problems.md): −11 
 
 | Operator | Ours ÷ the site's, by team | What is known | Logs with them |
 |---|---|---|---|
-| Last Rite | 0.65, 0.70, 0.76 | her combo not lit once in each; against the logs our combo hits are weaker in 7 of 10 fights, stronger in none | 10 |
+| Last Rite | 0.65, 0.70, 0.76 | her combo not lit once in each, and two of the three break it off by a swap and a dodge ("Combo Cancel"), which nobody can here ([open-problems.md](open-problems.md) "What it is worth in all"). Her hits themselves aren't it: against five logs they lack what the enemy carried at that moment (a boss's own weakness, Corrosion, Cryo Susceptibility), nothing of her kit | 10 |
 | Rossi | 0.58, 0.73 | 42 of 46 and 37 of 40 steps play; the cause not looked for. Against the logs most of it was crit luck on her ultimate | 16 |
 | Yvonne | 0.52, 0.60, 0.71, 0.91 | full where Gilberta is with her, low with Si, Kay or Perlica | 2 |
 | Kay | 0.65, 0.71 | two combos of hers not lit in one team | 14 |

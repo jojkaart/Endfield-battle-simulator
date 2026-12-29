@@ -1932,6 +1932,13 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 - **Wulfgard's battle skill's four JUMPDROP lines in c779 (and the others' in 4e36, 8915)**: fixed, an unreached jump
   (drivers.ts replayCast: a jump in the part an earlier kept jump skips; tests/decisions.test.ts).
 
+**What it is worth in all** (round 164, `node scripts/probes/timing/cut-skills.ts`): in 97 logs a basic attack comes over 5 frames
+before the data frees its operator after 205 of 3171 battle skills, combos and ultimates (6%), a median 0.7 s early: Laevatain's
+combo 29 of 74, Typhoeus's 28 of 62, Si's 15 of 162. Nearly always the last hit is out; 19 lose one (11 Typhoeus's last
+arrows). One changes the fight: b6aa 7.95 s, Last Rite's combo broken off after its shard, so its slash never took the Cryo, Arcane
+made a Corrosion of it, and the unaided simulation, which holds her in the combo, ends 67% under the log. Rotations on datafield.cc name it
+("Combo Cancel", by a swap and a dodge). No player of ours dodges out of a skill.
+
 **Still possible:**
 
 1. **Laevatain's combo frees her before its exclusive frame 57.** Worth 3.1 to 3.4% ± 0.7 on the Ink Melt team if 12

@@ -20,3 +20,9 @@ search, not after one at its complexity and CPU), a rule for a full gauge, the a
 recalls. The search guarded against it, at 22% of the damage, and then dropped her ultimate: lists ended at 42,000 DPS from a start
 of 51,800. Fixed in `RuleFight.cutsOwnUltimate`, with a test that fails on the old code. Round 163's Electric results
 with Avywenna are too low and are searched again.
+
+**Skills broken off by a dodge.** Followed from the Last Rite lead: the site's hardest rotations cancel her combo, and so does one
+log (b6aa), where it keeps the Cryo for Arcane's Corrosion. Over 97 logs players attack again before our rules free them after
+205 of 3171 battle skills, combos and ultimates, a median 0.7 s early, mostly once the last hit is out
+([open-problems.md](../open-problems.md) "What it is worth in all"; `scripts/probes/timing/cut-skills.ts`). Our simulated player
+can't; for one who doesn't dodge out of skills the rules are right.

@@ -31,6 +31,12 @@ recalls. The search guarded against it, at 22% of the damage, and then dropped h
 of 51,800. Fixed in `RuleFight.cutsOwnUltimate`, with a test that fails on the old code. Round 163's Electric results
 with Avywenna are too low and are searched again.
 
+**Skills broken off by a dodge.** Followed from the Last Rite lead: the site's hardest rotations cancel her combo, and so does one
+log (b6aa), where it keeps the Cryo for Arcane's Corrosion. Over 97 logs players attack again before our rules free them after
+205 of 3171 battle skills, combos and ultimates, a median 0.7 s early, mostly once the last hit is out
+([open-problems.md](open-problems.md) "What it is worth in all"; `scripts/probes/timing/cut-skills.ts`). Our simulated player
+can't; for one who doesn't dodge out of skills the rules are right.
+
 ## 2026-12-29: Round 163: the best team for each damage type
 
 **Goal.** The owner's question: the best team for Physical, Cryo, Nature, Electric and Heat. A team's score for a type is its DPS of that type
