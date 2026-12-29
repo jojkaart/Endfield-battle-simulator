@@ -4,9 +4,42 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 524 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 525 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-29: Round 163: the best team for each damage type
+
+**Goal.** The owner's question: the best team for Physical, Cryo, Nature, Electric and Heat. A team's score for a type is its DPS of that type
+plus half of its other DPS, and at least two thirds of its damage has to be of the type.
+
+**Done so far.** All 8,855 teams of the 23 operators the owner plays on simple rule lists, then a guided search on that score for the best
+20 or so of each type, then a longer one for the best 5 to 14 (casual player, Rhodagn, 300 s, the mean of full and empty ultimate bars). On
+96 seeds no search had seen:
+
+| Type | Team | Score | Share of the type | DPS |
+|---|---|---|---|---|
+| Nature | Typhoeus, Arcane, Liino, Kay | 72,000 | 95% | 74,000 |
+| Cryo | Last Rite, Si, Arcane, Liino | 61,900 | 94% | 63,900 |
+| Physical | the Endministrator, Rossi, Mimino, Akekuri | 57,700 | 76% | 65,500 |
+| Heat | Laevatain, Si, Akekuri, Arcane | 57,200 | 69% | 67,600 |
+| Electric | Perlica, Gilberta, Liino, Kay | 53,700 | 73% | 62,300 |
+
+The lists: scripts/probes/planning/found-round-163/. **Nature and Heat stand; the other three are being searched again**, for the next reason.
+
+**The builds of the bench were not good enough for this.** The owner doubted the Electric result, rightly:
+
+- Avywenna wore Valiant (Physical DMG), chosen in round 158 for lists that never recalled her lances, and a default gear set. With JET, the
+  Bonekrusha pieces datafield.cc lists for her and a rule that recalls the lances, her own damage goes from 3,000 to 20,000 DPS. A
+  search doesn't find that rule by itself: the lances on the field are no cue a list can read.
+- Perlica wore the supporter's weapon as the damage dealer: Detonation Unit is 16 to 21% ahead of Stanza of Memorials there.
+- Every operator's gear against the loadouts datafield.cc lists for them, in the best searched teams of each type: nine operators wear
+  a loadout the site lists too; clearly behind its best are only Avywenna's (18 to 22% in Electric teams), Chen Qianyu's (6 to 12% in Physical
+  ones), Xaihi's (about 6% in Cryo ones) and Purrchena's (about 6% in Physical ones, far from the best teams).
+
+**Next.** The three types again with those builds; a page with the result; examples/roster.json's builds for the three (the slot
+sweeps used the old ones). Then the owner's next question: do datafield.cc's teams come out in the site's order here? 255 of its rotations, of 28
+teams, use only operators with a kit; one converted by hand plays, 22% under the site's total, with shares within 5 points.
 
 ## 2026-12-29: Round 162: what the 21% of the unaided simulation is made of
 
@@ -381,32 +414,3 @@ Wulfgard's rows and all from Laevatain's down never had one.
 
 **New:** `scripts/probes/planning/judge-lists.ts` picks among many found lists: 96 seeds to choose, the finalists on 256
 fresh ones and under the other players, the lists in words.
-
-## 2026-12-27: Round 155: a tool refuses what it would have ignored
-
-**Goal:** the eight points of the friction reports of rounds 151, 152 and 154. Most of them are one fault: a tool ignores
-what it was given, or says the wrong thing about how it ended, and its answer is read as the one asked for. No number changes.
-
-**Done:**
-
-- **Refused where it was ignored:** an option a script doesn't have (in the one function every script calls at its start), a
-  command after `at-commit <ref>`, `efsim rules --seed`, a `.forms` case that copies a list and leaves that case's controlled
-  operator, empty slot or build behind. An `efsim` option that nothing read now ends the run with 1, not 0.
-- **How a job ended:** `runstate.ts wait` knows one that ended under another name (`premerge --only`); `efsim slot` and `rules
-  --guided` end with a done line; `with-lock --each` names the time that left no room for a line.
-- **`efsim slot` says where another controlled deals more**, of the given list before its first search: on Estella's team Si, by
-  7.9% in fights of 60 s, what round 154 found by chance after six sweeps. **`gear-loop --in <scenario>:<rules>`** takes the new gear apart in another
-  team too.
-- **`rules --guided --luck 0,1,2`**: a finished list searched again with other luck, in one command; and
-  `<ref>:<path>` for every rules file.
-
-**Decisions:**
-
-- The `.forms` copy is refused, though the report asked for a note: 14 wrong numbers had got past a printout. None of today's 275
-  cases is refused. A case on another `@scenario` may still copy a list; that is what copying is for.
-- Several lucks each search to the end. The quick searches that several lists get find nothing from a finished one, whose
-  better version is a walk away.
-- Who should be controlled is a line, by the same margin as the rows, and changes nothing by itself: the question stays the asker's.
-
-[The summary](friction-done/2026-12-27-round-155.md), [the new backlog](friction-done/2026-12-27-backlog-after-round-155.md):
-nothing open.

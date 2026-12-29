@@ -1,0 +1,184 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "ultimate": "chr_0039_mimino"
+   },
+   "do": [
+    {
+     "operator": "chr_0039_mimino",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0028_wulfa"
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0039_mimino"
+   },
+   "do": [
+    {
+     "operator": "chr_0039_mimino",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0028_wulfa"
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     },
+     {
+      "energy": {
+       "operator": "chr_0028_wulfa",
+       "atLeast": 25
+      }
+     },
+     {
+      "not": {
+       "infliction": {
+        "element": "heat"
+       }
+      }
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    },
+    {
+     "operator": "chr_0019_karin",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "combo"
+    },
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0039_mimino",
+     "cast": "battle",
+     "shows": "Battle skill MOVE 1: \"Zone Marking\""
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

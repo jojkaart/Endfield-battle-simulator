@@ -1,0 +1,140 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0028_wulfa"
+     },
+     {
+      "ultimate": "chr_0013_aglina"
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "ultimate"
+    },
+    {
+     "operator": "chr_0013_aglina",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0016_laevat"
+   },
+   "do": [
+    {
+     "operator": "chr_0016_laevat",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0028_wulfa"
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0013_aglina"
+   },
+   "do": [
+    {
+     "operator": "chr_0013_aglina",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0016_laevat"
+   },
+   "do": [
+    {
+     "operator": "chr_0016_laevat",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 200
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0016_laevat",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "ultimates": {
+       "below": 2
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

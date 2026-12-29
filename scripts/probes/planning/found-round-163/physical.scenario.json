@@ -1,0 +1,242 @@
+{
+ "team": [
+  {
+   "operator": "chr_0039_mimino",
+   "level": 90,
+   "promotion": 4,
+   "potential": 5,
+   "skillLevels": {
+    "basic": 9,
+    "battle": 12,
+    "combo": 12,
+    "ultimate": 12
+   },
+   "weapon": {
+    "id": "wpn_pistol_0013",
+    "level": 90,
+    "skillLevels": [
+     9,
+     9,
+     9
+    ]
+   },
+   "gear": [
+    {
+     "id": "item_equip_t4_suit_usp02_body_03",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_usp02_hand_06",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_usp02_edc_04",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_pulse_cryst01_edc_04",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "operator": "chr_0028_wulfa",
+   "level": 90,
+   "promotion": 4,
+   "potential": 0,
+   "skillLevels": {
+    "basic": 12,
+    "battle": 12,
+    "combo": 12,
+    "ultimate": 12
+   },
+   "weapon": {
+    "id": "wpn_sword_0022",
+    "level": 90,
+    "skillLevels": [
+     9,
+     9,
+     5
+    ]
+   },
+   "gear": [
+    {
+     "id": "item_equip_t4_suit_criti01_body_06",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_criti01_hand_04",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_criti01_edc_06",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_atk02_edc_02",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "operator": "chr_0019_karin",
+   "level": 90,
+   "promotion": 4,
+   "potential": 5,
+   "talents": [
+    2,
+    1
+   ],
+   "skillLevels": {
+    "basic": 12,
+    "battle": 12,
+    "combo": 12,
+    "ultimate": 12
+   },
+   "weapon": {
+    "id": "wpn_sword_0012",
+    "level": 90,
+    "skillLevels": [
+     9,
+     9,
+     5
+    ]
+   },
+   "gear": [
+    {
+     "id": "item_equip_t4_suit_atb01_body_05",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_atb01_hand_03",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_parts_wuling01_edc_03",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_atb01_edc_06",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "operator": "chr_0003_endminf",
+   "level": 90,
+   "promotion": 4,
+   "potential": 4,
+   "skillLevels": {
+    "basic": 12,
+    "battle": 12,
+    "combo": 12,
+    "ultimate": 12
+   },
+   "weapon": {
+    "id": "wpn_sword_0021",
+    "level": 90,
+    "skillLevels": [
+     9,
+     9,
+     4
+    ]
+   },
+   "gear": [
+    {
+     "id": "item_equip_t4_suit_crush_fracture_hand_02",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_crush_fracture_edc_02",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_crush_fracture_edc_02",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_combo_cd01_body_01",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    }
+   ]
+  }
+ ],
+ "target": {
+  "enemy": "eny_0051_rodin",
+  "level": 90
+ },
+ "rotation": [],
+ "controlled": "chr_0003_endminf",
+ "startEnergy": {
+  "chr_0039_mimino": "full",
+  "chr_0028_wulfa": "full",
+  "chr_0019_karin": "full",
+  "chr_0003_endminf": "full"
+ },
+ "durationSeconds": 60,
+ "crit": "expected"
+}

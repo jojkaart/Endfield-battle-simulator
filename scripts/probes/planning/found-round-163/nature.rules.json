@@ -1,0 +1,184 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "combo": "chr_0034_typhoea"
+   },
+   "do": [
+    {
+     "operator": "chr_0034_typhoea",
+     "cast": "combo"
+    },
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "battle"
+    },
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0032_lizhiyan"
+   },
+   "do": [
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0040_sweetpie"
+   },
+   "do": [
+    {
+     "operator": "chr_0040_sweetpie",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0035_liino"
+   },
+   "do": [
+    {
+     "operator": "chr_0035_liino",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0035_liino"
+     },
+     {
+      "stagger": {
+       "atLeast": 70
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0035_liino",
+     "cast": "ultimate"
+    },
+    {
+     "operator": "chr_0040_sweetpie",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0032_lizhiyan"
+   },
+   "do": [
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0034_typhoea"
+     },
+     {
+      "stacks": {
+       "operator": "chr_0034_typhoea",
+       "stack": "arrows",
+       "below": 1
+      }
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0034_typhoea",
+        "buff": "hovering"
+       }
+      }
+     },
+     {
+      "stagger": {
+       "atLeast": 70
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0034_typhoea",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0035_liino",
+     "cast": "battle",
+     "shows": "Battle skill"
+    }
+   ]
+  },
+  {
+   "when": {
+    "stacks": {
+     "operator": "chr_0040_sweetpie",
+     "stack": "weapons",
+     "below": 1
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0040_sweetpie",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "stacks": {
+     "operator": "chr_0034_typhoea",
+     "stack": "arrows",
+     "atLeast": 4
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0034_typhoea",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 250
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}
