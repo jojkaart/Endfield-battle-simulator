@@ -1,0 +1,67 @@
+# Rotations explained
+
+Hand-built rotations, such as those on [datafield.cc](https://datafield.cc), say what to press and seldom why. The owner
+(2026-12-30) remembers a rotation by its purpose, not by rote. So here is what each part of one is for, as the simulator
+tells it.
+
+**How.** `scripts/probes/datafield/play.ts … --explain` plays the rotation, then plays it again once for every step with that step left
+out and the others at the moments they had. What the team then loses, which later steps lose it, and through which buff or
+state, is what the step was for. The percentages below are the share of the whole rotation's damage lost that way. They overlap (two
+parts that need each other each show the loss of both), so they don't add up. They also don't say what a rotation made without the step
+would do, only what this one uses it for.
+
+## Typhoeus, Perlica, Liino, Arcane
+
+The site's best rotation for these four, 66 s against one boss with one Stagger. Here it deals 98% of the site's total and every step
+plays. Arcane has more Will than Intellect, as in the owner's build; the trick with her combo needs that.
+
+**The idea: 56% of the damage is Typhoeus's nine shots in the last eight seconds.** Everything before them prepares three things
+and saves SP:
+
+1. four Hunting Arrows in hand,
+2. a full-strength Corrosion on the enemy,
+3. Nature on the enemy for her shots to eat.
+
+Then the buffs go up and she shoots.
+
+| When | What happens | What it is for | Lost without it |
+|---|---|---|---|
+| 0–1 s | Liino's stance; Perlica's skill, then Arcane's combo | The skill puts one Electric on the enemy. That lights Arcane's combo, which copies whatever element lit it: a second Electric. The stance is what lets Liino's combo light later | 4% (stance), 11% (Perlica) |
+| 3–7 s | A Final Strike, Perlica's combo, Liino's combo | A chain: the Final Strike lights Perlica's combo, whose Electrification lights Liino's. **Liino's combos do next to no damage; they are energy for her ultimate** | 34 of her energy each |
+| 6–13 s | Typhoeus's first volley, then her combo | The volley is only 7% of the damage. Its point is the Signs: each shot sets off a Nature Burst, each burst gives a Sign, and at 8 her combo turns them into four arrows. **She keeps those arrows for the end** and stays on the ground until then | 26% (the combo) |
+| 13–35 s | Final Strikes; Perlica's skill and Arcane's combo a second time | Two more Electric: four in all. The Final Strikes fill the time until Arcane's combo is ready again, fill the Stagger bar, and light Perlica's and then Liino's combo once more. SP is saved up | 27% (Perlica's skill), under 1% (a Final Strike) |
+| 36 s | Arcane's skill | **The turning point.** Her Nature lands on the four Electric and makes a Corrosion of level 4 that lasts through the last shot. Corrosion grows stronger the longer it is on, so it goes on well before the shots | 3%: her next skill, five seconds later, would make it instead, with less time to grow |
+| 41–47 s | Arcane's skill, combo, skill | The Corrosion used up the elements. These put Nature back, up to four stacks. The combo copies again, Nature this time. They also give Typhoeus her first Signs | 8%, 3%, 3% |
+| 47–56 s | Liino's ultimate, Perlica's combo, Arcane's ultimate, Perlica's ultimate, then the Finisher | The buffs, one kind each: Amp and ATK; Electrification; Nature Susceptibility; and ATK for the whole team from Perlica's weapon. So **Perlica's ultimate is as much a buff as a hit** | 30%, 9%, 10%, 9% |
+| 58–60 s | Typhoeus's skill and four shots | The saved arrows. Each shot eats one Nature for a bigger burst and gives Signs, so she is back at 8 after the fourth | 57% |
+| 60–62 s | Her combo **in the air, before the fifth shot**; Arcane's skill and combo | The combo makes four new arrows and gives her all five shots again. Arcane puts Nature and Susceptibility back meanwhile | 35% (her combo), 9% and 7% (Arcane) |
+| 62–65 s | Five more shots | The last is always a Power Shot and needs no arrow | 33% |
+
+**If you forget the rest, remember the questions it answers:**
+
+- *Do I have arrows?* If yes, stay on the ground until the Stagger.
+- *Is there four Electric?* Then, and only then, Arcane's Nature.
+- *Is the Nature back?* Then the buffs.
+- *Fourth shot fired?* Combo before the fifth.
+
+**What each mistake costs**, the whole rotation played that way (expected crits, everything else in its order; none came out better
+than the original):
+
+| Done differently | Damage |
+|---|---|
+| All five shots first, then her combo | −29%: the second round of shots then doesn't play, as she has none left without her skill again |
+| Arcane's Nature early, on two Electric | −25% |
+| A second volley in the middle, the saved arrows spent | −12% |
+| Liino's ultimate last of the buffs | −10%: Arcane's and Perlica's hits and the Finisher miss it |
+| Arcane's or Perlica's ultimate before Liino's | −3%, −2% |
+| Her last combo after Arcane's skill and combo instead of before | −1% |
+| One Final Strike less in the middle | under 1% |
+
+So the order of the three buffs hardly matters as long as Liino's isn't last. The four Electric and the combo in the air do.
+
+## Kay's weapons: by hand or by her skill
+
+Kay's combo throws a weapon, and with none in hand it doesn't light. Some rotations have the player walk over them, others
+leave them to her battle skill. For a team with Kay `--explain` begins with that: the same rotation with only her skill picking them
+up. The site's best one for Typhoeus, Kay, Arcane and Xaihi **needs the walking**: without it 33% of its damage goes, with three of Kay's
+combos and one of Typhoeus's. (Three of its 64 steps don't play here, so it isn't explained step by step yet.)

@@ -8,6 +8,8 @@ in this repository ([data-sources.md](data-sources.md)); the numbers here are ou
 `scripts/probes/datafield/`: `play.ts` plays a rotation step by step, `all.ts` all of them, `report.ts` compares,
 `habits.ts` counts what the rotations have in common ([rules.md](design/rules.md) "What hand-built rotations share").
 
+What the steps of such a rotation are for, one team worked through: [explained-rotations.md](explained-rotations.md).
+
 ## The answer
 
 255 rotations of 28 teams have kits here (Argent Flow has none). Played as the site assumes (224 SP at the start, no

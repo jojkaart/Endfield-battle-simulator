@@ -2,7 +2,7 @@
 //
 //   node scripts/probes/datafield/play.ts <shard> <of> <out.jsonl> [--one] [--only A+B+C+D [--nth n]] [--trace [--mods <text>]] [--fast] [--teammates] [--touch] [--hold]
 //
-//   --one        one seed of rolled crits (default three)
+//   --one        one seed of rolled crits (default three); --expected: expected crits, for comparing two orders
 //   --only       the rotations of one team of four, best first; --nth: that one alone; --trace: its steps with their times
 //   --mods       with --trace: each landing whose name holds the text, with the buffs its damage read
 //   --charged    an ultimate short of energy at its step is given what it lacks, counted in the row's `given`
@@ -14,6 +14,8 @@
 //                hit where Purrchena's combo is listed (its trigger); her shield blocks a hit each time (its SP)
 //   --no-order   an operator's element may land before the element listed before it (default: it waits, since a reaction is the
 //                later element's: Nature on Cryo is Corrosion, Cryo on Nature Solidification)
+//   --explain    what each step is for, printed: played again without it, the others at the frames they had, what the team loses,
+//                which later steps lose it, and through which buffs; which combos it lights, its Stagger, the energy then missing
 //   --hold       the site's lists have no times, so a combo that stays dark or comes late may only mean that something before it came
 //                too early: the step that lit it while it cooled down, or one of the last attack chains and own battle skills before
 //                it, waits as long as the combo lacked. A wait is kept where the team deals more, at expected crits, over the site's
@@ -176,8 +178,11 @@ function play(t: Team, seed: number, trace: boolean, holds: Holds = new Map()) {
   }
   return { ...playAt(t, seed, trace, bar, Math.round(pause), holds), dealt, pause: pause / FPS, own };
 }
+/** The rotation without some steps (`--explain`), the others at the frames they had. */
+interface Less { readonly out: ReadonlySet<number>; readonly at: ReadonlyMap<number, number>; readonly noTouch?: true }
 /** `toBreak`: only up to the first Finisher, for the Stagger dealt by then. */
-function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: number, holds: Holds, toBreak = false) {
+const IN_THE_AIR = 25;
+function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: number, holds: Holds, toBreak = false, less?: Less) {
   const names = namesOf(t);
   const id = Object.fromEntries(names.map((n) => [n, operatorId(data, n)])) as Record<string, string>;
   const steps = wants(t, id);
@@ -189,7 +194,7 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
       gear: [1, 2, 3, 4].map((k) => ({ id: need(gears, String(t[`Gear_${i + 1}-${k}`])), artifice: [3, 3, 3] })),
     }) as Build).map((b, i) => (names[i] === "Arcane" && modes.has(t) ? modeAhead(b, modes.get(t)!) : b)),
     target: { enemy: "eny_0051_rodin", level: 90 }, controlled: lead, durationFrames: 200 * FPS, rotation: [],
-    stageSp: { start: 224 }, recordWindows: true, ...(flag("--mods") && { keepInputs: true }),
+    stageSp: { start: 224 }, recordWindows: true, ...((flag("--mods") || args.includes("--explain")) && { keepInputs: true }),
     options: { crit: seed ? "rolled" : "expected", seed, teammateAttacks: flag("--teammates") !== undefined, assume: { "combo-queue": "free" } },
   } as unknown as TimelineScenario;
   const ctx = createContext(withBar(bar), scenario);
@@ -219,17 +224,17 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
   // The steps a person can put off: the attack chains and the battle skills of who attacks.
   const breaks = steps.flatMap((w, i) => (w.chain || (w.op === lead && battle.has(w.skills[0]!)) || w.word === "Finisher" ? [i] : []));
   const log: string[] = [], dropped: { who: string; word: string; why: string; step: number; at: number; shut?: Shut[]; opened?: string }[] = [], late: { who: string; word: string; by: number; step: number }[] = [];
-  const started: { step: number; op: string; frame: number }[] = [];
+  const started: { step: number; op: string; frame: number; cast: number }[] = [], was = new Map<number, TimelineState>();
   const nameOf = (op: string) => names.find((n) => id[n] === op)!;
   type Pend = { w: Want; since: number; why: string };
   let pending: Pend[] = [];
   let lastStart = 0, idle = 0, played = 0;
-  const did = (w: Want, skill: string) => { const s = st.casts.at(-1)?.frame ?? st.frame; started.push({ step: steps.indexOf(w), op: w.op, frame: s }); if (trace) log.push(`${(s / FPS).toFixed(1)}s ${nameOf(w.op)} ${w.word}${w.skills.length > 1 ? ` (${skill.split("_").slice(3).join("_")})` : ""}`); lastStart = Math.max(lastStart, s); if (w.chain || w.word === "Finisher") swing = { op: w.op, skill, from: s }; };
+  const did = (w: Want, skill: string) => { const s = st.casts.at(-1)?.frame ?? st.frame; started.push({ step: steps.indexOf(w), op: w.op, frame: s, cast: st.casts.length - 1 }); if (trace) log.push(`${(s / FPS).toFixed(1)}s ${nameOf(w.op)} ${w.word}${w.skills.length > 1 ? ` (${skill.split("_").slice(3).join("_")})` : ""}`); lastStart = Math.max(lastStart, s); if (w.chain || w.word === "Finisher") swing = { op: w.op, skill, from: s }; };
   const tryOne = (w: Want, frame?: number) => { for (const k of w.skills) if (at(w.op, k, frame)) { did(w, k); return true; } return false; };
   /** A reaction is the later element's (Nature on Cryo: Corrosion; Cryo on Nature: Solidification), so an element listed after another lands after it. */
   const inOrder = (w: Want) => {
     const mine = w.skills.map((k) => putsOf(w.op, k)).find((x) => x);
-    if (!mine || args.includes("--no-order")) return;
+    if (!mine || less || args.includes("--no-order")) return;
     const ahead = () => st.scheduled.some((h) => { if (h.kind !== "hit" || h.operator === w.op) return false; const p = putsOf(h.operator, h.skillId); return p !== undefined && p.element !== mine.element && h.frame >= st.frame + mine.frame; });
     for (let i = 0; i < 2 * FPS && ahead(); i++) st = advance(ctx, st, st.frame + 1);
   };
@@ -239,7 +244,7 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
   const kay = id.Kay, pickup = kay === undefined ? undefined : (data.kits.operators[kay]!.triggers ?? []).find((t) => t.on.event === "pickup")?.on;
   let picked = 0;
   const touch = (w: Want) => {
-    if (!args.includes("--touch")) return;
+    if (!args.includes("--touch") || less?.noTouch) return;
     const frame = st.frame;
     if (pickup?.event === "pickup" && (st.stacks[kay!]?.weapons ?? 3) < 3 && frame - Math.max(picked, (started.findLast((s) => s.op === kay && /combo/i.test(steps[s.step]!.word))?.frame ?? frame) + FPS) >= FPS) {
       st = replayEvent(ctx, st, frame, (s) => ({ type: "pickup", frame, operator: s.controlled, entity: pickup.entity }));
@@ -251,15 +256,20 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
   };
   const retry = () => { pending = pending.filter((p) => {
     if (st.frame - p.since > 6 * FPS) { dropped.push({ who: nameOf(p.w.op), word: p.w.word, why: p.why, step: steps.indexOf(p.w), at: p.since }); return false; } if (!tryOne(p.w, st.frame)) return true; late.push({ who: nameOf(p.w.op), word: p.w.word, by: (st.frame - p.since) / FPS, step: steps.indexOf(p.w) }); played++; return false; }); };
-  for (const [step, w] of steps.entries()) {
-    const hold = holds.get(step);
-    if (hold) { retry(); st = advance(ctx, st, st.frame + hold); }
-    if (pause >= 1 && w.word === "Final Strike" && step < (holds.get(-1) ?? Infinity)) { retry(); st = advance(ctx, st, st.frame + Math.round(pause)); }
+  // Played again, a step that came late takes its place where it came; one that never started stays behind the step before it.
+  let rank = -1;
+  const ranks = steps.map((_, i) => { const r = less ? [...less.at.keys()].indexOf(i) : i; return r < 0 ? rank : (rank = r); });
+  for (const [step, w] of [...steps.entries()].sort((a, b) => ranks[a[0]]! - ranks[b[0]]!)) {
+    if (less?.out.has(step)) continue;
+    const hold = less ? (less.at.get(step) ?? 0) - st.frame : (holds.get(step) ?? 0);
+    if (hold > 0) { retry(); st = advance(ctx, st, st.frame + hold); }
+    if (!less && pause >= 1 && w.word === "Final Strike" && step < (holds.get(-1) ?? Infinity)) { retry(); st = advance(ctx, st, st.frame + Math.round(pause)); }
     retry();
+    was.set(step, st);
     const before = st.frame;
     if (w.word === "Finisher") {
       // The break is the last hit's before it: what is in the air lands first.
-      st = advance(ctx, st, st.frame + 25);
+      st = advance(ctx, st, st.frame + IN_THE_AIR);
       if (bar === HUGE) { dealt ??= HUGE - st.stagger.poise; if (toBreak) break; continue; }
     }
     // An operator's steps keep their order: one that waits (an ultimate's energy) is given a moment before the next.
@@ -309,7 +319,91 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
   for (const h of landedHits(st)) { const i = names.findIndex((n) => id[n] === h.operator); if (i < 0) continue; dmg[i]! += h.exact; const k = `${names[i]}|${h.skillId.replace(/^chr_\d+_[a-z0-9]+_/, "")}|${h.hitId}`; by[k] = (by[k] ?? 0) + h.exact; }
   /** The Arts Bursts' damage, which the site's Burst column is (Si's own burst isn't one). */
   const burst = Object.entries(by).reduce((a, [k, x]) => a + (/\|burst$|reaction:burst/.test(k) ? x : 0), 0);
-  return { names, dmg, by, burst, time: lastStart / FPS + 1, steps: steps.length, played, dropped, late, idle, log, dealt, given, breaks };
+  return { names, dmg, by, burst, time: lastStart / FPS + 1, steps: steps.length, played, dropped, late, idle, log, dealt, given, breaks, st, started, was };
+}
+
+/** `--explain`: what each step is for. The rotation is played at expected crits, then again without the step, every other step at the
+ * frame it had: what the team loses, which later steps lose it, and which buffs and states those hits then lack. */
+function explain(t: Team, plan: Plan): void {
+  type Run = ReturnType<typeof playAt>;
+  const bars = playPlan(t, 0, false, plan), barOf = (d: number | undefined) => (d === undefined ? 320 : Math.max(20, d - 0.01));
+  const base = playAt(t, 0, false, barOf(bars.dealt), plan.pause, plan.holds);
+  const steps = stepsOf(t), names = namesOf(t), ids = names.map((n) => operatorId(data, n)), name = (op: string) => names[ids.indexOf(op)] ?? op;
+  const at = new Map<number, number>();
+  // (Before a Finisher playAt waits for what is in the air: its step begins that much sooner.)
+  for (const s of base.started) if (!at.has(s.step)) at.set(s.step, s.frame - (steps[s.step]!.word === "Finisher" ? IN_THE_AIR : 0));
+  // Steps that are one thing to a player: a run of shots.
+  const groups: number[][] = [];
+  for (const [i, w] of steps.entries()) { const g = groups.at(-1), p = g && steps[g.at(-1)!]!; if (p && /power shot/i.test(w.word) && /power shot/i.test(p.word) && p.op === w.op) g.push(i); else groups.push([i]); }
+  const groupOf = (step: number) => groups.findIndex((g) => g.includes(step));
+  const label = (g: number) => { const l = groups[g]!, w = steps[l[0]!]!; return `${g + 1} ${name(w.op)} ${w.word}${l.length > 1 ? ` ×${l.length}` : ""}`; };
+  const total = (r: Run) => r.dmg.reduce((a, b) => a + b, 0), all = total(base);
+  /** Each hit by the group whose cast it is (-1: nobody's step, an own attack or a status), and where it stands among the same. */
+  const hitsOf = (r: Run) => {
+    const cast = new Map(r.started.map((s) => [s.cast, groupOf(s.step)])), n = new Map<string, number>();
+    return new Map(landedHits(r.st).filter((h) => ids.includes(h.operator)).map((h) => {
+      const g = (h.cast !== undefined ? cast.get(h.cast) : undefined) ?? -1, k = `${g}|${h.operator}|${h.skillId}|${h.hitId}`, i = n.get(k) ?? 0;
+      n.set(k, i + 1);
+      return [`${k}|${i}`, { h, g }] as const;
+    }));
+  };
+  const buffName = (m: { kitBuff?: { owner: string; id: string }; source: string }) => {
+    if (!m.kitBuff) return m.source;
+    const kit = Object.entries(data.kits.equipment).filter(([k]) => m.kitBuff!.id.startsWith(`${k}.`)).map(([, x]) => x) as unknown as { buffs?: { id: string; label?: string }[] }[];
+    const id = m.kitBuff.id.split(".").at(-1)!;
+    return `${name(m.kitBuff.owner)}'s ${(data.kits.operators[m.kitBuff.owner]?.buffs ?? []).find((b) => b.id === m.kitBuff!.id)?.label ?? kit.flatMap((k) => k.buffs ?? []).find((b) => b.id === id)?.label ?? m.kitBuff.id}`;
+  };
+  const before = hitsOf(base), pct = (x: number) => `${((x / all) * 100).toFixed(1)}%`;
+  console.log(`${names.join(", ")}: ${base.played} of ${base.steps} steps, ${(all / 1e6).toFixed(2)} million in ${base.time.toFixed(0)} s (the site: ${(Number(t["Team DMG"]) / 1e6).toFixed(2)} in ${Number(t.time).toFixed(0)} s)`);
+  // The same with nothing left out has to be the same rotation, or every step's loss is off by the difference.
+  // Its bar is the original's, less the Stagger the step left out dealt: marks on it light combos (Akekuri's), so it isn't fitted afresh.
+  const toBreak = (less: Less) => playAt(t, 0, false, HUGE, 0, new Map(), true, less).dealt;
+  const same: Less = { out: new Set(), at }, sameDealt = toBreak(same);
+  const without = (less: Less, dealt = toBreak(less)) => playAt(t, 0, false, dealt === undefined || sameDealt === undefined ? barOf(dealt) : Math.max(20, barOf(bars.dealt) + dealt - sameDealt), 0, new Map(), false, less);
+  const again = without(same, sameDealt);
+  console.log(`Nothing left out: ${pct(total(again) - all)}`);
+  if (args.includes("--say")) for (const [i, s] of base.started.entries()) { const o = again.started[i]; if (o?.frame !== s.frame || o.step !== s.step) console.log(`   ${label(groupOf(s.step))}: ${(s.frame / FPS).toFixed(2)} s, again ${o ? `${label(groupOf(o.step))} ${(o.frame / FPS).toFixed(2)}` : "-"} s`); }
+  if (names.includes("Kay") && args.includes("--touch")) {
+    const less: Less = { out: new Set(), at, noTouch: true };
+    const run = without(less);
+    console.log(`Kay's weapons picked up by her battle skill alone: ${pct(total(run) - all)}${run.dropped.length ? `; doesn't play: ${[...new Set(run.dropped.map((d) => `${label(groupOf(d.step))} (${d.why})`))].join("; ")}` : ""}`);
+  }
+  for (const [g, l] of groups.entries()) {
+    const less: Less = { out: new Set(l), at };
+    const dealt = toBreak(less), run = without(less, dealt), after = hitsOf(run);
+    const own = [...before.values()].filter((x) => x.g === g).reduce((a, x) => a + x.h.exact, 0);
+    const start = base.started.find((s) => s.step === l[0])?.frame, was = base.was.get(l[0]!)!, sp = was.sp;
+    const stacks = ids.flatMap((op) => Object.entries(was.stacks[op] ?? {}).filter(([, n]) => n > 0).map(([k, n]) => `${name(op)}'s ${(data.kits.operators[op]!.stacks ?? []).find((s) => s.id === k)?.label ?? k} ${n}`));
+    const enemy = [...(was.enemy.infliction ? [`${was.enemy.infliction.element} ×${was.enemy.infliction.stacks}`] : []), ...was.enemy.statuses.map((s) => `${s.status} ${s.level} (${((s.expiresAt - was.frame) / FPS).toFixed(0)} s left)`)];
+    const lost = new Map<number, number>(), why = new Map<string, number>();
+    for (const [k, { h, g: to }] of before) {
+      if (to === g) continue;
+      const other = after.get(k)?.h, d = h.exact - (other?.exact ?? 0);
+      lost.set(to, (lost.get(to) ?? 0) + d);
+      if (!other || d < h.exact * 0.005) continue;
+      const mods = (x: typeof h) => { const m = new Map<string, number>(); for (const y of x.inputs?.options.modifiers ?? []) { const n = `${buffName(y)} (${y.zone})`; m.set(n, (m.get(n) ?? 0) + y.value); } if (x.inputs?.options.staggered) m.set("Staggered", 1); return m; };
+      const now = mods(other);
+      for (const [n, v] of mods(h)) if (v - (now.get(n) ?? 0) > 1e-6) why.set(n, (why.get(n) ?? 0) + d);
+    }
+    for (const [k, { h, g: to }] of after) if (!before.has(k)) lost.set(to, (lost.get(to) ?? 0) - h.exact);
+    const lit = base.started.filter((s) => /combo/i.test(steps[s.step]!.word) && groupOf(s.step) !== g).filter((s) => {
+      const open = (base.st.windowEvents ?? []).filter((e) => (e.key === s.op || e.key.startsWith(`${s.op}>`)) && e.frame <= s.frame && ["opened", "refreshed", "replaced"].includes(e.kind)).at(-1);
+      const from = open && base.started.filter((x) => x.op === open.event?.operator && x.frame <= open.frame).at(-1);
+      return from && groupOf(from.step) === g;
+    }).map((s) => label(groupOf(s.step)));
+    const gone = run.dropped.filter((d) => !base.dropped.some((x) => x.step === d.step)).map((d) => `${label(groupOf(d.step))} (${d.why})`);
+    const short = Object.entries(run.given).map(([n, e]) => [n, e - (base.given[n] ?? 0)] as const).filter(([, e]) => e > 1);
+    const top = [...lost].filter(([, d]) => Math.abs(d) > all * 0.002).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    console.log(`${label(g)}  at ${start === undefined ? "-" : (start / FPS).toFixed(1)} s, SP ${sp.toFixed(0)}: own ${pct(own)}, without it ${pct(total(run) - all)}`);
+    console.log(`     before it: enemy ${enemy.join(", ") || "clean"}; ${stacks.join(", ") || "no stacks"}`);
+    if (lit.length) console.log(`     lights ${[...new Set(lit)].join(", ")}`);
+    if (gone.length) console.log(`     then doesn't play: ${[...new Set(gone)].join("; ")}`);
+    if (short.length) console.log(`     energy then missing: ${short.map(([n, e]) => `${n} ${e.toFixed(0)}`).join(", ")}`);
+    if (base.dealt !== undefined || bars.dealt !== undefined) { const p = (bars.dealt ?? 0) - (dealt ?? 0); if (p > 3) console.log(`     Stagger ${p.toFixed(0)} of ${(bars.dealt ?? 0).toFixed(0)}`); }
+    if (top.length) console.log(`     for ${top.map(([to, d]) => `${to < 0 ? "own attacks and statuses" : label(to)} ${pct(d)}`).join(", ")}`);
+    const w = [...why].sort((a, b) => b[1] - a[1]).filter(([, d]) => d > all * 0.002).slice(0, 5);
+    if (w.length) console.log(`     through ${w.map(([n, d]) => `${n} ${pct(d)}`).join(", ")}`);
+  }
 }
 
 const teams = (JSON.parse(readFileSync(TEAMS, "utf8")) as Team[]).filter((t) => String(t.team_rotation ?? "").trim() && !namesOf(t).includes("Argent Flow"));
@@ -333,7 +427,8 @@ for (const { t, i } of mine) {
     const given = flag("--holds");
     const plan = args.includes("--hold") ? planFor(t) : undefined;
     const holds: Holds = plan?.holds ?? (given ? new Map(given.split(",").map((x) => x.split(":").map(Number)).map(([k, s]) => [k!, Math.round(s! * FPS)])) : new Map());
-    const runs = (trace || args.includes("--one") ? [1] : [1, 2, 3]).map((s) => (plan ? playPlan(t, s, trace, plan) : play(t, s, trace, holds)));
+    if (args.includes("--explain")) { const p = play(t, 0, false, holds); explain(t, plan ?? { holds, pause: Math.round(p.pause * FPS) }); continue; }
+    const runs = (args.includes("--expected") ? [0] : trace || args.includes("--one") ? [1] : [1, 2, 3]).map((s) => (plan ? playPlan(t, s, trace, plan) : play(t, s, trace, holds)));
     const m = (f: (r: (typeof runs)[number]) => number) => runs.reduce((a, r) => a + f(r), 0) / runs.length;
     const by: Record<string, number> = {};
     for (const r of runs) for (const [k, v] of Object.entries(r.by)) by[k] = (by[k] ?? 0) + v / runs.length;
