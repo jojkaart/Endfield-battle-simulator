@@ -31,7 +31,9 @@ far more than one step's share (Typhoeus's gives back four shots).
   total length, no times, so the timing is ours. Played as early as possible, the trigger of 26 of the 40 dark combos came while
   the combo still cooled down, 17 times in the cooldown's last 3 s, and a trigger then is lost. Holding one or a few earlier steps back
   (1.7 to 7.2 s, a median of 3.3) helped in 21 teams. Typhoeus with Arcane, Xaihi and Liino: her second volley 4.4 s
-  later, 44 → 48 of 49 steps, 0.63 → 0.95.
+  later, 44 → 48 of 49 steps, 0.63 → 0.95. That is for one planned minute with one Stagger. In our rule lists, over 300 s,
+  the same wait was tried in round 98 and gained nothing in 22 tries on six lists
+  ([rules.md](design/rules.md), "What the list's own fights speak for").
 - **Which element lands last.** Nature on Cryo is Corrosion, which lowers resistances; Cryo on Nature is
   Solidification. Where the list has Xaihi's combo and then Arcane's battle skill, we started both at once and Arcane's landed first. With each
   element waiting for the one listed before it that team went 0.45 → 0.63 before any holding back.

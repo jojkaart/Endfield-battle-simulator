@@ -28,8 +28,8 @@ seed, which kept luck; now by expected crits over the site's time. The site's Bu
 damage; it is the Arts Bursts'.
 
 **Left.** Yvonne (two logs only, and a Reaction column seven times ours and more), Last Rite's combo broken off by a swap, the SP of Purrchena's
-teams. For the simulator itself: a rule list can't say "wait, or the combo's trigger is lost" or "after the Cryo has landed"
-([roadmap-details.md](roadmap-details.md#the-searches)); first to be counted is how often our own lists lose a trigger that way.
+teams, and what picking up Kay's weapons is worth in the owner's team ([roadmap-details.md](roadmap-details.md#the-searches)). Our own
+rule lists can wait for a combo's cooldown already; round 98 found it worth nothing over 300 s.
 
 ## 2026-12-29: Round 164: Datafield's rotations as a check, and human habits as starting lists
 
