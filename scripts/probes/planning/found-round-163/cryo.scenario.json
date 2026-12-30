@@ -166,10 +166,10 @@
    ]
   },
   {
-   "operator": "chr_0035_liino",
+   "operator": "chr_0011_seraph",
    "level": 90,
    "promotion": 4,
-   "potential": 0,
+   "potential": 5,
    "skillLevels": {
     "basic": 12,
     "battle": 12,
@@ -177,17 +177,17 @@
     "ultimate": 12
    },
    "weapon": {
-    "id": "wpn_lance_0014",
+    "id": "wpn_funnel_0010",
     "level": 90,
     "skillLevels": [
      9,
      9,
-     4
+     5
     ]
    },
    "gear": [
     {
-     "id": "item_equip_t4_suit_usp02_body_03",
+     "id": "item_equip_t4_suit_usp02_body_04",
      "artifice": [
       3,
       3,
@@ -195,7 +195,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_heal01_hand_03",
+     "id": "item_equip_t4_suit_usp02_hand_02",
      "artifice": [
       3,
       3,
@@ -203,7 +203,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_heal01_edc_03",
+     "id": "item_equip_t4_suit_usp02_edc_04",
      "artifice": [
       3,
       3,
@@ -211,7 +211,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_heal01_edc_03",
+     "id": "item_equip_t4_suit_atb01_edc_06",
      "artifice": [
       3,
       3,
@@ -231,7 +231,7 @@
   "chr_0032_lizhiyan": "full",
   "chr_0026_lastrite": "full",
   "chr_0036_jsspsi": "full",
-  "chr_0035_liino": "full"
+  "chr_0011_seraph": "full"
  },
  "durationSeconds": 60,
  "crit": "expected"

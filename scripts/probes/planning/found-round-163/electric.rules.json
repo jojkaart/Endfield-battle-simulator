@@ -3,16 +3,7 @@
  "rules": [
   {
    "when": {
-    "all": [
-     {
-      "ultimate": "chr_0013_aglina"
-     },
-     {
-      "stagger": {
-       "atLeast": 85
-      }
-     }
-    ]
+    "ultimate": "chr_0013_aglina"
    },
    "do": [
     {
@@ -23,28 +14,15 @@
   },
   {
    "when": {
-    "all": [
-     {
-      "ultimate": "chr_0035_liino"
-     },
-     {
-      "stagger": {
-       "atLeast": 70
-      }
-     }
-    ]
+    "ultimate": "chr_0035_liino"
    },
    "do": [
-    {
-     "operator": "chr_0040_sweetpie",
-     "cast": "battle"
-    },
     {
      "operator": "chr_0035_liino",
      "cast": "ultimate"
     },
     {
-     "operator": "chr_0040_sweetpie",
+     "operator": "chr_0004_pelica",
      "cast": "ultimate"
     }
    ]
@@ -53,16 +31,18 @@
    "when": {
     "all": [
      {
-      "ultimate": "chr_0004_pelica"
+      "ultimate": "chr_0012_avywen"
      },
      {
-      "staggered": true
+      "sp": {
+       "below": 250
+      }
      }
     ]
    },
    "do": [
     {
-     "operator": "chr_0004_pelica",
+     "operator": "chr_0012_avywen",
      "cast": "ultimate"
     }
    ]
@@ -91,34 +71,30 @@
   },
   {
    "when": {
-    "combo": "chr_0040_sweetpie"
-   },
-   "do": [
-    {
-     "operator": "chr_0040_sweetpie",
-     "cast": "combo"
-    }
-   ]
-  },
-  {
-   "when": {
     "combo": "chr_0004_pelica"
    },
    "do": [
     {
      "operator": "chr_0004_pelica",
      "cast": "combo"
-    },
-    {
-     "operator": "chr_0004_pelica",
-     "cast": "battle"
     }
    ]
   },
   {
    "when": {
-    "sp": {
-     "atLeast": 25
+    "combo": "chr_0012_avywen"
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "not": {
+     "combo": "chr_0012_avywen"
     }
    },
    "do": [
@@ -131,24 +107,45 @@
   },
   {
    "when": {
-    "stacks": {
-     "operator": "chr_0040_sweetpie",
-     "stack": "weapons",
-     "below": 1
-    }
+    "all": [
+     {
+      "status": "corrosion"
+     },
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "since": {
+       "operator": "chr_0012_avywen",
+       "cast": "battle",
+       "atLeast": 15
+      }
+     }
+    ]
    },
    "do": [
     {
-     "operator": "chr_0040_sweetpie",
+     "operator": "chr_0012_avywen",
      "cast": "battle"
     }
    ]
   },
   {
    "when": {
-    "sp": {
-     "atLeast": 100
-    }
+    "all": [
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "sp": {
+       "atLeast": 150
+      }
+     }
+    ]
    },
    "do": [
     {

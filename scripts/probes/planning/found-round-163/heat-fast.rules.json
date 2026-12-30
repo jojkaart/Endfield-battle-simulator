@@ -1,0 +1,157 @@
+{
+ "opener": [
+  {
+   "operator": "chr_0016_laevat",
+   "cast": "ultimate"
+  }
+ ],
+ "rules": [
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0016_laevat"
+     },
+     {
+      "not": {
+       "combo": "chr_0016_laevat"
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0016_laevat",
+     "cast": "ultimate"
+    },
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0036_jsspsi"
+   },
+   "do": [
+    {
+     "operator": "chr_0036_jsspsi",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0019_karin"
+     },
+     {
+      "stagger": {
+       "below": 85
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    },
+    {
+     "operator": "chr_0016_laevat",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0016_laevat"
+   },
+   "do": [
+    {
+     "operator": "chr_0016_laevat",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0036_jsspsi"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0036_jsspsi",
+     "cast": "combo"
+    },
+    {
+     "operator": "chr_0019_karin",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0032_lizhiyan"
+   },
+   "do": [
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "below": 250
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0036_jsspsi",
+     "cast": "battle",
+     "shows": "Battle skill (Artful Intent)"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0016_laevat",
+     "cast": "battle",
+     "shows": "Battle skill"
+    }
+   ]
+  }
+ ]
+}

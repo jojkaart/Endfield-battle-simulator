@@ -1,0 +1,202 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0019_karin"
+     },
+     {
+      "status": "corrosion"
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0013_aglina"
+     },
+     {
+      "stagger": {
+       "atLeast": 85
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0013_aglina",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0004_pelica"
+     },
+     {
+      "infliction": {
+       "atLeast": 2
+      }
+     },
+     {
+      "sp": {
+       "below": 100
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0012_avywen"
+     },
+     {
+      "status": "electrification"
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0013_aglina"
+   },
+   "do": [
+    {
+     "operator": "chr_0013_aglina",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0004_pelica"
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0012_avywen"
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "not": {
+       "infliction": {
+        "element": "electric"
+       }
+      }
+     },
+     {
+      "stagger": {
+       "atLeast": 85
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "any": [
+       {
+        "not": {
+         "infliction": {
+          "element": "electric"
+         }
+        }
+       },
+       {
+        "status": "electrification"
+       }
+      ]
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,172 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0035_liino"
+     },
+     {
+      "ultimate": "chr_0004_pelica"
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0035_liino",
+     "cast": "ultimate"
+    },
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0040_sweetpie"
+   },
+   "do": [
+    {
+     "operator": "chr_0040_sweetpie",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0012_avywen"
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0035_liino"
+   },
+   "do": [
+    {
+     "operator": "chr_0035_liino",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0040_sweetpie"
+   },
+   "do": [
+    {
+     "operator": "chr_0040_sweetpie",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0004_pelica"
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0012_avywen"
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 25
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0035_liino",
+     "cast": "battle",
+     "shows": "Battle skill"
+    }
+   ]
+  },
+  {
+   "when": {
+    "stacks": {
+     "operator": "chr_0040_sweetpie",
+     "stack": "weapons",
+     "below": 1
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0040_sweetpie",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "not": {
+       "comboCooldown": "chr_0012_avywen"
+      }
+     },
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "energy": {
+       "operator": "chr_0012_avywen",
+       "below": 50
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "not": {
+       "combo": "chr_0012_avywen"
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

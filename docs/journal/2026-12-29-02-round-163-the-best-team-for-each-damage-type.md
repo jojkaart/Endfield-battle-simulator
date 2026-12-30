@@ -15,7 +15,7 @@ plus half of its other DPS, and at least two thirds of its damage has to be of t
 | Heat | Laevatain, Si, Akekuri, Arcane | 57,200 | 69% | 67,600 |
 | Electric | Perlica, Gilberta, Liino, Kay | 53,700 | 73% | 62,300 |
 
-The lists: scripts/probes/planning/found-round-163/. **Nature and Heat stand; the other three are being searched again**, for the next reason.
+The lists: scripts/probes/planning/found-round-163/. **Nature and Heat stand; the other three were searched again**, for the next reason.
 
 **The builds of the bench were not good enough for this.** The owner doubted the Electric result, rightly:
 
@@ -27,6 +27,11 @@ The lists: scripts/probes/planning/found-round-163/. **Nature and Heat stand; th
   a loadout the site lists too; clearly behind its best are only Avywenna's (18 to 22% in Electric teams), Chen Qianyu's (6 to 12% in Physical
   ones), Xaihi's (about 6% in Cryo ones) and Purrchena's (about 6% in Physical ones, far from the best teams).
 
-**Next.** The three types again with those builds; a page with the result; examples/roster.json's builds for the three (the slot
-sweeps used the old ones). Then the owner's next question: do datafield.cc's teams come out in the site's order here? 255 of its rotations, of 28
-teams, use only operators with a kit; one converted by hand plays, 22% under the site's total, with shares within 5 points.
+**The three types again (2026-12-30), with those builds and round 164's fix** (the search's own check had thrown out lists that leave a
+lance standing). Casual, and at 0.3 s: Cryo Last Rite, Si, Arcane, Xaihi 64,500 and 77,000; Physical as before, 57,700 and 69,800, level with two
+teams around Chen Qianyu; **Electric Perlica, Avywenna, Gilberta, Liino 57,500 and 79,900**, 7% over the team without Avywenna for a casual
+player. The fast Electric list is worth nothing to a casual player (60,700 against 60,900 DPS): it waits for Corrosion level 4 to recall the lances.
+The page: [the best team for each damage type](../teams/by-damage-type.md). examples/roster.json has the better gear of the three operators; no
+team page's number moved. Avywenna's weapon there stays Valiant, since Estella wears the one JET.
+
+**Left.** No cue can read Avywenna's lances ([details](../roadmap-details.md#the-owners-weapons)); the slot tables and the first sweep used the old builds.

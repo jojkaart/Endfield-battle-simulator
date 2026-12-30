@@ -1,10 +1,10 @@
 {
  "team": [
   {
-   "operator": "chr_0004_pelica",
+   "operator": "chr_0034_typhoea",
    "level": 90,
    "promotion": 4,
-   "potential": 5,
+   "potential": 0,
    "skillLevels": {
     "basic": 12,
     "battle": 12,
@@ -12,17 +12,17 @@
     "ultimate": 12
    },
    "weapon": {
-    "id": "wpn_funnel_0008",
+    "id": "wpn_funnel_0019",
     "level": 90,
     "skillLevels": [
      9,
      9,
-     9
+     4
     ]
    },
    "gear": [
     {
-     "id": "item_equip_t4_suit_heal01_edc_03",
+     "id": "item_equip_t4_suit_combo_cd01_edc_02",
      "artifice": [
       3,
       3,
@@ -30,7 +30,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_pulse_cryst01_body_01",
+     "id": "item_equip_t4_suit_spellburst_body_01",
      "artifice": [
       3,
       3,
@@ -38,7 +38,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_pulse_cryst01_edc_02",
+     "id": "item_equip_t4_suit_spellburst_edc_01",
      "artifice": [
       3,
       3,
@@ -46,7 +46,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_pulse_cryst01_hand_01",
+     "id": "item_equip_t4_suit_spellburst_hand_01",
      "artifice": [
       3,
       3,
@@ -226,7 +226,7 @@
   "level": 90
  },
  "rotation": [],
- "controlled": "chr_0004_pelica",
+ "controlled": "chr_0034_typhoea",
  "durationSeconds": 60,
  "crit": "expected"
 }

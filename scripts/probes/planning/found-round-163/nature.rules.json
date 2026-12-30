@@ -100,19 +100,6 @@
        "stack": "arrows",
        "below": 1
       }
-     },
-     {
-      "not": {
-       "buff": {
-        "operator": "chr_0034_typhoea",
-        "buff": "hovering"
-       }
-      }
-     },
-     {
-      "stagger": {
-       "atLeast": 70
-      }
      }
     ]
    },

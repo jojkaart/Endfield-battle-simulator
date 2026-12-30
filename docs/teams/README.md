@@ -18,6 +18,8 @@ search found, and another search might have found a better one: there a gap
 means something from about 5% for a casual player and 10% with fast reactions
 ([why](../design/rules.md#how-much-of-it-is-luck-round-141)).
 
+**Which team for which damage type:** [the best for Physical, Cryo, Nature, Electric and Heat](by-damage-type.md) (2026-12-30).
+
 | Team | What to play |
 |---|---|
 | [Si, Gilberta, Rossi, Akekuri](si-mimino-rossi-akekuri.md) (on Mimino's page) | [the rotation](si-mimino-rossi-akekuri.md#with-gilberta), with fast reactions [six plain rules](si-mimino-rossi-akekuri.md#the-plain-one-six-rules); [a better one is found](si-mimino-rossi-akekuri.md#if-you-react-fast-beside-gilberta) |

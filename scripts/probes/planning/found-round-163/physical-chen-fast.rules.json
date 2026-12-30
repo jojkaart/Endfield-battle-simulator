@@ -1,0 +1,206 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "ultimate": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "not": {
+       "infliction": {
+        "element": "heat"
+       }
+      }
+     },
+     {
+      "stagger": {
+       "below": 70
+      }
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0028_wulfa"
+     },
+     {
+      "not": {
+       "infliction": {
+        "element": "heat"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0003_endminf"
+     },
+     {
+      "stagger": {
+       "atLeast": 70
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0005_chen"
+     },
+     {
+      "stagger": {
+       "atLeast": 85
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0028_wulfa"
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "combo": "chr_0028_wulfa"
+      }
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0003_endminf"
+     },
+     {
+      "vulnerable": {
+       "atLeast": 4
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "combo"
+    },
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0005_chen"
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "sp": {
+       "atLeast": 150
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

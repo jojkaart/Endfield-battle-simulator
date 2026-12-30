@@ -1,0 +1,143 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0039_mimino"
+     },
+     {
+      "stagger": {
+       "atLeast": 70
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0039_mimino",
+     "cast": "ultimate"
+    },
+    {
+     "operator": "chr_0005_chen",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0039_mimino"
+   },
+   "do": [
+    {
+     "operator": "chr_0039_mimino",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "combo": "chr_0003_endminf"
+      }
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "combo"
+    },
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0005_chen"
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0039_mimino",
+     "cast": "battle",
+     "shows": "Battle skill MOVE 1: \"Zone Marking\""
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

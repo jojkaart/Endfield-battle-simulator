@@ -149,6 +149,10 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   (Wedge, +2%), Arclight (Fortmaker, +2%) and Avywenna (Valiant, +1%). Ember, whose
   Thunderberge the owner doesn't have, does as well with any 5★ one. Perlica, Purrchena and Snowshine had their best. Xaihi would
   have 6% with Stanza of Memorials, which is Perlica's. No 4★ one does better than what they wear (2026-12-28).
+  **Avywenna's and Perlica's are the wrong ones where the two deal the damage** (round 163, [the Electric team](teams/by-damage-type.md)): there it is JET
+  for Avywenna (Valiant 13 to 16% behind in the team's damage; Estella wears the one JET) and Detonation Unit for Perlica (Stanza of Memorials 16
+  to 18% behind). Every slot table undersells Avywenna: no simple list calls her lances back, and no cue can read them until her buff is marked
+  visible (`KitBuff.visible`; do lances left standing show on the owner's screen?).
   Perlica's is the best only while she supports: as the controlled damage dealer Wild Wanderer is 5 to 12% ahead of it, and Oblivion, Flickers
   in the Mist and Lone Barge, which the owner's list doesn't have, 5 to 43%
   ([journal](journal/2026-12-28-06-weapons-for-perlica-and-chen-qianyu-flickers-in-the-mist-and.md)).

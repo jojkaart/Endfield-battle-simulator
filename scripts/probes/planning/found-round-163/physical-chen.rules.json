@@ -1,0 +1,126 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "ultimate": "chr_0028_wulfa"
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0005_chen"
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0028_wulfa"
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0003_endminf"
+   },
+   "do": [
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "combo"
+    },
+    {
+     "operator": "chr_0003_endminf",
+     "cast": "battle"
+    },
+    {
+     "operator": "chr_0005_chen",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0005_chen"
+   },
+   "do": [
+    {
+     "operator": "chr_0005_chen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 100
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0028_wulfa",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

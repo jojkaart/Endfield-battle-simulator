@@ -1,0 +1,119 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "ultimate": "chr_0011_seraph"
+   },
+   "do": [
+    {
+     "operator": "chr_0011_seraph",
+     "cast": "ultimate"
+    },
+    {
+     "operator": "chr_0036_jsspsi",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0011_seraph"
+   },
+   "do": [
+    {
+     "operator": "chr_0011_seraph",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0032_lizhiyan"
+   },
+   "do": [
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0026_lastrite"
+   },
+   "do": [
+    {
+     "operator": "chr_0026_lastrite",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0026_lastrite"
+   },
+   "do": [
+    {
+     "operator": "chr_0026_lastrite",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0036_jsspsi"
+   },
+   "do": [
+    {
+     "operator": "chr_0036_jsspsi",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0032_lizhiyan"
+   },
+   "do": [
+    {
+     "operator": "chr_0032_lizhiyan",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "not": {
+     "buff": {
+      "operator": "chr_0036_jsspsi",
+      "buff": "artful_intent"
+     }
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0036_jsspsi",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "sp": {
+     "atLeast": 200
+    }
+   },
+   "do": [
+    {
+     "operator": "chr_0011_seraph",
+     "cast": "battle"
+    },
+    {
+     "operator": "chr_0026_lastrite",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

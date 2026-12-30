@@ -1,0 +1,171 @@
+{
+ "opener": [],
+ "rules": [
+  {
+   "when": {
+    "ultimate": "chr_0019_karin"
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0013_aglina"
+   },
+   "do": [
+    {
+     "operator": "chr_0013_aglina",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "ultimate": "chr_0004_pelica"
+     },
+     {
+      "status": "electrification"
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "ultimate": "chr_0012_avywen"
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "ultimate"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "combo": "chr_0019_karin"
+     },
+     {
+      "not": {
+       "buff": {
+        "operator": "chr_0019_karin",
+        "buff": "zone_hold"
+       }
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0019_karin",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0013_aglina"
+   },
+   "do": [
+    {
+     "operator": "chr_0013_aglina",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0004_pelica"
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "combo": "chr_0012_avywen"
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "combo"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "status": "corrosion"
+     },
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "since": {
+       "operator": "chr_0012_avywen",
+       "cast": "battle",
+       "atLeast": 15
+      }
+     },
+     {
+      "infliction": {
+       "below": 3
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0012_avywen",
+     "cast": "battle"
+    }
+   ]
+  },
+  {
+   "when": {
+    "all": [
+     {
+      "sp": {
+       "atLeast": 100
+      }
+     },
+     {
+      "not": {
+       "combo": "chr_0012_avywen"
+      }
+     },
+     {
+      "ultimates": {
+       "below": 2
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "operator": "chr_0004_pelica",
+     "cast": "battle"
+    }
+   ]
+  }
+ ]
+}

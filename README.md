@@ -19,7 +19,8 @@ are checked hit by hit against real battle logs.
   whole game's gear, with the rule list re-searched for it and played by
   a simulated casual player (`efsim gear-loop`).
 
-Worked examples, a page per team: [docs/teams/](docs/teams/), the newest
+Worked examples: [the best team for each damage type](docs/teams/by-damage-type.md)
+and a page per team, [docs/teams/](docs/teams/), the newest
 [Si, Mimino, Rossi, Akekuri](docs/teams/si-mimino-rossi-akekuri.md) with every
 owned operator ranked in one slot, and
 [Last Rite, Si, Arcane, Liino](docs/teams/lastrite-si-arcane-liino.md).

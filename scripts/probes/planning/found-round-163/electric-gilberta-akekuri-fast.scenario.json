@@ -1,6 +1,120 @@
 {
  "team": [
   {
+   "operator": "chr_0019_karin",
+   "level": 90,
+   "promotion": 4,
+   "potential": 5,
+   "talents": [
+    2,
+    1
+   ],
+   "skillLevels": {
+    "basic": 12,
+    "battle": 12,
+    "combo": 12,
+    "ultimate": 12
+   },
+   "weapon": {
+    "id": "wpn_sword_0012",
+    "level": 90,
+    "skillLevels": [
+     9,
+     9,
+     5
+    ]
+   },
+   "gear": [
+    {
+     "id": "item_equip_t4_suit_atb01_body_05",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_atb01_hand_03",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_parts_wuling01_edc_03",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_atb01_edc_06",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "operator": "chr_0013_aglina",
+   "level": 90,
+   "promotion": 4,
+   "potential": 2,
+   "skillLevels": {
+    "basic": 12,
+    "battle": 12,
+    "combo": 12,
+    "ultimate": 12
+   },
+   "weapon": {
+    "id": "wpn_funnel_0011",
+    "level": 90,
+    "skillLevels": [
+     9,
+     9,
+     4
+    ]
+   },
+   "gear": [
+    {
+     "id": "item_equip_t4_suit_usp02_body_01",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_usp02_hand_02",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_usp02_edc_03",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "id": "item_equip_t4_suit_usp02_edc_03",
+     "artifice": [
+      3,
+      3,
+      3
+     ]
+    }
+   ]
+  },
+  {
    "operator": "chr_0004_pelica",
    "level": 90,
    "promotion": 4,
@@ -56,10 +170,10 @@
    ]
   },
   {
-   "operator": "chr_0032_lizhiyan",
+   "operator": "chr_0012_avywen",
    "level": 90,
    "promotion": 4,
-   "potential": 0,
+   "potential": 5,
    "skillLevels": {
     "basic": 12,
     "battle": 12,
@@ -67,17 +181,17 @@
     "ultimate": 12
    },
    "weapon": {
-    "id": "wpn_funnel_0016",
+    "id": "wpn_lance_0011",
     "level": 90,
     "skillLevels": [
      9,
      9,
-     4
+     5
     ]
    },
    "gear": [
     {
-     "id": "item_equip_t4_suit_usp02_body_03",
+     "id": "item_equip_t4_suit_criti01_body_04",
      "artifice": [
       3,
       3,
@@ -85,7 +199,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_usp02_hand_03",
+     "id": "item_equip_t4_suit_attri01_hand_03",
      "artifice": [
       3,
       3,
@@ -93,46 +207,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_usp02_edc_03",
-     "artifice": [
-      3,
-      0,
-      3
-     ]
-    },
-    {
-     "id": "item_equip_t4_suit_usp02_edc_03",
-     "artifice": [
-      3,
-      0,
-      3
-     ]
-    }
-   ]
-  },
-  {
-   "operator": "chr_0035_liino",
-   "level": 90,
-   "promotion": 4,
-   "potential": 0,
-   "skillLevels": {
-    "basic": 12,
-    "battle": 12,
-    "combo": 12,
-    "ultimate": 12
-   },
-   "weapon": {
-    "id": "wpn_lance_0014",
-    "level": 90,
-    "skillLevels": [
-     9,
-     9,
-     4
-    ]
-   },
-   "gear": [
-    {
-     "id": "item_equip_t4_suit_usp02_body_03",
+     "id": "item_equip_t4_suit_attri01_edc_03",
      "artifice": [
       3,
       3,
@@ -140,78 +215,7 @@
      ]
     },
     {
-     "id": "item_equip_t4_suit_heal01_hand_03",
-     "artifice": [
-      3,
-      3,
-      3
-     ]
-    },
-    {
-     "id": "item_equip_t4_suit_heal01_edc_03",
-     "artifice": [
-      3,
-      3,
-      3
-     ]
-    },
-    {
-     "id": "item_equip_t4_suit_heal01_edc_03",
-     "artifice": [
-      3,
-      3,
-      3
-     ]
-    }
-   ]
-  },
-  {
-   "operator": "chr_0040_sweetpie",
-   "level": 90,
-   "promotion": 4,
-   "potential": 0,
-   "skillLevels": {
-    "basic": 12,
-    "battle": 12,
-    "combo": 12,
-    "ultimate": 12
-   },
-   "weapon": {
-    "id": "wpn_lance_0017",
-    "level": 90,
-    "skillLevels": [
-     9,
-     9,
-     4
-    ]
-   },
-   "gear": [
-    {
-     "id": "item_equip_t4_suit_atb01_body_02",
-     "artifice": [
-      3,
-      3,
-      3
-     ]
-    },
-    {
-     "id": "item_equip_t4_suit_atb01_edc_08",
-     "artifice": [
-      3,
-      3,
-      3
-     ]
-    },
-    {
-     "id": "item_equip_t4_suit_atb01_edc_08",
-     "artifice": [
-      3,
-      3,
-      3
-     ]
-    },
-    {
-     "id": "item_equip_t4_suit_crush_fracture_hand_02",
+     "id": "item_equip_t4_suit_attri01_edc_03",
      "artifice": [
       3,
       3,
@@ -228,10 +232,10 @@
  "rotation": [],
  "controlled": "chr_0004_pelica",
  "startEnergy": {
+  "chr_0019_karin": "full",
+  "chr_0013_aglina": "full",
   "chr_0004_pelica": "full",
-  "chr_0032_lizhiyan": "full",
-  "chr_0035_liino": "full",
-  "chr_0040_sweetpie": "full"
+  "chr_0012_avywen": "full"
  },
  "durationSeconds": 60,
  "crit": "expected"
