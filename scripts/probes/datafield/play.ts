@@ -205,6 +205,8 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
   const given: Record<string, number> = {};
   /** The attack the controlled operator is in: nobody changes away before it hits (a Final Strike is the controlled operator's only then). */
   let swing: { op: string; skill: string; from: number } | undefined;
+  // One refill an ultimate: a kit that empties the bar again on the way (Arcane's array) is refused, not refilled for ever.
+  let filling = false;
   const settle = () => {
     if (!swing) return;
     const { op, skill, from } = swing;
@@ -217,8 +219,8 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
     const limit = Math.max(frame ?? 0, st.frame) + (battle.has(skill) ? 15 : 5) * FPS;
     // Nothing shortens a cooldown by five seconds and more within that time: no need to play it out.
     if (/combo/.test(skill) && (st.readyAt[skill] ?? 0) > limit + 5 * FPS) { why = "not possible yet"; return false; }
-    if (skill !== "swap" && !startsBy(ctx, st, { operator: op, skill, ...(frame !== undefined ? { at: frame } : {}) }, limit)) { why = "not possible yet"; if (/ultimate/.test(skill)) try { apply(ctx, st, { operator: op, skill }); } catch (e) { why = (e as Error).message.replace(/^.*?: .*?: /, "").slice(0, 120); const lack = args.includes("--charged") && /needs ([0-9.]+) ultimate energy, ([0-9.]+)/.exec((e as Error).message);
-      if (lack) { const [cost, has, name] = [Number(lack[1]), st.energy[op] ?? 0, nameOf(op)], was = st; st = { ...st, energy: { ...st.energy, [op]: cost + 0.01 } }; if (at(op, skill, frame)) { given[name] = (given[name] ?? 0) + cost - has; return true; } st = was; } } return false; }
+    if (skill !== "swap" && !startsBy(ctx, st, { operator: op, skill, ...(frame !== undefined ? { at: frame } : {}) }, limit)) { why = "not possible yet"; if (/ultimate/.test(skill)) try { apply(ctx, st, { operator: op, skill }); } catch (e) { why = (e as Error).message.replace(/^.*?: .*?: /, "").slice(0, 120); const lack = args.includes("--charged") && !filling && /needs ([0-9.]+) ultimate energy, ([0-9.]+)/.exec((e as Error).message);
+      if (lack) { const [cost, has, name] = [Number(lack[1]), st.energy[op] ?? 0, nameOf(op)], was = st; st = { ...st, energy: { ...st.energy, [op]: cost + 0.01 } }; filling = true; const ok = at(op, skill, frame); filling = false; if (ok) { given[name] = (given[name] ?? 0) + cost - has; return true; } st = was; } } return false; }
     try { st = apply(ctx, st, { operator: op, skill, ...(frame !== undefined ? { at: frame } : {}) }); return true; } catch (e) { if (!(e instanceof EngineError)) throw e; why = e.message; return false; }
   };
   // The steps a person can put off: the attack chains and the battle skills of who attacks.

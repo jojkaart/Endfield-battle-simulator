@@ -218,6 +218,9 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   list to learn by rote): those of the owner's operators whose steps all play here first; then steps that belong together
   left out together (a volley and the combo that refills it), the phases found by the script rather than by hand, and the same
   for our own rule lists.
+- A short fight with one Stagger (60 to 70 s) as a fight the rule lists are searched for too: there the best plan for Typhoeus, Perlica,
+  Liino and Arcane is another one than over 300 s
+  ([Corrosion: +27% against a loss](explained-rotations.md#is-the-corrosion-worth-it)).
 - Kay's thrown weapons picked up by walking over them, as a choice with a cost: worth a third more damage in a rotation of
   [datafield.cc's](datafield-comparison.md#what-each-difference-turned-out-to-be); what it is worth in the owner's own team,
   whose list salvages with her battle skill, isn't measured.

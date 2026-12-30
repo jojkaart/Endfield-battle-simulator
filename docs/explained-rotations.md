@@ -61,6 +61,39 @@ than the original):
 
 So the order of the three buffs hardly matters as long as Liino's isn't last. The four Electric and the combo in the air do.
 
+### Is the Corrosion worth it?
+
+**In this 66 s fight yes, by about a quarter. In a long fight no.** (2026-12-30; the owner's question.) Leaving a step out can't
+answer that, as a rotation made without Corrosion would spend its SP otherwise. So both kinds were searched for, from
+several starting points: about 4,700 rotations with it, 7,900 without.
+
+| Best rotation found, 66 s fight, one Stagger | DPS | Damage and length |
+|---|---|---|
+| with Corrosion | 132,700 | 8.95 M in 67 s |
+| the site's own (with Corrosion) | 118,300 | 7.84 M in 66 s |
+| without | 104,800 | 8.50 M in 81 s |
+
+So with it +27% for the best against the best. The searches from other starts ended between 125,000 and 133,000 with it and between 77,000
+and 105,000 without, so read it as "about a quarter", not as 27.
+
+**Why it pays there.** Nearly three quarters of the damage falls in one window of about 11 s, and one Corrosion covers all of it. It costs
+Perlica's skill two or three times and one of Arcane's, all in the quiet part before, where SP has little better to do. Without it the
+best plan needs a third round of shots in the Stagger, which takes 14 s more, and still deals less.
+
+**Why it doesn't over 300 s.** There the damage is spread out, and there is no quiet part: SP that goes to Perlica's Electric is missing for
+Arcane's Nature, which feeds Typhoeus's Signs and so her arrows. Corrosion rules added to our own
+[lists for this team](teams/typhoeus-arcane-liino-perlica.md) lose:
+
+| 300 s | kept up all the time | only as the Stagger bar fills (from 40, 60 or 75%) |
+|---|---|---|
+| casual player | −9 to −11% | −6 to −10% |
+| fast reactions | about −23% | −18 to −23% |
+
+A search that began with such rules threw them out in its first rounds, for either player, and ended where the lists without
+Corrosion are. These rules are simple ones, though: a person who plans a whole fight ahead may find a place for it that they don't.
+
+**For play:** a short fight decided by one Stagger: set the Corrosion up. A long one: leave Perlica's skill alone and give the SP to Arcane.
+
 ## Kay's weapons: by hand or by her skill
 
 Kay's combo throws a weapon, and with none in hand it doesn't light. Some rotations have the player walk over them, others

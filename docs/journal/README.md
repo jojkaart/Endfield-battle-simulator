@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-30: Round 167: What Corrosion is worth to Typhoeus, Perlica, Liino and Arcane](2026-12-30-03-round-167-what-corrosion-is-worth-to-typhoeus-perlica-liino.md)
 - [2026-12-30: Round 166: What each step of a hand-built rotation is for](2026-12-30-02-round-166-what-each-step-of-a-hand-built-rotation-is-for.md)
 - [2026-12-30: Round 165: Datafield's rotations a second time](2026-12-30-01-round-165-datafield-s-rotations-a-second-time.md)
 - [2026-12-29: Round 164: Datafield's rotations as a check, and human habits as starting lists](2026-12-29-03-round-164-datafield-s-rotations-as-a-check-and-human-habits.md)

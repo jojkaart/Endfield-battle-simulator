@@ -4,9 +4,37 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 528 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 529 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-30: Round 167: What Corrosion is worth to Typhoeus, Perlica, Liino and Arcane
+
+**Goal.** The owner's question: how much better is a rotation that applies Corrosion than the best one that doesn't?
+
+**What was done.** All 30 of datafield.cc's rotations for this team use Corrosion, so there was nothing to compare with, and leaving
+its steps out says only what the site's rotation loses. So both kinds were searched for.
+
+- *66 s, one Stagger* (the site's fight; expected crits, the Stagger bar fixed at what the site's rotation deals by its Finisher): random
+  changes to a hand-built rotation, kept by simulated annealing, 20 to 24 minutes a search. One arm may do anything, the other scores 0 once
+  Corrosion stands on the enemy. With: 132,664 DPS (four searches, 125,301 to 132,664; the site's own 118,281). Without: 104,788 (eight searches,
+  76,600 to 104,788; more of them, as this arm kept climbing). **+27%.**
+- *300 s, rule lists*: Corrosion rules added to the casual list lose 9 to 11%, timed by the Stagger bar 6 to 10%; on the fast list timed
+  18 to 23%. Guided searches starting from a list with the rules dropped them in the first rounds and ended without: −0.8% ± 0.5
+  against the casual list, and the fast list again but for one condition.
+
+Both on [explained-rotations.md](explained-rotations.md#is-the-corrosion-worth-it), with the reason: one Corrosion covers a window with
+nearly three quarters of a short fight's damage, set up while SP has little else to do.
+
+**Decisions.** No list changes. The better rotation the search found (+12% on the site's) isn't published as one to play: it is tuned to one
+fight at expected crits and one Stagger bar.
+
+**Problems.** The first searches managed 10 to 30 rotations a minute. Most of it was one bug in `play.ts`: an ultimate without energy is given
+it, and where the kit empties the bar again on the way (Arcane's array) the player refilled it for ever, until the call stack was full. One
+refill now; the site's rotation plays as before. The rest was waiting for presses that can't come.
+
+**Left.** The arms may both rise with more search, and simple rules may miss a place a planning person would find for Corrosion in a long
+fight. A short fight as a second one to search lists for is in [roadmap-details.md](roadmap-details.md#the-searches).
 
 ## 2026-12-30: Round 166: What each step of a hand-built rotation is for
 
@@ -344,48 +372,3 @@ the page still has the list compared with (the folder doesn't know the page).
 
 **Decided:** with `--go-on`, a changed build of somebody the owner doesn't play is left out rather than searched: 4 of the 12
 changed since round 157.
-
-## 2026-12-28: Round 158: who to control and who stands in slot 1 is asked first, and the roster wears what the owner has
-
-**Goal:** round 156's two friction points (three teams had been searched for hours with the wrong operator controlled), then the
-same question for the owner's teams; and builds by the owner's list of weapons. No engine or kit change, no log moves.
-
-**Tools**
-
-- `efsim rules <scenario> --guided --settle` (cli settle.ts; [rules.md](design/rules.md#who-is-controlled-and-who-is-in-slot-1-round-158)):
-  4 to 10 quick searches say who to control and who to put in slot 1, then the whole search is for that pair. Used on six teams it had
-  one flaw, fixed: the search after it began again from the simple lists, so `--rounds 0` wrote a list up to a quarter
-  behind the one its table showed.
-- An example named whole counts in the tests' keys as that file, those it names and its `-zero` companion (test-inputs.ts `foldersOf`):
-  a list of one example changed runs a fraction of the log suite's files again (`exampleTeams` in a module of its own for that).
-- `efsim slot` leaves out whom the roster says the owner doesn't play; asked for with `--with`, they are still searched.
-
-**The roster by [the owner's weapons](../examples/owned-weapons.json)**: one build an operator in every team, every weapon owned and
-nobody's twice, which a test holds. For those whose weapon the owner never named, every owned one was tried in the lists of round
-157's sweeps. Ardelia has Dreams of the Starry Beach at 9/9/5 (+1.1% for Ink Melt), Xaihi, Chen Qianyu, Avywenna, Arclight and
-Fluorite 1 to 3% more with another, Ember one that is owned. No row of a slot table comes past the margin with that.
-
-**Who to control, who in slot 1: no page's recommendation turns.** Gains against the page's own list, fresh seeds:
-
-| Team | Best other pair | Casual | At 0.3 s |
-|---|---|---|---|
-| Typhoeus, Arcane, Liino, Kay | nobody near Typhoeus; slot 1 changes nothing | −24% | −18% |
-| Typhoeus, Arcane, Liino, Perlica | the same | −32% | −44% |
-| Si, Gilberta, Rossi, Akekuri | Akekuri controlled, a whole search | −4.7% ± 0.6 | −5.4% ± 0.3 |
-| Si, Mimino, Rossi, Akekuri | Akekuri controlled and in slot 1, a whole search | −2.7% ± 0.6 | −3.7% ± 0.2 |
-| Laevatain, Si, Arcane, Ardelia | Si controlled, two whole searches | −0.7% ± 0.5 | +1.7% ± 0.4, much more to watch |
-| Estella, Si, Akekuri, Arcane | Si controlled, as the page had it; Akekuri in slot 1 is the best | +7.7% ± 0.2 | +2.3% ± 0.1 |
-
-(The two Typhoeus rows: quick searches against a quick one for the page's pair; Estella's: the page's list with Si controlled.)
-So the pages say who else can be controlled, and Ink Melt's opens with **Arcane in Wulfgard's place**, whom the owner doesn't play.
-Laevatain has to be in slot 1 there: anyone else costs 8 to 23%.
-
-**Decided:** no weapon twice in the whole roster rather than in no team: simpler to check, and any two operators fit together. That
-leaves Xaihi 3 points short of Stanza of Memorials, which is Perlica's. Pogranichnik, whom the owner doesn't play, loses 7% beside
-Akekuri without a second Thermite Cutter.
-
-**Dropped:** lists for Si controlled in Ink Melt (level, more to watch); Detonation Unit for Arcane (better in these teams, but the
-owner keeps one weapon in all of them); a sweep for the changed weapons (they gain less than their rows are behind).
-
-**For next time:** a finished list played on all sixteen pairs (48 seeds, a minute) is a first look at slot 1, no more: it
-exaggerates the loss, for it was made for one order (15% where lists searched for each lose 4%, beside Estella at 0.3 s).
