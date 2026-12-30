@@ -18,7 +18,7 @@ plays. Arcane has more Will than Intellect, as in the owner's build; the trick w
 **The idea: 56% of the damage is Typhoeus's nine shots in the last eight seconds.** Everything before them prepares three things
 and saves SP:
 
-1. four Hunting Arrows in hand,
+1. four Hunting Arrows in hand (she starts the fight with four, so this means having them again),
 2. a full-strength Corrosion on the enemy,
 3. Nature on the enemy for her shots to eat.
 
@@ -28,7 +28,7 @@ Then the buffs go up and she shoots.
 |---|---|---|---|
 | 0–1 s | Liino's stance; Perlica's skill, then Arcane's combo | The skill puts one Electric on the enemy. That lights Arcane's combo, which copies whatever element lit it: a second Electric. The stance is what lets Liino's combo light later | 4% (stance), 11% (Perlica) |
 | 3–7 s | A Final Strike, Perlica's combo, Liino's combo | A chain: the Final Strike lights Perlica's combo, whose Electrification lights Liino's. **Liino's combos do next to no damage; they are energy for her ultimate** | 34 of her energy each |
-| 6–13 s | Typhoeus's first volley, then her combo | The volley is only 7% of the damage. Its point is the Signs: each shot sets off a Nature Burst, each burst gives a Sign, and at 8 her combo turns them into four arrows. **She keeps those arrows for the end** and stays on the ground until then | 26% (the combo) |
+| 6–13 s | Typhoeus's first volley, then her combo | **A free volley.** She starts the fight with four arrows and four Signs. Each shot gives a Sign, so the volley ends at 8 and her combo pays the four arrows back. It prepares nothing: without volley and combo she would simply still have her first four. The combo is what matters once the arrows are spent, as the last volley needs them | 9% (volley and combo both), 26% (the combo alone) |
 | 13–35 s | Final Strikes; Perlica's skill and Arcane's combo a second time | Two more Electric: four in all. The Final Strikes fill the time until Arcane's combo is ready again, fill the Stagger bar, and light Perlica's and then Liino's combo once more. SP is saved up | 27% (Perlica's skill), under 1% (a Final Strike) |
 | 36 s | Arcane's skill | **The turning point.** Her Nature lands on the four Electric and makes a Corrosion of level 4 that lasts through the last shot. Corrosion grows stronger the longer it is on, so it goes on well before the shots | 3%: her next skill, five seconds later, would make it instead, with less time to grow |
 | 41–47 s | Arcane's skill, combo, skill | The Corrosion used up the elements. These put Nature back, up to four stacks. The combo copies again, Nature this time. They also give Typhoeus her first Signs | 8%, 3%, 3% |
@@ -39,7 +39,7 @@ Then the buffs go up and she shoots.
 
 **If you forget the rest, remember the questions it answers:**
 
-- *Do I have arrows?* If yes, stay on the ground until the Stagger.
+- *Will the arrows come back?* With about four Signs before the first shot, yes: shoot, then combo. With none, no: keep them for the Stagger.
 - *Is there four Electric?* Then, and only then, Arcane's Nature.
 - *Is the Nature back?* Then the buffs.
 - *Fourth shot fired?* Combo before the fifth.
@@ -51,7 +51,9 @@ than the original):
 |---|---|
 | All five shots first, then her combo | −29%: the second round of shots then doesn't play, as she has none left without her skill again |
 | Arcane's Nature early, on two Electric | −25% |
-| A second volley in the middle, the saved arrows spent | −12% |
+| A second volley in the middle | −12%: her Signs start from 0 there, five shots bring only 5, her combo stays dark and the last volley has no arrows |
+| No first volley and no combo after it | −9% |
+| The first volley and its combo at 33 s instead of 7 s | −2% |
 | Liino's ultimate last of the buffs | −10%: Arcane's and Perlica's hits and the Finisher miss it |
 | Arcane's or Perlica's ultimate before Liino's | −3%, −2% |
 | Her last combo after Arcane's skill and combo instead of before | −1% |

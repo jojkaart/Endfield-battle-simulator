@@ -215,8 +215,9 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   credit nearer to what an operator adds
   ([round 131](journal/2026-12-25-14-round-131-is-the-contribution-report-s-credit-the-damage-a.md)).
 - More of datafield.cc's rotations [explained step by step](explained-rotations.md) (the owner, 2026-12-30: their purpose, not a
-  list to learn by rote): those of the owner's operators whose steps all play here first; then the phases found by the
-  script rather than by hand, and the same for our own rule lists.
+  list to learn by rote): those of the owner's operators whose steps all play here first; then steps that belong together
+  left out together (a volley and the combo that refills it), the phases found by the script rather than by hand, and the same
+  for our own rule lists.
 - Kay's thrown weapons picked up by walking over them, as a choice with a cost: worth a third more damage in a rotation of
   [datafield.cc's](datafield-comparison.md#what-each-difference-turned-out-to-be); what it is worth in the owner's own team,
   whose list salvages with her battle skill, isn't measured.
