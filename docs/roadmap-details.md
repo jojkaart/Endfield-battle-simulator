@@ -214,6 +214,12 @@ Every owned weapon was tried on every operator of the pages' teams with the list
 - The contribution report is settled: one step only, and no rule brought its
   credit nearer to what an operator adds
   ([round 131](journal/2026-12-25-14-round-131-is-the-contribution-report-s-credit-the-damage-a.md)).
+- **Two habits of hand-built rotations a rule list has no words for** ([round 165](datafield-comparison.md#what-each-difference-turned-out-to-be)):
+  holding a skill back so that the combo it lights has cooled down by then, and landing one element after another
+  (Nature on Cryo for Corrosion). First count how often our searched lists lose a trigger in a cooldown's last 3 s, and what each
+  costs; a cue only if that is worth its complexity.
+- Kay's thrown weapons picked up by walking over them, as a choice with a cost: worth a third more damage in a rotation of the
+  site's; what it is worth in the owner's own team, whose list salvages with her battle skill, isn't measured.
 - Kay's snacks as a choice with a cost: designed
   ([her batch notes](kit-batches/batch-5/chr_0040_sweetpie.md), G1), built when
   [test 115](in-game-tests.md#test-115) gives a trip short enough to pay

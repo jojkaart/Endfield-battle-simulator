@@ -1,6 +1,6 @@
 // Round 164: play.ts over every rotation, in parallel: node scripts/probes/datafield/all.ts <out base> [workers] [play.ts options]
 // (four workers and --one: about 5 to 9 min; run it in the background). Writes <out base>.jsonl; report.ts reads it. The options
-// go on to every play.ts: --one, --best, --charged, --teammates, --fast (its --help).
+// go on to every play.ts: --one, --best, --charged, --teammates, --fast, --touch, --hold (its --help; --best --hold: about 12 min).
 //
 // The list is datafield.cc's own and never committed (docs/data-sources.md): one GET of https://api.datafield.cc/v1/teams
 // saved as scratch/datafield/teams.json, or wherever EFSIM_DATAFIELD says (an absolute path; a worktree names the main
