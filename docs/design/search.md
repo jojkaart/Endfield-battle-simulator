@@ -276,6 +276,24 @@ With random outcomes a search costs about K times as much per child
 (each battle is applied and scored; only the first judges the choices):
 si-laevatain with `--dodge 0.7 --attack-every 4` and K = 4 took 23 s.
 
+**A strict rotation pays for itself** (the owner, 2026-12-31: "every
+rotation needs to end at a situation where resources are at least as high
+as the starting point. This should be a rule for all rotations that we
+look for"). A strict rotation is a fixed order of steps. Its DPS says
+something about a longer fight only if it can be played again, so it ends
+with at least the team SP, the ultimate energy and the kit stacks
+(Typhoeus's arrows and Signs) it began with; one that empties what the
+fight starts with is compared only with others of the same length.
+Engine `shortfalls` lists what an end state lacks. `--loop` looks for such
+rotations (below); `efsim simulate` and `efsim search` say under the
+total whether theirs is one, and what it is short of; the Datafield
+probe's rows have it as `owes`. Two more conditions go with it: the combos
+fire in the order they lit (`combo-queue: queue`), and the rotation is
+scored from its second pass on, since the first still spends the start.
+The rule isn't for rule lists: those decide from what the team has, over
+a whole 300 s fight. Round 167 broke it (a 66 s rotation's DPS set against
+300 s lists; docs/explained-rotations.md "Is the Corrosion worth it?").
+
 **Opener and loop** (`searchLoop`, `efsim search --loop [--loops n] [--rounds n] [--sync]`;
 owner, 2026-11-14: "complete rotations, not a fixed 60 s window", an
 opener and then a loop that can be repeated for as long as the fight

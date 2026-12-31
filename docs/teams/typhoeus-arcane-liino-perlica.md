@@ -110,8 +110,9 @@ over 300 s, both starts, 512 seeds from 400001 on which nothing was chosen:
 | everything in 0.3 s | 71,037<!--casual tight--> | 73,186<!--stronger tight--> | **78,118<!--fast tight-->** |
 | complexity | 46<!--casual complexity--> | 53<!--stronger complexity--> | 53<!--fast complexity--> |
 
-None of them makes Corrosion: over 300 s it costs more than it gives (6 to 23%), while in a short fight with one Stagger it is worth
-about a quarter more ([explained](../explained-rotations.md#is-the-corrosion-worth-it), 2026-12-30).
+None of them makes Corrosion. With these builds no list or fixed rotation with it has beaten them; the best found for a casual player is
+level with the casual list. With datafield.cc's builds it pays, and can be kept up
+([explained](../explained-rotations.md#is-the-corrosion-worth-it), 2026-12-31).
 
 When in doubt take the casual one.
 

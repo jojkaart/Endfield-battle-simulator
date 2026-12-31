@@ -63,36 +63,59 @@ So the order of the three buffs hardly matters as long as Liino's isn't last. Th
 
 ### Is the Corrosion worth it?
 
-**In this 66 s fight yes, by about a quarter. In a long fight no.** (2026-12-30; the owner's question.) Leaving a step out can't
-answer that, as a rotation made without Corrosion would spend its SP otherwise. So both kinds were searched for, from
-several starting points: about 4,700 rotations with it, 7,900 without.
+**With the site's builds yes, for as long as the fight lasts. With the owner's builds not shown: our best rules without it still deal
+more.** (2026-12-31.)
 
-| Best rotation found, 66 s fight, one Stagger | DPS | Damage and length |
+The first answer here (2026-12-30: "+27% in a short fight, a loss in a long one") was wrong, and the owner said why: a rotation that
+deals more for 67 s can be repeated and keeps its DPS, and if it can't, 67 s was the wrong length to compare over. It couldn't. Those rotations
+emptied what the fight starts with (224 SP, four arrows, four Signs): played again from where they ended, their second pass dealt half.
+They also fired combos in an order the game doesn't allow.
+
+So now each rotation has to **end with at least the SP, energy, arrows and Signs it began with**, fires combos in the order they lit, and
+counts from its second pass on. Same boss, everything as soon as it can start:
+
+| DPS that can be kept up | the site's builds | the owner's builds |
 |---|---|---|
-| with Corrosion | 132,700 | 8.95 M in 67 s |
-| the site's own (with Corrosion) | 118,300 | 7.84 M in 66 s |
-| without | 104,800 | 8.50 M in 81 s |
+| fixed order, with Corrosion | **99,980** | 65,300 |
+| fixed order, without | 69,900 | 55,700 |
+| best rule list without (0.3 s reactions) | 81,000 | **70,500** |
+| best rule list with Corrosion | 79,900 | 59,200 |
 
-So with it +27% for the best against the best. The searches from other starts ended between 125,000 and 133,000 with it and between 77,000
-and 105,000 without, so read it as "about a quarter", not as 27.
+Those with Corrosion hold over five passes; 69,900 is the second and third pass alone, after which that one fades too. The two kinds of
+pass take turns (an ultimate every other one), so what a pass owes the next one gives back.
 
-**Why it pays there.** Nearly three quarters of the damage falls in one window of about 11 s, and one Corrosion covers all of it. It costs
-Perlica's skill two or three times and one of Arcane's, all in the quiet part before, where SP has little better to do. Without it the
-best plan needs a third round of shots in the Stagger, which takes 14 s more, and still deals less.
+The fixed orders carry a handicap: they keep the site's 2.4 s pause before every attack chain, the rule lists have none. Every number is
+the best a search found, not a proven best; the fixed orders without Corrosion are plainly not the best there is, as the rule lists
+without it beat them. So the fair comparison is with the rule list: +23% on the site's builds, −7% on the owner's.
 
-**Why it doesn't over 300 s.** There the damage is spread out, and there is no quiet part: SP that goes to Perlica's Electric is missing for
-Arcane's Nature, which feeds Typhoeus's Signs and so her arrows. Corrosion rules added to our own
-[lists for this team](teams/typhoeus-arcane-liino-perlica.md) lose:
+**The repeating rotation, by purpose** ([the plainer of the two best](../scripts/probes/planning/found-round-168/cycles.md), 99,800 DPS;
+71.5 s a pass, checked over five; from the second on each begins with 186 SP):
 
-| 300 s | kept up all the time | only as the Stagger bar fills (from 40, 60 or 75%) |
-|---|---|---|
-| casual player | −9 to −11% | −6 to −10% |
-| fast reactions | about −23% | −18 to −23% |
+1. *While the Stagger bar is low, collect Electric.* Perlica's skill three times, with her combo and Liino's as they light up. In
+   between, Typhoeus's combo refills her arrows and one volley spends them.
+2. *As the bar fills, turn it into Corrosion.* Two of Arcane's skills: her Nature lands on Perlica's Electric, and Nature last means
+   Corrosion. Her combo adds more.
+3. *Right before the break, everything that boosts.* Liino's ultimate, a third Arcane skill, Perlica's ultimate, Arcane's ultimate.
+4. *In the Stagger, shoot.* The Finisher, a volley, Arcane's skill and Typhoeus's combo for new arrows, and the second volley.
 
-A search that began with such rules threw them out in its first rounds, for either player, and ended where the lists without
-Corrosion are. These rules are simple ones, though: a person who plans a whole fight ahead may find a place for it that they don't.
+Arcane's ultimate is ready only every other pass, so passes of 96,000 and 103,000 take turns.
 
-**For play:** a short fight decided by one Stagger: set the Corrosion up. A long one: leave Perlica's skill alone and give the SP to Arcane.
+**What is fragile about it.** The order works at one pace: with the pauses taken out it falls apart, as combos then light up in
+another order. Of two nearly equal ones for the owner's builds, one broke down when a waiting combo was tried again after 1 s instead of
+1.5. A person adjusts, a fixed list can't.
+
+**As rules.** [Rules made from it](../scripts/probes/planning/found-round-168/corrosion.rules.json) (13, against 11 without Corrosion) deal 3.4% ± 1.1 more than the best rules without, with the site's
+builds and the game's own Stagger bar, which is shorter than the site's; with the site's bar they deal 7% less than our usual list.
+With the owner's builds a search that began with them dropped
+the Corrosion for the player with fast reactions; for the casual one [it kept
+it](../scripts/probes/planning/found-round-168/corrosion-casual.rules.json) and ended level with the list there is (−0.4% ± 0.5). So
+the few rules that carry the fixed rotation's lead over aren't found yet. What they miss most likely is step 1 and 2's timing: how much
+SP to hold back for the break.
+
+Which part of the gear makes the difference isn't settled. With Arcane's gear alone changed from the site's to the owner's, the rules
+with Corrosion go from 13% ahead to 13% behind; no single operator's site gear is enough to put them ahead in the owner's team.
+
+**For play, with the owner's builds:** no reason to change; leaving Perlica's skill alone is as good or better.
 
 ## Kay's weapons: by hand or by her skill
 

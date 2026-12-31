@@ -404,6 +404,10 @@ category" splits the hold-outs only with at least 8 fights a part
 STAGE_RULE_FIELDS; a boss mechanic a development fixture's stageFactors
 found joins SCRIPTED_ENEMIES (round 49).
 
+A strict rotation (a fixed order of steps) we look for or compare ends with at least the SP, energy and stacks it began with, fires
+combos in the order they lit and counts from its second pass on; rule lists are exempt (the owner, 2026-12-31; docs/design/search.md
+"A strict rotation pays for itself").
+
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
 `npm run check` (both, plus types and lint) run before a merge. While

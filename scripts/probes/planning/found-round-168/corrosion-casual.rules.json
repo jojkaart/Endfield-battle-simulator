@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Typhoeus, Perlica, Liino, Arcane with Corrosion, tuned for the casual player on the examples/ builds: level with the list there (round 168; docs/explained-rotations.md)",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"not": {"combo": "Perlica"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Perlica"}, {"stacks": {"operator": "Typhoeus", "stack": "signs", "atLeast": 1}}]}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Liino"}, {"stacks": {"operator": "Typhoeus", "stack": "signs", "atLeast": 1}}]}, "do": [{"operator": "Liino", "cast": "combo"}, {"operator": "Typhoeus", "cast": "battle"}]},
+    {"when": {"stagger": {"below": 30}}, "do": {"operator": "Perlica", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Perlica"}, {"ultimate": "Liino"}, {"stagger": {"atLeast": 70}}]}, "do": [{"operator": "Perlica", "cast": "ultimate"}, {"operator": "Liino", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"any": [{"staggered": true}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"all": [{"stagger": {"atLeast": 50}}, {"sp": {"atLeast": 100}}, {"staggered": false}]}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}

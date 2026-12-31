@@ -33,10 +33,14 @@
 // saved as scratch/datafield/teams.json, or wherever EFSIM_DATAFIELD says (an absolute path; a worktree names the main
 // checkout's). Its totals are computed in its authors' sheets, not measured in the game: a difference is a lead, never a proof.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadGameData, operatorId } from "@efsim/data";
-import { advance, apply, computeStats, createContext, EngineError, FPS, init, landedHits, replayEvent, startsBy, type Build, type GameData, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, apply, computeStats, createContext, EngineError, FPS, init, landedHits, replayEvent, shortfalls, startsBy, type Build, type GameData, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
-if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+/** Run as a script, not imported (cycle.ts plays its rotations with playAt). */
+const ENTRY = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (ENTRY && printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 const TEAMS = process.env.EFSIM_DATAFIELD ?? "scratch/datafield/teams.json";
 type Team = Record<string, string | number | boolean>;
 const args = process.argv.slice(2);
@@ -180,6 +184,11 @@ function play(t: Team, seed: number, trace: boolean, holds: Holds = new Map()) {
 }
 /** The rotation without some steps (`--explain`), the others at the frames they had. */
 interface Less { readonly out: ReadonlySet<number>; readonly at: ReadonlyMap<number, number>; readonly noTouch?: true }
+/**
+ * What an importer plays under: the fight's length in s, the combos' order, other builds than the site's, and `quick`: a step
+ * that plainly can't start (an unlit combo, a shot on the ground, a Finisher without a Stagger) is refused without a wait.
+ */
+export const settings: { horizon: number; order: "free" | "queue"; builds?: readonly Build[]; quick: boolean } = { horizon: 200, order: "free", quick: false };
 /** `toBreak`: only up to the first Finisher, for the Stagger dealt by then. */
 const IN_THE_AIR = 25;
 function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: number, holds: Holds, toBreak = false, less?: Less) {
@@ -192,10 +201,10 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
       operator: id[n]!, level: 90, promotion: 4, potential: Number(t[`P ${i + 1}`]), skillLevels: { basic: 12, battle: 12, combo: 12, ultimate: 12 },
       weapon: { id: need(weapons, String(t[`Weapon ${i + 1}`])), level: 90, skillLevels: [9, 9, Number(t[`Level weapon ${i + 1}`])] },
       gear: [1, 2, 3, 4].map((k) => ({ id: need(gears, String(t[`Gear_${i + 1}-${k}`])), artifice: [3, 3, 3] })),
-    }) as Build).map((b, i) => (names[i] === "Arcane" && modes.has(t) ? modeAhead(b, modes.get(t)!) : b)),
-    target: { enemy: "eny_0051_rodin", level: 90 }, controlled: lead, durationFrames: 200 * FPS, rotation: [],
+    }) as Build).map((b, i) => (settings.builds ? settings.builds.find((x) => x.operator === b.operator)! : names[i] === "Arcane" && modes.has(t) ? modeAhead(b, modes.get(t)!) : b)),
+    target: { enemy: "eny_0051_rodin", level: 90 }, controlled: lead, durationFrames: settings.horizon * FPS, rotation: [],
     stageSp: { start: 224 }, recordWindows: true, ...((flag("--mods") || args.includes("--explain")) && { keepInputs: true }),
-    options: { crit: seed ? "rolled" : "expected", seed, teammateAttacks: flag("--teammates") !== undefined, assume: { "combo-queue": "free" } },
+    options: { crit: seed ? "rolled" : "expected", seed, teammateAttacks: flag("--teammates") !== undefined, assume: { "combo-queue": settings.order } },
   } as unknown as TimelineScenario;
   const ctx = createContext(withBar(bar), scenario);
   let dealt: number | undefined;
@@ -213,10 +222,20 @@ function playAt(t: Team, seed: number, trace: boolean, bar: number, pause: numbe
     swing = undefined;
     for (let i = 0; i < 2 * FPS && !landedHits(st).some((h) => h.operator === op && h.skillId === skill && h.frame > from); i++) st = advance(ctx, st, st.frame + 1);
   };
+  let ahead: { of: TimelineState; to: number; is: TimelineState } | undefined;
+  const soon = (to: number) => { if (ahead?.of !== st || ahead.to !== to) ahead = { of: st, to, is: advance(ctx, st, to) }; return ahead.is; };
+  const plainly = (op: string, skill: string, from: number): string | undefined => {
+    const lit = (x: TimelineState) => Object.entries(x.comboWindow).some(([k, w]) => k.startsWith(op) && w.until >= from);
+    if (/combo_/.test(skill) && !lit(st) && !lit(soon(from + 45))) return "not lit";
+    if (/floating_attack/.test(skill) && !JSON.stringify(st.buffs).includes("hovering")) return "not hovering";
+    return /power_attack/.test(skill) && st.stagger.until === null && soon(from + 45).stagger.until === null ? "no Stagger" : undefined;
+  };
   const at = (op: string, skill: string, frame?: number): boolean => {
     if (skill === "swap" && st.controlled !== op) settle();
     // A battle skill waits for its SP; the rest starts within five seconds (a teammate's time stop) or not at all.
-    const limit = Math.max(frame ?? 0, st.frame) + (battle.has(skill) ? 15 : 5) * FPS;
+    const limit = Math.max(frame ?? 0, st.frame) + (settings.quick ? (battle.has(skill) ? 6 : 3) : battle.has(skill) ? 15 : 5) * FPS;
+    const no = settings.quick ? plainly(op, skill, Math.max(frame ?? 0, st.frame)) : undefined;
+    if (no) { why = no; return false; }
     // Nothing shortens a cooldown by five seconds and more within that time: no need to play it out.
     if (/combo/.test(skill) && (st.readyAt[skill] ?? 0) > limit + 5 * FPS) { why = "not possible yet"; return false; }
     if (skill !== "swap" && !startsBy(ctx, st, { operator: op, skill, ...(frame !== undefined ? { at: frame } : {}) }, limit)) { why = "not possible yet"; if (/ultimate/.test(skill)) try { apply(ctx, st, { operator: op, skill }); } catch (e) { why = (e as Error).message.replace(/^.*?: .*?: /, "").slice(0, 120); const lack = args.includes("--charged") && !filling && /needs ([0-9.]+) ultimate energy, ([0-9.]+)/.exec((e as Error).message);
@@ -408,35 +427,42 @@ function explain(t: Team, plan: Plan): void {
   }
 }
 
-const teams = (JSON.parse(readFileSync(TEAMS, "utf8")) as Team[]).filter((t) => String(t.team_rotation ?? "").trim() && !namesOf(t).includes("Argent Flow"));
-const only = flag("--only")?.split("+").sort().join("+");
-const four = (t: Team) => namesOf(t).sort().join("+");
-const tops = new Map<string, Team>();
-for (const t of teams) if (Number(t.DPS) > Number(tops.get(four(t))?.DPS ?? 0)) tops.set(four(t), t);
-const mine = teams.map((t, i) => ({ t, i })).filter(({ t }) => (!only || four(t) === only) && (!args.includes("--best") || tops.get(four(t)) === t)).sort((a, b) => (only ? Number(b.t.DPS) - Number(a.t.DPS) : 0)).filter((_, i) => (flag("--nth") !== undefined ? i === Number(flag("--nth")) : i % of === shard));
-writeFileSync(out, "");
-for (const { t, i } of mine) {
-  const names = namesOf(t);
-  const site = { dps: Number(t.DPS), total: Number(t["Team DMG"]), time: Number(t.time), dmg: names.map((_, k) => Number(t[`DMG ${k + 1}`])), reaction: Number(t.Reaction), burst: Number(t.Burst), expert: String(t.expert_rotation).toLowerCase() === "true", note: String(t.Note ?? "") };
-  try {
-    const trace = args.includes("--trace");
-    const mode = flag("--mode");
-    if (names.includes("Arcane") && mode) modes.set(t, mode === "will");
-    else if (names.includes("Arcane")) {
-      const [as, other] = [noteAsks(t), !noteAsks(t)].map((will) => { modes.set(t, will); const r = play(t, 0, false); return r.dmg.reduce((a, b) => a + b, 0) / Math.max(r.time, Number(t.time)); });
-      modes.set(t, other! > as! ? !noteAsks(t) : noteAsks(t));
-    }
-    const given = flag("--holds");
-    const plan = args.includes("--hold") ? planFor(t) : undefined;
-    const holds: Holds = plan?.holds ?? (given ? new Map(given.split(",").map((x) => x.split(":").map(Number)).map(([k, s]) => [k!, Math.round(s! * FPS)])) : new Map());
-    if (args.includes("--explain")) { const p = play(t, 0, false, holds); explain(t, plan ?? { holds, pause: Math.round(p.pause * FPS) }); continue; }
-    const runs = (args.includes("--expected") ? [0] : trace || args.includes("--one") ? [1] : [1, 2, 3]).map((s) => (plan ? playPlan(t, s, trace, plan) : play(t, s, trace, holds)));
-    const m = (f: (r: (typeof runs)[number]) => number) => runs.reduce((a, r) => a + f(r), 0) / runs.length;
-    const by: Record<string, number> = {};
-    for (const r of runs) for (const [k, v] of Object.entries(r.by)) by[k] = (by[k] ?? 0) + v / runs.length;
-    const ours = { total: m((r) => r.dmg.reduce((a, b) => a + b, 0)), time: m((r) => r.time), dmg: names.map((_, k) => m((r) => r.dmg[k]!)), burst: m((r) => r.burst) };
-    const a = runs[0]!;
-    appendFileSync(out, `${JSON.stringify({ i, names, ...(modes.has(t) && { will: modes.get(t), noted: noteAsks(t) }), p: [1, 2, 3, 4].map((k) => t[`P ${k}`]), site, ours, steps: a.steps, played: a.played, dropped: a.dropped, late: a.late, idle: a.idle, given: a.given, ...(args.includes("--hold") && { holds: [...holds].map(([k, f]) => [k, k < 0 ? f : f / FPS]) }), dealt: a.dealt, pause: a.pause, own: a.own, by })}\n`);
-    if (trace) { console.log(a.log.join("\n")); console.log(`site ${site.total.toFixed(0)} in ${site.time.toFixed(1)} s; ours ${ours.total.toFixed(0)} in ${ours.time.toFixed(1)} s; ${a.played} of ${a.steps} steps; Stagger by the Finisher ${a.dealt?.toFixed(0) ?? "-"}; pause ${a.pause.toFixed(2)} s a chain, without it ${a.own.toFixed(1)} s`); names.forEach((n, k) => console.log(`  ${n.padEnd(12)} site ${site.dmg[k]!.toFixed(0).padStart(9)} ours ${ours.dmg[k]!.toFixed(0).padStart(9)} ×${(ours.dmg[k]! / site.dmg[k]!).toFixed(2)}`)); for (const d of a.dropped) console.log(`  dropped ${d.who} ${d.word}: ${d.why.slice(0, 150)}`); }
-  } catch (e) { appendFileSync(out, `${JSON.stringify({ i, names, site, error: String((e as Error).message).slice(0, 300) })}\n`); if (args.includes("--trace")) throw e; }
+/** Every rotation of the site's that has steps, but Argent Flow's teams (no kit). */
+export const siteTeams = (): Team[] => (JSON.parse(readFileSync(TEAMS, "utf8")) as Team[]).filter((t) => String(t.team_rotation ?? "").trim() && !namesOf(t).includes("Argent Flow"));
+export { modes, namesOf, playAt, type Team };
+
+function main(): void {
+  const teams = siteTeams();
+  const only = flag("--only")?.split("+").sort().join("+");
+  const four = (t: Team) => namesOf(t).sort().join("+");
+  const tops = new Map<string, Team>();
+  for (const t of teams) if (Number(t.DPS) > Number(tops.get(four(t))?.DPS ?? 0)) tops.set(four(t), t);
+  const mine = teams.map((t, i) => ({ t, i })).filter(({ t }) => (!only || four(t) === only) && (!args.includes("--best") || tops.get(four(t)) === t)).sort((a, b) => (only ? Number(b.t.DPS) - Number(a.t.DPS) : 0)).filter((_, i) => (flag("--nth") !== undefined ? i === Number(flag("--nth")) : i % of === shard));
+  writeFileSync(out, "");
+  for (const { t, i } of mine) {
+    const names = namesOf(t);
+    const site = { dps: Number(t.DPS), total: Number(t["Team DMG"]), time: Number(t.time), dmg: names.map((_, k) => Number(t[`DMG ${k + 1}`])), reaction: Number(t.Reaction), burst: Number(t.Burst), expert: String(t.expert_rotation).toLowerCase() === "true", note: String(t.Note ?? "") };
+    try {
+      const trace = args.includes("--trace");
+      const mode = flag("--mode");
+      if (names.includes("Arcane") && mode) modes.set(t, mode === "will");
+      else if (names.includes("Arcane")) {
+        const [as, other] = [noteAsks(t), !noteAsks(t)].map((will) => { modes.set(t, will); const r = play(t, 0, false); return r.dmg.reduce((a, b) => a + b, 0) / Math.max(r.time, Number(t.time)); });
+        modes.set(t, other! > as! ? !noteAsks(t) : noteAsks(t));
+      }
+      const given = flag("--holds");
+      const plan = args.includes("--hold") ? planFor(t) : undefined;
+      const holds: Holds = plan?.holds ?? (given ? new Map(given.split(",").map((x) => x.split(":").map(Number)).map(([k, s]) => [k!, Math.round(s! * FPS)])) : new Map());
+      if (args.includes("--explain")) { const p = play(t, 0, false, holds); explain(t, plan ?? { holds, pause: Math.round(p.pause * FPS) }); continue; }
+      const runs = (args.includes("--expected") ? [0] : trace || args.includes("--one") ? [1] : [1, 2, 3]).map((s) => (plan ? playPlan(t, s, trace, plan) : play(t, s, trace, holds)));
+      const m = (f: (r: (typeof runs)[number]) => number) => runs.reduce((a, r) => a + f(r), 0) / runs.length;
+      const by: Record<string, number> = {};
+      for (const r of runs) for (const [k, v] of Object.entries(r.by)) by[k] = (by[k] ?? 0) + v / runs.length;
+      const ours = { total: m((r) => r.dmg.reduce((a, b) => a + b, 0)), time: m((r) => r.time), dmg: names.map((_, k) => m((r) => r.dmg[k]!)), burst: m((r) => r.burst) };
+      const a = runs[0]!;
+      appendFileSync(out, `${JSON.stringify({ i, names, ...(modes.has(t) && { will: modes.get(t), noted: noteAsks(t) }), p: [1, 2, 3, 4].map((k) => t[`P ${k}`]), site, ours, steps: a.steps, played: a.played, dropped: a.dropped, late: a.late, idle: a.idle, given: a.given, owes: shortfalls(a.was.get(0)!, a.st).map((s) => [s.operator === undefined ? "" : names.find((n) => operatorId(data, n) === s.operator), s.what, Math.round(s.start), Math.round(s.end)]), ...(args.includes("--hold") && { holds: [...holds].map(([k, f]) => [k, k < 0 ? f : f / FPS]) }), dealt: a.dealt, pause: a.pause, own: a.own, by })}\n`);
+      if (trace) { console.log(a.log.join("\n")); console.log(`site ${site.total.toFixed(0)} in ${site.time.toFixed(1)} s; ours ${ours.total.toFixed(0)} in ${ours.time.toFixed(1)} s; ${a.played} of ${a.steps} steps; Stagger by the Finisher ${a.dealt?.toFixed(0) ?? "-"}; pause ${a.pause.toFixed(2)} s a chain, without it ${a.own.toFixed(1)} s`); names.forEach((n, k) => console.log(`  ${n.padEnd(12)} site ${site.dmg[k]!.toFixed(0).padStart(9)} ours ${ours.dmg[k]!.toFixed(0).padStart(9)} ×${(ours.dmg[k]! / site.dmg[k]!).toFixed(2)}`)); for (const d of a.dropped) console.log(`  dropped ${d.who} ${d.word}: ${d.why.slice(0, 150)}`); }
+    } catch (e) { appendFileSync(out, `${JSON.stringify({ i, names, site, error: String((e as Error).message).slice(0, 300) })}\n`); if (args.includes("--trace")) throw e; }
+  }
 }
+if (ENTRY) main();

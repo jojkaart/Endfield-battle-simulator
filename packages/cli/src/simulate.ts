@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { FPS, critTriggers, landedTotal, macroTree, payoffs, setupTable, skeletons, randomOutcomes, searchBeams, upperBound, searchLoop, simulate, simulateDistribution, simulateRuns, type DamageDistribution, type EnergyLost, type RotationSpread, type TimelineResult, type Build, type CritMode, type Element, type GameData, type RotationAction, type TimelineScenario } from "@efsim/engine";
+import { FPS, critTriggers, landedTotal, macroTree, payoffs, setupTable, skeletons, randomOutcomes, rotationShortfalls, searchBeams, upperBound, searchLoop, simulate, simulateDistribution, simulateRuns, type DamageDistribution, type EnergyLost, type RotationSpread, type TimelineResult, type Build, type CritMode, type Element, type GameData, type RotationAction, type TimelineScenario } from "@efsim/engine";
 import { readBuild } from "./commands.ts";
 import { num, table } from "./format.ts";
 
@@ -276,6 +276,14 @@ export function searchCommand(
   return lines.join("\n");
 }
 
+/** Whether a strict rotation gives back what it took from the fight's start (engine shortfalls), said under its total. */
+export function paidLine(data: GameData, scenario: TimelineScenario): string {
+  const short = rotationShortfalls(data, scenario);
+  if (short.length === 0) return "Pays for itself: it ends with at least the SP, energy and stacks it began with.";
+  const what = short.map((s) => `${s.operator === undefined ? "" : `${data.operators[s.operator]?.name ?? s.operator} `}${s.what} ${Math.round(s.start)} → ${Math.round(s.end)}`);
+  return `Can't be repeated as it is: it ends with less than it began with (${what.join(", ")}), so its DPS holds for a fight of this length only.`;
+}
+
 /** A scenario file's contents for a found rotation (efsim search --out). */
 export function scenarioDoc(scenario: TimelineScenario, rotation: readonly RotationAction[], crit: CritMode, durationFrames: number, description: string): Record<string, unknown> {
   return {
@@ -416,6 +424,7 @@ export function formatResult(data: GameData, scenario: TimelineScenario, r: Time
       (scenario.options.crit === "rolled" ? ` (seed ${scenario.options.seed ?? 1}: ${r.hits.filter((h) => h.crit).length} of ${r.hits.filter((h) => h.crit !== undefined).length} hits crit)` : "") +
       (scenario.options.dodge ? `, perfect dodges ${r.casts.filter((c) => c.skill === "dodge").length} (chance ${scenario.options.dodge.chance})` : ""),
     `Steps: all ${scenario.rotation.length} played (one that can't start refuses the whole run); ${worst ? `${late.length} started later than its \`at\` (the most ${(worst.late / FPS).toFixed(2)} s: ${name(worst.operator)} ${worst.skill.replace(/^chr_\d+_[a-z]+_/, "")} at ${(worst.frame / FPS).toFixed(2)} s)` : "none started later than its `at`"}${pastEnd ? `; ${pastEnd} only after the fight's end` : ""}.`,
+    ...(scenario.rotation.length > 0 ? [paidLine(data, scenario)] : []),
     "",
     table(
       ["operator", "damage", "share"],

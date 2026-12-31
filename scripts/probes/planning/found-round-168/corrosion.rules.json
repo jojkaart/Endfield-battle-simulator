@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Typhoeus, Perlica, Liino, Arcane with Corrosion, made from the best repeating rotation and tuned with datafield.cc builds, 0.3 s reactions (round 168; docs/explained-rotations.md)",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"combo": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"not": {"combo": "Perlica"}}, "do": [{"operator": "Liino", "cast": "battle", "shows": "Battle skill"}, {"operator": "Perlica", "cast": "battle"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Perlica"}, {"stacks": {"operator": "Typhoeus", "stack": "signs", "atLeast": 1}}]}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": [{"operator": "Liino", "cast": "combo"}, {"operator": "Typhoeus", "cast": "battle"}]},
+    {"when": {"infliction": {"element": "electric", "atLeast": 4}}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"all": [{"not": {"status": "corrosion"}}, {"stagger": {"below": 50}}]}, "do": {"operator": "Perlica", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"any": [{"staggered": true}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"all": [{"stagger": {"atLeast": 50}}, {"sp": {"atLeast": 100}}, {"not": {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}}]}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}

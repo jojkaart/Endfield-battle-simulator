@@ -163,6 +163,38 @@ function sameStacks(a: TimelineState, b: TimelineState): boolean {
   return true;
 }
 
+/** One thing a rotation ends with less of than it began with: team SP, an operator's ultimate energy or one of their kit stacks. */
+export interface Shortfall {
+  readonly operator?: string;
+  /** "SP", "energy" or the stack's id. */
+  readonly what: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * What a strict rotation takes from its start and doesn't give back (docs/design/search.md "A strict rotation pays for
+ * itself", the owner's rule of 2026-12-31): each resource `end` holds less of than `from`. Empty: it can be played again.
+ */
+export function shortfalls(from: TimelineState, end: TimelineState): Shortfall[] {
+  const out: Shortfall[] = [];
+  const less = (what: string, start: number, last: number, operator?: string) => {
+    if (last < start - 1e-6) out.push({ ...(operator === undefined ? {} : { operator }), what, start, end: last });
+  };
+  less("SP", from.sp, end.sp);
+  for (const [op, e] of Object.entries(from.energy)) less("energy", e, end.energy[op] ?? 0, op);
+  for (const [op, held] of Object.entries(from.stacks)) for (const [stack, n] of Object.entries(held)) less(stack, n, end.stacks[op]?.[stack] ?? 0, op);
+  return out;
+}
+
+/** The shortfalls of a scenario's rotation from the fight's start to its end (its length, or the last step's cast where that is later). */
+export function rotationShortfalls(data: GameData, scenario: TimelineScenario): Shortfall[] {
+  const ctx = createContext(data, scenario);
+  const from = init(ctx);
+  const last = scenario.rotation.reduce((st, a) => apply(ctx, st, a), from);
+  return shortfalls(from, advance(ctx, last, Math.max(last.frame, scenario.durationFrames)));
+}
+
 /**
  * How well a round from `start` (state `from`, just after the boundary cast) to `end` (just after the next) would do
  * as a loop (docs/design/search.md "Opener and loop"): its damage per second, with what it takes from the resources it found
