@@ -219,9 +219,13 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   left out together (a volley and the combo that refills it), the phases found by the script rather than by hand, and the same
   for our own rule lists.
 - The fewest rules that play like the best repeating rotation (the owner, 2026-12-31). For Typhoeus, Perlica, Liino and Arcane with
-  datafield.cc's builds a fixed order with Corrosion keeps up 99,980 DPS, our best rules 81,000 in the same fight
-  ([explained](explained-rotations.md#is-the-corrosion-worth-it)): first what the rules miss (SP held back for the break is the
-  guess), then a cue for it if there is none. The same for a team of the owner's whose fixed order beats its list.
+  datafield.cc's builds [fifteen rules](explained-rotations.md#is-the-corrosion-worth-it) that save arrows and SP for the Stagger
+  reach 89,500 of the fixed order's 99,980 DPS. Open: the same for a team of the owner's whose fixed order beats its list (none is
+  known: only this team's was searched).
+- A plan's thresholds as a search of `efsim rules`: fifteen rules written from the fixed order's purposes, their numbers changed at random on the lean core
+  for 9 min (some 5 lists a second, each on several Stagger bars and reaction times), then cut down (`node
+  scripts/probes/planning/prune-list.ts`), reached 89,500 DPS where guided searches from that order's rules ended at 81,200 (round 169). Lists
+  scored on one bar and one reaction time were 8 to 10% better there and worse everywhere else, so score over several.
 - The search behind that number for any team: `scripts/probes/datafield/cycle.ts` changes a whole rotation step by step and only asks
   that it [pays for itself](design/search.md), but knows these four operators and the site's fight alone; `efsim search --loop` takes
   any team, but wants an exact repeat from one ultimate's cast to its next. Its `closingScore` also marks down a round that ends with

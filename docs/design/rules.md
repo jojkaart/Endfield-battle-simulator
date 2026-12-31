@@ -1212,7 +1212,9 @@ rotations of 28 teams of four, about 65 s each (`scripts/probes/datafield/habits
 - **One operator attacks**, in 35 of 41, and has most of the battle skills.
 - **The others' battle skills are setups**: one or two in a rotation each, the first press of the fight among them.
 - **A combo goes as soon as it lights**, whatever lit it.
-- **SP is spent as it comes**, not saved for the Stagger.
+- **SP is spent as it comes**, not saved for the Stagger. (Not a law: the best repeating rotation of Typhoeus, Perlica, Liino and
+  Arcane with the site's builds saves both SP and arrows for it, and rules that say so deal 7 to 8% more in its fight than those that don't;
+  with the owner's builds they deal less. [Explained](../explained-rotations.md#is-the-corrosion-worth-it), round 169.)
 - **The ultimates go as one block at the Stagger**: 48% in the six steps before the Finisher, 36% after it; the
   supporters' first, the attacker's last and inside it.
 

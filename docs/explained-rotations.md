@@ -79,14 +79,14 @@ counts from its second pass on. Same boss, everything as soon as it can start:
 | fixed order, with Corrosion | **99,980** | 65,300 |
 | fixed order, without | 69,900 | 55,700 |
 | best rule list without (0.3 s reactions) | 81,000 | **70,500** |
-| best rule list with Corrosion | 79,900 | 59,200 |
+| best rule list with Corrosion (round 169, below) | **83,800** | 59,200 |
 
 Those with Corrosion hold over five passes; 69,900 is the second and third pass alone, after which that one fades too. The two kinds of
 pass take turns (an ultimate every other one), so what a pass owes the next one gives back.
 
 The fixed orders carry a handicap: they keep the site's 2.4 s pause before every attack chain, the rule lists have none. Every number is
 the best a search found, not a proven best; the fixed orders without Corrosion are plainly not the best there is, as the rule lists
-without it beat them. So the fair comparison is with the rule list: +23% on the site's builds, −7% on the owner's.
+without it beat them. So the fair comparison is with the rule list without: +23% on the site's builds, −7% on the owner's.
 
 **The repeating rotation, by purpose** ([the plainer of the two best](../scripts/probes/planning/found-round-168/cycles.md), 99,800 DPS;
 71.5 s a pass, checked over five; from the second on each begins with 186 SP):
@@ -104,13 +104,46 @@ Arcane's ultimate is ready only every other pass, so passes of 96,000 and 103,00
 another order. Of two nearly equal ones for the owner's builds, one broke down when a waiting combo was tried again after 1 s instead of
 1.5. A person adjusts, a fixed list can't.
 
-**As rules.** [Rules made from it](../scripts/probes/planning/found-round-168/corrosion.rules.json) (13, against 11 without Corrosion) deal 3.4% ± 1.1 more than the best rules without, with the site's
+**As rules, first try.** [Rules made from it](../scripts/probes/planning/found-round-168/corrosion.rules.json) (13, against 11 without Corrosion) deal 3.4% ± 1.1 more than the best rules without, with the site's
 builds and the game's own Stagger bar, which is shorter than the site's; with the site's bar they deal 7% less than our usual list.
 With the owner's builds a search that began with them dropped
 the Corrosion for the player with fast reactions; for the casual one [it kept
-it](../scripts/probes/planning/found-round-168/corrosion-casual.rules.json) and ended level with the list there is (−0.4% ± 0.5). So
-the few rules that carry the fixed rotation's lead over aren't found yet. What they miss most likely is step 1 and 2's timing: how much
-SP to hold back for the break.
+it](../scripts/probes/planning/found-round-168/corrosion-casual.rules.json) and ended level with the list there is (−0.4% ± 0.5).
+
+**What those rules missed: saving.** (Round 169.) Three quarters of the fixed order's damage falls inside the Stagger, a sixth of the
+time; of our usual list's, a quarter. Its shots there are worth 84,000 each against about 50,000, as everything is on at once: Staggered, Liino's
+song, full Corrosion, Perlica's and Arcane's boosts. [Fifteen rules](../scripts/probes/planning/found-round-169/saving.rules.json) say
+so, three of them just "press the combo when it lights":
+
+| rule | why | without it |
+|---|---|---|
+| Typhoeus's skill as soon as the boss is Staggered | the arrows are kept for it | −51% |
+| Typhoeus's combo only with no arrows left | it refills four; earlier wastes some | −36% |
+| Perlica's skill until Corrosion is on, below 70% of the bar, from 150 SP | builds the Electric | −39% |
+| Arcane's skill at 4 Electric, from 150 SP | turns it into full Corrosion | −4% |
+| otherwise Arcane's skill only from 250 SP | the SP is saved for the break | −30% |
+| in the Stagger Arcane's skill from 150 SP when the arrows are gone | brings the next arrows | −5% |
+| Liino's ultimate only once Corrosion is on | both fall together | −29% |
+| Perlica's ultimate only during the song | the same | −7% |
+| Arcane's ultimate when ready | | −13% |
+| Typhoeus's ultimate with no arrows left | | −5% |
+| Liino's skill while no song plays | her combos need the stance | −23% |
+| one early volley, bar below 50% | small: the free shots would go to waste | −2% |
+
+| DPS kept up, the site's builds and fight | reactions of 0.1 s | 0.3 s |
+|---|---|---|
+| our usual list | 82,700 | 78,700 |
+| the fifteen rules | **89,500** | **83,800** |
+| the fixed order, played exactly | 99,980 | |
+
+So the rules carry over a quarter to two fifths of the lead. The rest is the exact order: every combo caught so that Liino's energy
+fills just as the bar does. Rules play each round a little differently, and in some the break comes before the song. That is also why it isn't a
+safe bet: with a boss that staggers sooner (a bar of 265 instead of 341) they lose 5 to 13% to the usual list, with one in between (295 and 325) they
+range from −1 to +16%. Holding back the attack until the song is ready, the obvious way out, [was
+tried](tried/2026-12-31-wait-step.diff): it got no further than these rules, and helped none of the owner's teams.
+
+With the owner's builds the same rules lose 28 to 31%, and tuned for those builds still 3 to 11%: there it pays to shoot all the time. For a casual player
+saving loses with either set of builds.
 
 Which part of the gear makes the difference isn't settled. With Arcane's gear alone changed from the site's to the owner's, the rules
 with Corrosion go from 13% ahead to 13% behind; no single operator's site gear is enough to put them ahead in the owner's team.

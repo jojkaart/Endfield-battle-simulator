@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Typhoeus, Perlica, Liino, Arcane: arrows and SP saved for the Stagger, tuned with datafield.cc builds, 0.1 to 0.3 s reactions (round 169; docs/explained-rotations.md)",
+  "opener": [],
+  "rules": [
+    {"when": {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, "do": {"operator": "Typhoeus", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Perlica"}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"staggered": true}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"status": "corrosion"}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Perlica"}, {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}]}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"all": [{"infliction": {"element": "electric", "atLeast": 4}}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"not": {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"all": [{"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, {"stagger": {"below": 50}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"not": {"status": "corrosion"}}, {"stagger": {"below": 70}}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Perlica", "cast": "battle"}},
+    {"when": {"all": [{"staggered": true}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}

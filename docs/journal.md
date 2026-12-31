@@ -4,9 +4,28 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 530 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 531 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-31: Round 169: the rules a fixed order's lead comes from
+
+Goal (the owner: "Find the missing rules"): the fewest rules that, played faithfully, reach the best repeating rotation
+of Typhoeus, Perlica, Liino and Arcane (99,980 DPS with datafield.cc's builds; our best lists 81,000).
+
+- The lead isn't pace: lists played with no reaction time at all stay at 72,000 to 86,000. It is what falls inside the Stagger:
+  three quarters of the fixed order's damage there, a quarter of our usual list's.
+- Fifteen rules that save arrows and SP for the Stagger
+  (`scripts/probes/planning/found-round-169/saving.rules.json`): 89,500 DPS at 0.1 s and 83,800 at 0.3 s against the
+  usual list's 82,700 and 78,700, a quarter to two fifths of the lead. What each rule is for and worth:
+  [explained-rotations.md](explained-rotations.md#is-the-corrosion-worth-it). The rest is the exact order.
+- It depends on the fight: at a bar of 265 they lose 5 to 13%. With the owner's builds they lose 28 to 31%, tuned
+  for them 3 to 11%: no list of the owner's changes.
+- Tried and dropped: a rule that stops the attack until the song is ready, in both engines
+  (`docs/tried/2026-12-31-wait-step.diff`). One search with it against one without looked like a win; four against four,
+  judged where none was tuned, and the best plain list pruned, took it back.
+- New: `scripts/probes/planning/prune-list.ts`. On the owner's list for this team it finds nothing to cut.
+- Dead end: lists tuned on one Stagger bar and one reaction time gained 8 to 10% there and lost everywhere else.
 
 ## 2026-12-31: Round 168: a strict rotation pays for itself, and what Corrosion is worth then
 
@@ -344,30 +363,3 @@ lists are round 159's simple ones). No build changed: Perlica keeps Stanza of Me
 
 **For next time.** A weapon picked by a comparison needs a look at whether its skill can trigger at all, and a team that uses the operator.
 A `confirmed` weapon should quote what the owner said.
-
-## 2026-12-28: Round 159: a good team for Estella
-
-**Goal.** The owner likes Estella and finds it hard to find a good team for her: which three of the owner's operators, no male ones,
-make a team that is good and in which her own kit matters? So far only one slot at a time had been swapped.
-
-**Done** (numbers: [the page](teams/estella.md)): all 1,540 trios on simple lists, whole searches of the 17 best, four
-walks that keep her battle skill and combo pressed, some 170 trios with everybody else in her place (simple lists).
-
-- **No team is both the strongest and hers.** Page of three: with Rossi and Akekuri (the strongest, she does 15%), with Arcane and
-  Kay (24%, a little ahead of today's team), with the Endministrator (31%, behind today's team by 13% unless they get Eminent Repute, then level).
-- **Her kit is free in the Rossi team.** Every search for damage had dropped her battle skill and with it her combo. With it right after Rossi's
-  first combo press the list is 1.7% better for a casual player and 2.4% worse at 0.3 s.
-- **In her place** Rossi, Typhoeus, Laevatain and Last Rite are better in nearly every trio, by 21% and more. Without those four nobody is
-  better beside Si, Arcane and Kay (Liino, level, Si controlled).
-
-**Decided:** the Endministrator plays with the owner's own Prominent Edge in the table; Eminent Repute (+14 to 18%) is a row of its own. The plainer
-list is the main one everywhere: every ultimate when it is ready, for a casual player even 1.6% better than Rossi's and Si's together.
-A variant list's scenario is now the longest name its own begins with (exampleteams.ts), so a team can have several lists.
-
-**Dropped:** a gear loop (the known pieces were tried: the TAC Gloves help in all three teams); whole searches of the 50 weaker trios; `--settle` for
-the Endministrator's team (Si's Heat needs Akekuri in slot 1; Si controlled was searched). `--settle` beside Arcane and Kay took 29
-minutes and found the same as five minutes from the list there: Si controlled, Arcane in slot 1.
-
-**Problems:** the worktree and everything not committed were gone between two parts of the round; the scripts came back out of the
-transcript, the found lists mostly not. Found lists are committed at once now. The walk that keeps her presses first ignored the
-example checks and "found" 0.7% by cutting off Akekuri's ultimate.

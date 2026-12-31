@@ -1,0 +1,229 @@
+wait step (2026-12-31, round 169): a rule that keeps the controlled operator from attacking while it holds.
+
+Base: 5b8a23870000cdaecd8d35bba18d87556f0d83d4
+
+What it does: `"cast": "wait"`, a rule's only step and the controlled operator's: while its cue holds and is noticed no
+basic attack fills the gap (policy.ts isWait, player.rs stands_by); every other rule still presses. Made because the
+Stagger break comes one Liino combo too early for her song with the game's own bar (her energy is at 115 to 117 of 160).
+
+Measured, Typhoeus, Perlica, Liino, Arcane with datafield.cc's builds, Rhodagn: four searches of the same plan's
+thresholds with it, four without, 9 min each, judged at bars 325, 295, 265 and reactions of 0.05 and 0.2 s, on 32 seeds,
+against examples/typhoeus-arcane-liino-perlica.rules.json. With it +4.0% (found twice), -5.9%, -5.1%; without -4.5%,
+-4.4%, -1.4%, -0.6%, and the last one pruned +3.1%. In the site's fight, settled: with it +9.5% at 0.1 s and +4.1% at
+0.3 s, the pruned one without it +8.3% and +6.5%.
+Added to the lists there are, the best of 108 cues each (48 fresh seeds): Estella -0.4%, Ink Melt 0.0%,
+Si-Mimino-Rossi-Akekuri -0.6%, Typhoeus-Kay -7.0%, Last Rite 0.0%, Si-Gilberta-Rossi-Akekuri -5.1% and +0.1% (its two
+fast lists; its casual list played fast +3.6%, still far behind them); casual between -0.9% and +0.2%.
+No tests or docs in it yet.
+
+Why dropped: no team gains by it that a plainer list doesn't. What would make it work: a team whose burst has to wait for
+one resource and whose best list still breaks the boss before it is there.
+
+diff --git a/packages/engine/src/planning/policy.ts b/packages/engine/src/planning/policy.ts
+index 5bfc0a94..0215eed4 100644
+--- a/packages/engine/src/planning/policy.ts
++++ b/packages/engine/src/planning/policy.ts
+@@ -15,12 +15,14 @@ import { playerReactions, type PlayerProfile } from "./policyplayer.ts";
+ /**
+  * A button press: an operator's battle skill, combo or ultimate, or the controlled operator's dive (a jump, then the
+  * plunge), basic attack (whatever the input is then: the chain's step, an aerial attack while hovering, a finisher on a
+- * Staggered enemy) or finisher (only on a Staggered enemy whose finisher is unused).
++ * Staggered enemy) or finisher (only on a Staggered enemy whose finisher is unused). `wait` is no press: while its rule
++ * holds, the controlled operator doesn't attack in between, and every other rule goes on (docs/design/rules.md "Not
++ * attacking").
+  */
+ export interface PolicyStep {
+   /** Operator ID or name (as the game shows it), from the scenario's team. */
+   readonly operator: string;
+-  readonly cast: "battle" | "combo" | "ultimate" | "dive" | "basic" | "finisher";
++  readonly cast: "battle" | "combo" | "ultimate" | "dive" | "basic" | "finisher" | "wait";
+   /**
+    * Only if the button shows this skill (its kit label, e.g. "Battle skill" rather than Liino's "End Stance"): when the
+    * button shows another of its skills, the press is skipped (a rule's first press: the rule doesn't fire; a later
+@@ -29,7 +31,7 @@ export interface PolicyStep {
+   readonly shows?: string;
+ }
+ 
+-export const POLICY_CASTS: readonly PolicyStep["cast"][] = ["battle", "combo", "ultimate", "dive", "basic", "finisher"];
++export const POLICY_CASTS: readonly PolicyStep["cast"][] = ["battle", "combo", "ultimate", "dive", "basic", "finisher", "wait"];
+ 
+ /**
+  * What a rule reads, all shown by the game's UI (the owner's ranking, 2026-11-16, POLICY_CUE_RANKS); `all` / `any` /
+@@ -244,10 +246,13 @@ export function learnability(list: RuleList): Learnability {
+ 
+ export const stepsOf = (r: PolicyRule): readonly PolicyStep[] => (Array.isArray(r.do) ? (r.do as readonly PolicyStep[]) : [r.do as PolicyStep]);
+ 
++/** Whether a rule only keeps the controlled operator from attacking while it holds. */
++export const isWait = (r: PolicyRule): boolean => stepsOf(r)[0]?.cast === "wait";
++
+ // --- In the player's words ---------------------------------------------------------
+ 
+ const ELEMENT_NAMES: Readonly<Record<ArtsElement, string>> = { fire: "Heat", pulse: "Electric", cryst: "Cryo", natural: "Nature" };
+-const CAST_NAMES: Readonly<Record<PolicyStep["cast"], string>> = { battle: "battle skill", combo: "combo", ultimate: "ultimate", dive: "dive (jump attack)", basic: "basic attack", finisher: "finisher" };
++const CAST_NAMES: Readonly<Record<PolicyStep["cast"], string>> = { battle: "battle skill", combo: "combo", ultimate: "ultimate", dive: "dive (jump attack)", basic: "basic attack", finisher: "finisher", wait: "wait" };
+ 
+ function rangeWords(r: { readonly atLeast?: number; readonly below?: number }): string {
+   if (r.atLeast !== undefined && r.below !== undefined) return `${r.atLeast} to ${r.below - 1}`;
+@@ -256,6 +261,7 @@ function rangeWords(r: { readonly atLeast?: number; readonly below?: number }):
+ 
+ /** A step as the player would say it ("Estella's battle skill"). */
+ export function describeStep(data: GameData, s: PolicyStep): string {
++  if (s.cast === "wait") return `${data.operators[s.operator]?.name ?? s.operator} stops attacking for as long`;
+   const base = `${data.operators[s.operator]?.name ?? s.operator}'s ${CAST_NAMES[s.cast]}`;
+   return s.shows === undefined ? base : `${base} (only if it shows ${s.shows})`;
+ }
+@@ -470,10 +476,14 @@ export function resolveRuleList(data: GameData, team: readonly string[], list: R
+   return {
+     ...(list.description !== undefined ? { description: list.description } : {}),
+     ...(list.filler !== undefined ? { filler: list.filler } : {}),
+-    opener: list.opener.map((s, i) => step(s, `opener[${i}]`)),
++    opener: list.opener.map((s, i) => {
++      if (s.cast === "wait") throw new EngineError(`opener[${i}]: wait is a rule's, not the opener's`);
++      return step(s, `opener[${i}]`);
++    }),
+     rules: list.rules.map((r, i) => {
+       const steps = stepsOf(r);
+       if (steps.length < 1 || steps.length > 3) throw new EngineError(`rules[${i}]: do has 1 to 3 presses, not ${steps.length}`);
++      if (steps.length > 1 && steps.some((s) => s.cast === "wait")) throw new EngineError(`rules[${i}]: wait is a rule's only step`);
+       if (r.set !== undefined && !names.has(r.set)) throw new EngineError(`rules[${i}]: set ${r.set} isn't one of the list's sets (${[...names].join(", ") || "none"})`);
+       return { when: cue(r.when, `rules[${i}].when`), do: steps.map((s, j) => step(s, `rules[${i}].do[${j}]`)), ...(r.note !== undefined ? { note: r.note } : {}), ...(r.set !== undefined ? { set: r.set } : {}) };
+     }),
+@@ -658,7 +668,7 @@ export function policyDelay(seed: number, key: number, k: number): number {
+ 
+ /** Checks a step against the team: the controlled operator's own inputs, and an operator with that button in its kit. */
+ function checkStep(ctx: TimelineContext, step: PolicyStep, controlled: string): void {
+-  const own = step.cast === "dive" || step.cast === "basic" || step.cast === "finisher";
++  const own = step.cast === "dive" || step.cast === "basic" || step.cast === "finisher" || step.cast === "wait";
+   if (own && step.operator !== controlled) throw new EngineError(`a ${step.cast} is the controlled operator's (${controlled}), not ${step.operator}'s`);
+   if (step.cast === "dive" && diveOf(ctx.data, step.operator) === undefined) throw new EngineError(`${step.operator} has no dive in its kit`);
+   if (step.cast === "finisher" && finishers(ctx, step.operator).length === 0) throw new EngineError(`${step.operator} has no finisher in its kit`);
+@@ -1076,6 +1086,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
+       const a = { operator: s.operator, skill: diveOf(ctx.data, s.operator) as string };
+       return canPress(a) ? a : null;
+     }
++    if (s.cast === "wait") return null;
+     if (s.cast === "basic") return basicAttack(st.frame);
+     if (s.cast === "finisher") {
+       if (!isStaggered(st, st.frame) || st.stagger.finisherUsed) return null;
+@@ -1221,6 +1232,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
+           if (noticed === "off") continue;
+           const rule = list.rules[i] as PolicyRule;
+           const [first, ...rest] = stepsOf(rule);
++          if (isWait(rule)) continue;
+           const ring = ringOf(first as PolicyStep);
+           if (ring === "coming") waiting = (first as PolicyStep).operator;
+           if (waiting === (first as PolicyStep).operator || (noticed === "waiting" && ring !== "on")) continue;
+@@ -1235,7 +1247,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
+           }
+         }
+       }
+-      if (action === null) {
++      if (action === null && !list.rules.some((rule, i) => isWait(rule) && noticing.stateOf(i) === "seen")) {
+         const fill = list.filler === "dive" && st.controlled === own ? startable({ operator: own, cast: "dive" }) : basicAttack(frame);
+         action = fill === "skip" ? null : fill;
+       }
+diff --git a/packages/lean/core/src/player.rs b/packages/lean/core/src/player.rs
+index c7b926b9..503e41c8 100644
+--- a/packages/lean/core/src/player.rs
++++ b/packages/lean/core/src/player.rs
+@@ -184,7 +184,18 @@ impl Player {
+             }
+         };
+         let of_a_rule = press.map(|skill| (skill, self.to_come.rule.map(|rule| (rule, self.to_come.next - 1))));
+-        of_a_rule.or_else(|| attack(model, fight).map(|skill| (skill, None)))
++        of_a_rule.or_else(|| {
++            let skill = attack(model, fight).filter(|_| !self.stands_by(list, fight))?;
++            Some((skill, None))
++        })
++    }
++
++    /// Whether some rule has the player attack no more for now.
++    fn stands_by(&self, list: &RuleList, fight: &Fight) -> bool {
++        let mut waits = list.rules.iter().map(|rule| (rule, &rule.steps[0])).filter(|(_, step)| is_wait(step));
++        waits.any(|(rule, step)| {
++            self.noticing.holds(rule, false) && self.noticing.is_noticed(list, step.press, fight.now)
++        })
+     }
+ 
+     fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Next {
+@@ -216,6 +227,9 @@ impl Player {
+                 continue;
+             }
+             let step = &rule.steps[0];
++            if is_wait(step) {
++                continue;
++            }
+             let ring = self.ring_of(model, list, fight, step);
+             let operator = operator_of(model, step);
+             if ring == Ring::Coming {
+@@ -258,9 +272,13 @@ fn steps_to_come(list: &RuleList, to_come: ToCome) -> &[Step] {
+     to_come.rule.map_or(&list.opener, |rule| &list.rules[rule].steps)
+ }
+ 
++fn is_wait(step: &Step) -> bool {
++    matches!(step.input, Input::Wait)
++}
++
+ fn operator_of(model: &Model, step: &Step) -> OperatorId {
+     match &step.input {
+-        Input::Attack | Input::Finisher => model.controlled,
++        Input::Attack | Input::Finisher | Input::Wait => model.controlled,
+         Input::Button(button) => button.operator,
+     }
+ }
+@@ -270,6 +288,7 @@ fn button_now(model: &Model, fight: &Fight, step: &Step, ring: Ring) -> ButtonNo
+     let starts = match &step.input {
+         Input::Attack => attack(model, fight),
+         Input::Finisher => attack(model, fight).filter(|&skill| model.skills[skill.0].finisher),
++        Input::Wait => None,
+         Input::Button(button) => match shown(model, fight, button.operator, button.kind) {
+             Some(skill) if !button.wants(skill) => return ButtonNow::Other,
+             skill => skill.filter(|&skill| ring != Ring::Coming && can_start(model, fight, skill)),
+diff --git a/packages/lean/core/src/rules.rs b/packages/lean/core/src/rules.rs
+index 25e5a343..c9aa4506 100644
+--- a/packages/lean/core/src/rules.rs
++++ b/packages/lean/core/src/rules.rs
+@@ -77,6 +77,8 @@ pub enum Input {
+     Attack,
+     /// The same button, only while it is their finisher.
+     Finisher,
++    /// No press: while the rule holds, nothing is pressed in between.
++    Wait,
+     Button(Button),
+ }
+ 
+diff --git a/packages/lean/src/compiler/rules.ts b/packages/lean/src/compiler/rules.ts
+index 4b3a144e..b737e8c2 100644
+--- a/packages/lean/src/compiler/rules.ts
++++ b/packages/lean/src/compiler/rules.ts
+@@ -32,7 +32,7 @@ const FRAMES_PER_SECOND = 30;
+ const MOST_WAYS = 32;
+ /** What always holds. */
+ const ALWAYS = { fight: { all: [] } };
+-const isAttack = ({ cast }: PolicyStep) => cast === "basic" || cast === "finisher";
++const isAttack = ({ cast }: PolicyStep) => cast === "basic" || cast === "finisher" || cast === "wait";
+ 
+ /** What the player without a profile takes to notice something, whatever it is: so long, up to half of it less or more. */
+ function evenShares(seconds: number): FrameShares {
+@@ -140,7 +140,7 @@ class RuleCompiler {
+     this.gaps.lackIf(cast === "dive", this.where, "a dive press");
+     this.gaps.lackIf(cast === "finisher" && !this.names.finisher, this.where, `a finisher of ${operator}, who has none,`);
+     this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
+-    const input = cast === "basic" ? "attack" : cast === "finisher" ? "finisher" : { button: this.button(step) };
++    const input = cast === "basic" ? "attack" : cast === "finisher" || cast === "wait" ? cast : { button: this.button(step) };
+     return { input, press: this.press(pressName(step)) };
+   }
+ 
+diff --git a/schemas/rules.schema.json b/schemas/rules.schema.json
+index 2b143258..f6687228 100644
+--- a/schemas/rules.schema.json
++++ b/schemas/rules.schema.json
+@@ -43,7 +43,7 @@
+       "additionalProperties": false,
+       "properties": {
+         "operator": { "type": "string" },
+-        "cast": { "enum": ["battle", "combo", "ultimate", "dive", "basic", "finisher"] },
++        "cast": { "enum": ["battle", "combo", "ultimate", "dive", "basic", "finisher", "wait"], "description": "wait, a rule's only step: while the rule holds, the controlled operator doesn't attack in between (docs/design/rules.md \"Not attacking\")." },
+         "shows": { "type": "string", "description": "Only if the button shows this skill (its kit label, e.g. \"Battle skill\", not \"End Stance\"); otherwise the press is skipped." }
+       }
+     },

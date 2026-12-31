@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-31: Round 169: the rules a fixed order's lead comes from](2026-12-31-02-round-169-the-rules-a-fixed-order-s-lead-comes-from.md)
 - [2026-12-31: Round 168: a strict rotation pays for itself, and what Corrosion is worth then](2026-12-31-01-round-168-a-strict-rotation-pays-for-itself-and-what.md)
 - [2026-12-30: Round 167: What Corrosion is worth to Typhoeus, Perlica, Liino and Arcane](2026-12-30-03-round-167-what-corrosion-is-worth-to-typhoeus-perlica-liino.md)
 - [2026-12-30: Round 166: What each step of a hand-built rotation is for](2026-12-30-02-round-166-what-each-step-of-a-hand-built-rotation-is-for.md)
