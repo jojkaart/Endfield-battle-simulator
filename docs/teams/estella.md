@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella.forms; code at fa4781bb with uncommitted changes; seeds 512 from 400001, 32 from 500001, 160 from 31001, 128 from 400001; made of lists=869a98c57e builds=140f1f50b8 player=b00d46bf98 kits=d07b0b0635 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella.forms; code at 990c6be9; seeds 512 from 400001, 32 from 500001, 160 from 31001, 128 from 400001; made of lists=869a98c57e builds=140f1f50b8 player=b00d46bf98 kits=35b1b23b38 core=307f154f21 -->
 # A good team for Estella
 
 **In short** (round 159, 2026-12-28). The question was which three of the owner's operators make a team that is good *and* in which

@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 568ad0b7; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=18d1a29b85 builds=34db0c12f1 player=40b92d04b7 kits=5baedbba74 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 990c6be9; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=18d1a29b85 builds=34db0c12f1 player=40b92d04b7 kits=9f717908e4 core=307f154f21 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 158, 2026-12-28): **play it with Arcane in Wulfgard's place**

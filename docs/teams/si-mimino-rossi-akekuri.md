@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 568ad0b7; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=7b5e34f6ad builds=483d9a5065 player=b4c416fd1a kits=ee1c09cfc9 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 990c6be9; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=7b5e34f6ad builds=483d9a5065 player=b4c416fd1a kits=1916588be4 core=307f154f21 -->
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
 **In short** (round 151, 2026-12-27): new casual lists, and a new one for fast reactions

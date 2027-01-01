@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from lastrite-si-arcane-liino.forms; code at d3a1f606 with uncommitted changes; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=2943ec0e9c builds=712606d6cd player=88c63afd3a kits=aabf17dea2 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from lastrite-si-arcane-liino.forms; code at 990c6be9; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=2943ec0e9c builds=712606d6cd player=88c63afd3a kits=3f217d5b60 core=307f154f21 -->
 # Last Rite, Si, Arcane, Liino
 
 **In short** (2026-12-28): a team built around Last Rite, whom you control. It deals 62,773<!--list casual--> DPS over 300 s to a

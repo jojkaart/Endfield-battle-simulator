@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 568ad0b7; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=01682f763e builds=0b107556b4 player=6205de0bb1 kits=07d9ddb2a7 core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 990c6be9; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=01682f763e builds=0b107556b4 player=6205de0bb1 kits=afc9b506be core=307f154f21 -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
 **In short** (rounds 154 and 156, 2026-12-27): one rule list for everybody,
