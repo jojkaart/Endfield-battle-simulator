@@ -1461,7 +1461,7 @@ complex to verify"):
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). `efsim rules` without `--guided`, and
   `diagnose`, take seconds: no lock; `rules --guided` 1 to 10 minutes of one
-  thread (it walks, round 133), a third of that on four. All searches play on
+  thread (it walks, round 133), under half of that on four. All searches play on
   every thread the machine has: beside other jobs `EFSIM_THREADS=<n>` or
   `with-lock --workers <n>` (rules.md "On all the machine's threads", round 170). Minutes of
   CPU (`gear-loop`, a searches' batch: `--kind single`): `node scripts/with-lock.ts --name <job>

@@ -1257,7 +1257,9 @@ number of threads**, and only the time differs (the same search to the last digi
 It takes as many as the machine has; `EFSIM_THREADS=<n>` says otherwise. A job in a lane that
 shares the machine (`with-lock --kind single` or `short`) gets one, with `--workers <n>` n, and a test one. The batches are in `SearchRuns.each` and `CorePlayer.each`
 (cli ruleruns.ts): a new loop over lists or teams hands them over at once,
-because threads that get one list's few seeds at a time mostly wait. Beside a premerge or another
+because threads that get one list's few seeds at a time mostly wait. A whole `--guided` run without a
+list (Si, Mimino, Rossi, Akekuri: seven searches, the comparison and the ladder) took 5.7 min for
+13.5 min of CPU on four cores, ×2.4; its small steps don't fill the threads. Beside a premerge or another
 long job, say how many: `with-lock --workers 2`, or `EFSIM_THREADS=2`.
 
 **What else was tried for speed.** A changed list parts from the one it was made of after
