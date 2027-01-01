@@ -50,7 +50,8 @@ export default command({
                                           more, for whoever of it is there: a piece can pay beside one operator and
                                           cost beside another
                 [--gear-file <file>]      More loadouts to try (gear's --candidates format)
-                [--duration s] [--assume <id>=<reading>]
+                [--duration s] [--to-stagger] [--assume <id>=<reading>]  As for rules; with --to-stagger gear and list
+                                          together bring the Stagger to where the team hits hardest
                 [--out <rules.json>]      Write the final list (never inside examples/)
                 [--gear-out <scenario.json>]  Write the scenario with the chosen gear (never inside examples/)
 `,
@@ -72,6 +73,7 @@ export default command({
     in: { type: "string", multiple: true, default: [] },
     "gear-file": { type: "string" },
     duration: { type: "string" },
+    "to-stagger": { type: "boolean", default: false },
     assume: { type: "string", multiple: true, default: [] },
     out: { type: "string" },
     "gear-out": { type: "string" },
@@ -96,7 +98,7 @@ export default command({
       if (!pair) throw new Error(`--in ${arg}: <scenario.json>:<rules.json>`);
       return teamCases([pair], (one) => underAssume(readScenario(one), assume), values.also !== "none") as OtherTeam[];
     });
-    const play = { ...(player ? { player } : {}), ...opt("seconds", seconds) };
+    const play = { ...(player ? { player } : {}), ...opt("seconds", seconds), toStagger: values["to-stagger"] };
     refuseTeams(data(), teams, play);
     const starts = await gearLoopFromStarts(data(), scenario, readRuleList(rulesFile), candidates, {
       ...play,

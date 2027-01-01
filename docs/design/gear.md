@@ -138,6 +138,10 @@ reads that the profile's player watches badly (a corner bar, a timer).
 `--out` writes the final list, `--gear-out` the scenario with the chosen
 gear, both refused inside examples/ (advice, never an example).
 
+**For a fight with one Stagger** (`--to-stagger`, round 171): gear and list are both judged by the DPS up to the first Stagger's end, so a piece that
+fills the bar sooner or later is worth what the line-up of the Stagger and the team's strongest moment gains by it
+([what it finds](rules.md#a-fight-with-one-stagger)).
+
 **Which piece to farm** (gearparts.ts, round 147). The loop ends with a
 whole loadout, and one piece of it may do all it does: beside Kay (casual)
 Arcane's two new pieces gave +2.0% ± 0.3, one of them alone the same, and

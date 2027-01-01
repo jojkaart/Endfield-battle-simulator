@@ -91,7 +91,7 @@ function main(): void {
   print(`${basename(scenarioFile, ".scenario.json")}, ${values.player ?? "tight"}: ${all.length} lists by worth, 0.4% a point; ${CHOICE_SEEDS} seeds from ${CHOICE_FIRST}, in % against today's`);
   for (const { names, complexity, choice } of all) print(`${String(Math.round(mean(choice))).padStart(8)}  complexity ${String(complexity).padStart(3)} ${shown(pairedGain(base.choice, choice)).padStart(15)}  ${names.join(", ")}`);
 
-  const failing = (list: ResolvedRuleList) => [undefined, player].map((one) => exampleChecks(data, ...fights, list, one).filter((cuts) => cuts.length > 0).length);
+  const failing = (list: ResolvedRuleList) => [undefined, player].map((one) => exampleChecks(data, ...fights, list, { player: one }).filter((cuts) => cuts.length > 0).length);
   const sound = all.filter(({ list }) => failing(list).every((fails) => fails === 0));
   const finalists = [...new Set([base, ...best(0.004, sound).slice(0, 3), ...best(0.002, sound).slice(0, 2), ...best(0, sound).slice(0, 2)])];
   const others = [

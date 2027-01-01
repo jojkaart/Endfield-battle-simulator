@@ -4,7 +4,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { FPS, rolloutCues, type KitTrigger, type PlayerProfile, type PolicyCue, type PolicyStep } from "@efsim/engine";
-import { LeanCore, RuleFight, builtCore, compileFight, compileRules, decisionsOf, energyAtStart, type FightRecord, type Moment, type Tries } from "@efsim/lean";
+import { LeanCore, RuleFight, builtCore, compileFight, compileRules, decisionsOf, energyAtStart, type FightRecord, type Tries } from "@efsim/lean";
 import { fightOf } from "../scripts/lean-kits.ts";
 import { readFight } from "../scripts/lean-fights.ts";
 import { CASUAL, IDS, STEADY, UNIT, listOf, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
@@ -23,14 +23,19 @@ const attack: PolicyStep = { operator: IDS.a, cast: "basic" };
 /** One who takes 30 frames over a gauge whatever else there is to see: longer than a strike lasts. */
 const SLOW: PlayerProfile = { ...STEADY, delays: { ...STEADY.delays, icon: STEADY.delays.gauge } };
 
+interface Told {
+  readonly cues: readonly boolean[];
+  readonly damages: readonly (readonly number[] | null)[];
+}
+
 /** What a list's fight has dealt after each try, in hits of 100% ATK. */
-function tried(kits: Parameters<typeof fightOf>[0], rules: Rules, asked: Pick<Tries, "moments" | "horizons">, cues: readonly PolicyCue[] = [], player = SLOW): Moment[] {
+function tried(kits: Parameters<typeof fightOf>[0], rules: Rules, asked: Pick<Tries, "moments" | "horizons">, cues: readonly PolicyCue[] = [], player = SLOW): Told[] {
   const { data, scenario } = fightOf(kits, { durationFrames: 200 });
   const { model, names } = compileFight(data, scenario);
   const list = compileRules(names, listOf(rules), player);
   const looked = compileRules(names, { opener: [], rules: cues.map((when) => ({ when, do: attack })) }, null);
   const told = new LeanCore(model, "checked").branch({ seed: 1, energy: energyAtStart(names, scenario), list, cues: looked, ...asked });
-  return told.map(({ cues: held, damages }) => ({ cues: held, damages: damages.map((damage) => damage?.map((x) => Number((x / UNIT).toFixed(4))) ?? null) }));
+  return told.map(({ cues: held, damages }) => ({ cues: held, damages: damages.map((damage) => damage?.map(([x]) => Number((x / UNIT).toFixed(4))) ?? null) }));
 }
 const damagesOf = (...asked: Parameters<typeof tried>) => tried(...asked).map(({ damages }) => damages);
 
@@ -123,7 +128,12 @@ describe("another decision", () => {
     const asked = (moments: Tries["moments"], horizons: readonly number[]) => () => damagesOf(kits, { rules: [{ when: always, do: mine }] }, { moments, horizons });
     expect(asked([[60, []], [50, []]], [10])).toThrow("the moments aren't in their order");
     expect(asked([[50, []]], [20, 10])).toThrow("the horizons aren't in their order");
-    expect(asked([[50, []]], [10, 151])).toThrow("a horizon is past the fight's end");
+  });
+
+  it("is told no later than the fight's end", () => {
+    const rules: Rules = { rules: [{ when: always, do: mine }] };
+    const toTheEnd = { moments: [[50, [{ holdBack: [0, 0] }]]], horizons: [150] } satisfies Pick<Tries, "moments" | "horizons">;
+    expect(damagesOf(kits, rules, { ...toTheEnd, horizons: [151, 1000] })).toEqual([[[...damagesOf(kits, rules, toTheEnd).flat(2), ...damagesOf(kits, rules, toTheEnd).flat(2)]]]);
   });
 });
 
@@ -144,7 +154,7 @@ describe.each(["examples/si-mimino-rossi-akekuri", "examples/typhoeus-arcane-lii
     const moments = Array.from({ length: 25 }, (_, i) => [1 + i * 317, [{ holdBack: [0, 0] }]] as const);
     const told = core.branch({ seed: 3, energy, list: rules, cues, moments, horizons });
     const dealt = (frame: number) => landings.reduce((sum, landing) => (landing.frame <= frame ? sum + landing.damage : sum), 0);
-    expect(told.map(({ damages }) => damages)).toEqual(moments.map(([frame]) => [horizons.map((horizon) => dealt(frame + horizon))]));
+    expect(told.map(({ damages }) => damages)).toEqual(moments.map(([frame]) => [horizons.map((horizon) => [dealt(frame + horizon), frame + horizon])]));
   });
 
   it("is the same alone as beside others", () => {
@@ -158,31 +168,30 @@ describe.each(["examples/si-mimino-rossi-akekuri", "examples/typhoeus-arcane-lii
 });
 
 describe("the moments of a list's fight", () => {
-  const frames = 100 * FPS;
   const to = 55 * FPS;
   const none = null;
 
   it("are those a rule was followed on after the opener, and some between", () => {
     const presses = [[0, 1, [null, 0]], [90, 2, [0, 0]], [95, 1, [0, 1]], [100, 3, none], [280, 2, [1, 0]], [280, 1, [0, 0]], [to + 1, 2, [0, 0]]] as unknown as Parameters<typeof decisionsOf>[0]["presses"];
-    const decisions = decisionsOf({ openerEnd: 60, presses }, frames);
+    const decisions = decisionsOf({ openerEnd: 60, presses }, to);
     expect(decisions.filter(({ rule }) => rule !== null)).toEqual([{ frame: 90, rule: 0, weight: 1 }, { frame: 280, rule: 1, weight: 1 }]);
     expect(decisions.filter(({ rule }) => rule === null).map(({ frame }) => frame)).toEqual([61, 241, 421, 601, 781, 961, 1141, 1321, 1501]);
   });
 
   it("keep a rule followed on the frame the player takes control back on", () => {
     const presses = [[90, null, none], [90, 2, [0, 0]], [91, 1, none], [91, 2, [1, 0]]] as unknown as Parameters<typeof decisionsOf>[0]["presses"];
-    expect(decisionsOf({ openerEnd: 60, presses }, frames).filter(({ rule }) => rule !== null).map(({ frame, rule }) => [frame, rule])).toEqual([[90, 0], [91, 1]]);
+    expect(decisionsOf({ openerEnd: 60, presses }, to).filter(({ rule }) => rule !== null).map(({ frame, rule }) => [frame, rule])).toEqual([[90, 0], [91, 1]]);
   });
 
   it("are at most twelve of a rule, each for its share", () => {
     const presses = Array.from({ length: 30 }, (_, i) => [100 + 10 * i, 2, [0, 0]]) as unknown as Parameters<typeof decisionsOf>[0]["presses"];
-    const kept = decisionsOf({ openerEnd: 60, presses }, frames).filter(({ rule }) => rule !== null);
+    const kept = decisionsOf({ openerEnd: 60, presses }, to).filter(({ rule }) => rule !== null);
     expect(kept.map(({ weight }) => weight)).toEqual(new Array(12).fill(2.5));
     expect(kept.map(({ frame }) => (frame - 100) / 10)).toEqual([2, 4, 7, 9, 12, 14, 17, 19, 22, 24, 27, 29]);
   });
 
   it("are none where the fight never leaves its opener", () => {
-    expect(decisionsOf({ openerEnd: null, presses: [] }, frames)).toEqual([]);
+    expect(decisionsOf({ openerEnd: null, presses: [] }, to)).toEqual([]);
   });
 });
 

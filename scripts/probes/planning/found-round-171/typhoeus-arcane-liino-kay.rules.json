@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Round 171: found by efsim rules --guided and gear-loop with --to-stagger (player tight), for the gear of typhoeus-arcane-liino-kay.scenario.json beside it: docs/design/rules.md \"A fight with one Stagger\". Made for that short fight alone.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"infliction": {"element": "nature"}}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo", "shows": "Combo skill"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Liino", "buff": "vocalist_stance"}}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Liino", "cast": "battle"}},
+    {"when": {"all": [{"since": {"operator": "Kay", "cast": "battle", "atLeast": 15}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Typhoeus", "cast": "battle"}}
+  ]
+}

@@ -20,7 +20,7 @@ import { hardCueLines, playerWords } from "./player.ts";
 import { codeProvenance } from "./provenance.ts";
 import { foundText, writeRuleList, type TableRow } from "./rules.ts";
 import { num } from "./format.ts";
-import { SearchRuns } from "./ruleruns.ts";
+import { SearchRuns, fightWords } from "./ruleruns.ts";
 
 /** The first seed of the loop's final comparisons: past the ascent's (1…), the checks' (1001…) and the guided search's confirmation (2001…). */
 export const FINAL_SEED = 3001;
@@ -87,6 +87,8 @@ export interface GearLoopResult {
   readonly starts: readonly string[];
   readonly player?: PlayerProfile;
   readonly reaction: number;
+  /** What was played, in words. */
+  readonly fight: string;
   readonly runs: number;
   readonly secondsTaken: number;
   readonly code: string;
@@ -194,7 +196,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const worn = apart.length ? objective(JSON.stringify(list) === JSON.stringify(startList) ? a : play(scenario.team, list)) : [];
   const parts = { each: apart.map((part) => ({ ...part, ...paired(worn, objective(play(withPart(scenario.team, part), list))) })), all: apart.length ? paired(worn, objective(b)) : { gain: 0, se: 0 } };
   runs += core.count;
-  return { rounds, stop, startTeam: scenario.team, startList, team, list, gain, alternatives, tieSeeds, parts, starts: starts.map((s) => s.label), ...(o.player ? { player: o.player } : {}), reaction: settings.reaction, runs, secondsTaken: (performance.now() - t0) / 1000, code: codeProvenance() };
+  return { rounds, stop, startTeam: scenario.team, startList, team, list, gain, alternatives, tieSeeds, parts, starts: starts.map((s) => s.label), ...(o.player ? { player: o.player } : {}), reaction: settings.reaction, fight: fightWords(settings), runs, secondsTaken: (performance.now() - t0) / 1000, code: codeProvenance() };
 }
 
 /** Another team, with a list of its own. */
@@ -232,7 +234,7 @@ const pm = (m: { readonly gain: number; readonly se: number }) => mvText(m);
  */
 export function formatGearLoop(data: GameData, r: GearLoopResult, title: string, files?: { readonly scenario: string; readonly rules: string }): string {
   const name = (op: string) => data.operators[op]?.name ?? op;
-  const lines = [title, `${r.code}; ${playerWords(r.player, r.reaction)}; ${r.runs} runs in ${(r.secondsTaken / 60).toFixed(0)} min.`, ""];
+  const lines = [title, `${r.code}; ${r.fight}; ${playerWords(r.player, r.reaction)}; ${r.runs} runs in ${(r.secondsTaken / 60).toFixed(0)} min.`, ""];
   for (const rd of r.rounds) {
     const changes = rd.gear.changes.map((c) => `${name(c.operator)} ${describeGear(data, c.from)} → ${describeGear(data, c.to)} (${pm(c)})`);
     lines.push(`Round ${rd.round}: gear ${changes.length ? changes.join("; ") : "unchanged"}. ${unseenWords(data, rd.gear)}`);
@@ -260,7 +262,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string,
   else lines.push("", tied.length ? `Not one clear best: ${tied.length} loadout${tied.length === 1 ? "" : "s"} tied with the chosen one (within twice the standard error): the chosen gear and ${tied.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} are the set of best gear.` : "One clear best: every runner-up played is worse beyond the noise (or none was close).");
   const parts = partLines(data, r.parts.each, r.parts.all, g.seeds, FINAL_SEED);
   if (parts.length) lines.push("", ...parts);
-  if (parts.length && files) lines.push("", "The same as cases of a .forms file, for a team page or efsim rules --forms:", ...partForms(data, r.parts.each, files.scenario, files.rules).map((line) => `  ${line}`));
+  if (parts.length && files) lines.push("", "The same as cases of a .forms file, for a team page or efsim rules --forms (which play the 300 s fight where nobody says otherwise):", ...partForms(data, r.parts.each, files.scenario, files.rules).map((line) => `  ${line}`));
   const lastGear = r.rounds[r.rounds.length - 1]?.gear;
   if (lastGear) lines.push("", "The last round's shortlists:", ...formatShortlists(data, lastGear));
   const diff = ruleListDiff(data, r.startList, r.list);
@@ -274,6 +276,6 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string,
 
 /** Writes the final list in the examples' form (never over an example: the caller checks the path). */
 export function writeLoopList(data: GameData, r: GearLoopResult, out: string, from: string): void {
-  const how = `Found by efsim gear-loop from ${from} (${r.player ? `player ${r.player.name}` : "player tight"}; ${r.rounds.length} round${r.rounds.length === 1 ? "" : "s"}, ${r.stop}; with the gear the loop chose: ${r.team.map((b) => `${data.operators[b.operator]?.name ?? b.operator} ${describeGear(data, b.gear.map((g) => g.id))}`).join("; ")}): ${mvText(r.gain)} over the start on ${r.gain.seeds} seeds from ${FINAL_SEED}.`;
+  const how = `Found by efsim gear-loop from ${from} (${r.fight}; ${r.player ? `player ${r.player.name}` : "player tight"}; ${r.rounds.length} round${r.rounds.length === 1 ? "" : "s"}, ${r.stop}; with the gear the loop chose: ${r.team.map((b) => `${data.operators[b.operator]?.name ?? b.operator} ${describeGear(data, b.gear.map((g) => g.id))}`).join("; ")}): ${mvText(r.gain)} over the start on ${r.gain.seeds} seeds from ${FINAL_SEED}.`;
   writeRuleList(data, out, r.list, foundText(r.startList.description, how));
 }

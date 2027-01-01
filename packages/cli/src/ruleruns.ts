@@ -6,6 +6,7 @@ import {
   distributionCritMode,
   replayStates,
   rulesFight,
+  spStart,
   type CutUltimate,
   type GameData,
   type PlayerProfile,
@@ -45,15 +46,15 @@ type Told = Pick<Asked, "record" | "diagnose" | "contribution">;
 /** How many fights are played before the first is looked at; fewer where each tells of every landing, up to 1 MB: they all wait in memory. */
 const atOnce = ({ record, diagnose, contribution }: Told): number => (record || diagnose || contribution ? 16 : 256);
 
-/** In order, what is played at once; of no more compiled fights than a CorePlayer keeps. A list with more seeds than that is alone. */
-function batches<T extends Told & Pick<Asked, "seeds">>(asked: readonly T[], fightOf: (one: T) => string): T[][] {
+/** In order, what is played at once, of `most` teams at most. A list with more seeds than that is alone. */
+function batches<T extends Told & Pick<Asked, "seeds">>(asked: readonly T[], most: number, fightOf: (one: T) => string): T[][] {
   const all: T[][] = [];
   let left = 0;
   let fights = new Set<string>();
   for (const one of asked) {
     const share = one.seeds / atOnce(one);
     const fight = fightOf(one);
-    if (all.length === 0 || share > left || (fights.size === MOST_FIGHTS && !fights.has(fight))) {
+    if (all.length === 0 || share > left || (fights.size === most && !fights.has(fight))) {
       all.push([]);
       left = 1;
       fights = new Set();
@@ -70,11 +71,26 @@ function fightKey({ startEnergy: _start, ...scenario }: TimelineScenario): strin
   return JSON.stringify(scenario);
 }
 
-/** A list's fights, as its compiled fight is asked for them. */
-function playsOf(fight: RuleFight, { scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, contribution = false }: Asked): { readonly list: PlayedList; readonly start: TimelineScenario; readonly seed: number; readonly also: AlsoTold }[] {
-  const played = fight.list(list, player ?? null, reactionSeconds);
-  return Array.from({ length: seeds }, (_, i) => ({ list: played, start: scenario, seed: firstSeed + i, also: { record, diagnose, contribution } }));
+/** One fight of a list, as its compiled fight is asked for it. */
+interface Play {
+  readonly fight: RuleFight;
+  readonly list: PlayedList;
+  readonly start: TimelineScenario;
+  readonly seed: number;
+  readonly also: AlsoTold;
 }
+
+/**
+ * The SP a fight up to the first Stagger begins with, more or less than the ordinary 200, seed after seed. It is over after
+ * one line-up of skills and Stagger, and a list judged on one start is tuned to that start's frames (docs/design/rules.md "A
+ * fight with one Stagger").
+ */
+export const STAGGER_STARTS = [0, -20, 20] as const;
+
+/** Which of them a seed's is. */
+export const startOf = (seed: number): number => seed % STAGGER_STARTS.length;
+
+const withMoreSp = (scenario: TimelineScenario, sp: number): TimelineScenario => (sp === 0 ? scenario : { ...scenario, stageSp: { ...scenario.stageSp, start: Math.max(0, spStart({ scenario }) + sp) } });
 
 /** A list that will be played on a scenario. */
 export interface Planned {
@@ -124,9 +140,19 @@ function placeOf(data: GameData, { where }: Gap): readonly string[] {
 
 export type Fight = Omit<TimelineScenario, "rotation">;
 
+export const RULES_SECONDS = 300;
+/** How long a fight by rules lasts where nobody says: one that ends with the first Stagger has its end some 50 to 70 s in, or never. */
+export const usualSeconds = (toStagger = false): number => (toStagger ? 120 : RULES_SECONDS);
+
+/** A fight and its length in words. */
+export const fightWords = ({ seconds, toStagger }: Pick<SearchSettings, "seconds" | "toStagger">): string =>
+  toStagger ? `fight up to the end of the first Stagger (${seconds} s without one; begun with 20 SP less, 20 more and as many as usual in turn)` : `${seconds} s fight`;
+
 /** How a search plays every one of its lists. */
 export interface SearchSettings {
   readonly seconds: number;
+  /** A fight is over with the enemy's first Stagger, where that is sooner (docs/design/rules.md "A fight with one Stagger"). */
+  readonly toStagger?: boolean | undefined;
   readonly reaction: number;
   /** Instead of the one, several in turn, seed after seed: a list judged at one alone can be tuned to its rhythm. */
   readonly reactions?: readonly number[] | undefined;
@@ -151,7 +177,7 @@ export class SearchRuns {
 
   constructor(data: GameData, settings: SearchSettings) {
     this.data = data;
-    this.core = new CorePlayer(data);
+    this.core = new CorePlayer(data, settings);
     this.settings = settings;
   }
 
@@ -168,12 +194,14 @@ export class SearchRuns {
   /** Seeds first, first + 1, … */
   play(scenario: Fight, list: ResolvedRuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "diagnose" | "checked"> = {}): ListRun[] {
     this.count += seeds;
-    return this.askedFor({ scenario, list, seeds, first, ...also }).flatMap((one) => this.core.runs(one));
+    const asked = this.askedFor({ scenario, list, seeds, first, ...also });
+    if (asked.length > 1) this.core.ahead(asked);
+    return asked.flatMap((one) => this.core.runs(one));
   }
 
   /** What `play` says of each, on all the machine's threads: many lists' few seeds at once take a fraction of the time. */
   each(wanted: readonly Wanted[]): ListRun[][] {
-    return batches(wanted, ({ scenario }) => fightKey(this.fightFrom(scenario))).flatMap((batch) => {
+    return batches(wanted, this.core.teamsKept, ({ scenario }) => fightKey(this.fightFrom(scenario))).flatMap((batch) => {
       const asked = batch.flatMap((one) => this.askedFor(one));
       if (asked.length > 1) this.core.ahead(asked);
       return batch.map(({ scenario, list, seeds, first, ...also }) => this.play(scenario, list, seeds, first, also));
@@ -200,11 +228,11 @@ export class SearchRuns {
 
   /** By seed, what other decisions along the list's fight would have brought, and which of these cues held there. */
   rollouts(scenario: Fight, list: ResolvedRuleList, cues: readonly PolicyCue[], seeds: number, first: number): Tried[][] {
-    const fight = this.core.fightOf(this.fightFrom(scenario));
     this.count += seeds;
-    const at = (reaction: number) => fight.rollouts(list, scenario, this.settings.player ?? null, reaction, cues);
     const all = Array.from({ length: seeds }, (_, i) => first + i);
-    return this.settings.reactions === undefined ? at(this.settings.reaction).samples(all) : all.flatMap((seed) => at(this.reactionAt(seed)).samples([seed]));
+    const { player = null, reactions, toStagger } = this.settings;
+    const samples = (of: readonly [number, ...number[]]) => this.core.fightOn(this.fightFrom(scenario), of[0]).rollouts(list, scenario, player, this.reactionAt(of[0]), cues).samples(of);
+    return reactions === undefined && !toStagger ? samples(all as [number, ...number[]]) : all.flatMap((seed) => samples([seed]));
   }
 
   private fightFrom(scenario: Fight): TimelineScenario {
@@ -212,8 +240,6 @@ export class SearchRuns {
   }
 }
 
-/** The example checks' fights: the lists' own length, since a cut can come late (round 72). */
-export const EXAMPLE_CHECK_SECONDS = 300;
 /** On the given start with seeds 1 and 2, on the second one with seed 3. */
 export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed: number }[] = [
   { start: 0, seed: 1 },
@@ -221,11 +247,19 @@ export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed
   { start: 1, seed: 3 },
 ];
 
-/** The checks every example list passes (docs/design/rules.md "Checks on a run"): each run's cuts. Without a `second` start its run plays the given one; without a player's profile the player who has none does. */
-export function exampleChecks(data: GameData, given: Fight, second: Fight | undefined, list: ResolvedRuleList, player?: PlayerProfile): (readonly CutUltimate[])[] {
-  const runs = new SearchRuns(data, { seconds: EXAMPLE_CHECK_SECONDS, reaction: POLICY_REACTION_SECONDS, player });
+/**
+ * The checks every example list passes (docs/design/rules.md "Checks on a run"): each run's cuts. Without a `second` start
+ * its run plays the given one; without a player's profile the player who has none does. The fights have the lists' own
+ * length, since a cut can come late (round 72), and only those up to the first Stagger are the search's own (`fight`).
+ */
+export function exampleChecks(data: GameData, given: Fight, second: Fight | undefined, list: ResolvedRuleList, { player, fight }: { readonly player?: PlayerProfile | undefined; readonly fight?: Pick<SearchSettings, "seconds" | "toStagger"> } = {}): (readonly CutUltimate[])[] {
+  const runs = new SearchRuns(data, { ...checksFight(fight), reaction: POLICY_REACTION_SECONDS, player });
   return EXAMPLE_CHECK_RUNS.flatMap(({ start, seed }) => runs.play((start === 1 && second) || given, list, 1, seed, { checked: 1 })).map(cutsOf);
 }
+
+/** The fight the example checks of a search's lists play. */
+export const checksFight = (fight?: Pick<SearchSettings, "seconds" | "toStagger">): Pick<SearchSettings, "seconds" | "toStagger"> =>
+  fight?.toStagger ? { seconds: fight.seconds, toStagger: true } : { seconds: RULES_SECONDS };
 
 /** What a run that was looked through cut short. */
 export function cutsOf({ cuts }: ListRun): readonly CutUltimate[] {
@@ -246,25 +280,58 @@ export function withReportCrits(data: GameData, asked: TimelineScenario): Timeli
 /** Compiled fights kept, some 2 MB each: a gear search has hundreds of teams, and plays one at a time. */
 const MOST_FIGHTS = 50;
 
+/** Each compiled fight's together, on the other threads. */
+function playAhead(plays: readonly Play[]): void {
+  if (threadsToPlayOn() === 1) return;
+  const byFight = new Map<RuleFight, Play[]>();
+  for (const play of plays) byFight.set(play.fight, [...(byFight.get(play.fight) ?? []), play]);
+  for (const [fight, next] of byFight) fight.ahead(next);
+}
+
 /** Plays lists on the core, each team compiled once. */
 export class CorePlayer {
   private readonly data: GameData;
   /** By what a scenario says but for its start: the cases of a table have many alike. The one asked for longest ago comes first. */
   private readonly fights = new Map<string, RuleFight>();
+  readonly toStagger: boolean;
 
-  constructor(data: GameData) {
+  /** `toStagger`: of all its fights (SearchSettings.toStagger). */
+  constructor(data: GameData, { toStagger = false }: Pick<SearchSettings, "toStagger"> = {}) {
     this.data = data;
+    this.toStagger = toStagger;
   }
 
   fightOf(asked: TimelineScenario): RuleFight {
     const { startEnergy: _start, ...scenario } = asked;
     const key = fightKey(asked);
-    const fight = this.fights.get(key) ?? new RuleFight(this.data, withReportCrits(this.data, scenario));
+    const fight = this.fights.get(key) ?? new RuleFight(this.data, withReportCrits(this.data, scenario), { toStagger: this.toStagger });
     this.fights.delete(key);
     this.fights.set(key, fight);
     const [oldest] = this.fights.keys();
     if (this.fights.size > MOST_FIGHTS) this.fights.delete(oldest as string);
     return fight;
+  }
+
+  /** The fight a seed is played in. */
+  fightOn(asked: TimelineScenario, seed: number): RuleFight {
+    return this.fightOf(this.toStagger ? withMoreSp(asked, STAGGER_STARTS[startOf(seed)] as number) : asked);
+  }
+
+  /** So many teams' fights are kept. */
+  get teamsKept(): number {
+    return this.toStagger ? Math.floor(MOST_FIGHTS / STAGGER_STARTS.length) : MOST_FIGHTS;
+  }
+
+  /** A list's fights. */
+  private playsOf({ scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, contribution = false }: Asked): Play[] {
+    const lists = new Map<RuleFight, PlayedList>();
+    return Array.from({ length: seeds }, (_, i): Play => {
+      const seed = firstSeed + i;
+      const fight = this.fightOn(scenario, seed);
+      const played = lists.get(fight) ?? fight.list(list, player ?? null, reactionSeconds);
+      lists.set(fight, played);
+      return { fight, list: played, start: scenario, seed, also: { record, diagnose, contribution } };
+    });
   }
 
   /** What the core can't play of a list there. */
@@ -303,19 +370,18 @@ export class CorePlayer {
   }
 
   runs({ checked = 0, ...asked }: Asked): ListRun[] {
-    const fight = this.fightOf(asked.scenario);
-    const plays = playsOf(fight, asked);
+    const plays = this.playsOf(asked);
     const most = atOnce(asked);
-    return plays.map((play, i): ListRun => {
-      if (i % most === 0 && threadsToPlayOn() > 1) fight.ahead(plays.slice(i, i + most));
-      const run = fight.play(play.list, play.start, play.seed, play.also);
+    return plays.map(({ fight, list, start, seed, also }, i): ListRun => {
+      if (i % most === 0) playAhead(plays.slice(i, i + most));
+      const run = fight.play(list, start, seed, also);
       return i < checked ? { ...run, cuts: fight.cutsOwnUltimate(run) } : run;
     });
   }
 
   /** What `runs` says of each, on all the machine's threads. */
   each(asked: readonly Asked[]): ListRun[][] {
-    return batches(asked, ({ scenario }) => fightKey(scenario)).flatMap((batch) => {
+    return batches(asked, this.teamsKept, ({ scenario }) => fightKey(scenario)).flatMap((batch) => {
       if (batch.length > 1) this.ahead(batch);
       return batch.map((one) => this.runs(one));
     });
@@ -323,13 +389,7 @@ export class CorePlayer {
 
   /** Plays what `runs` will be asked for next on the machine's other threads (packages/lean pool.ts); where a search has but one it does nothing. */
   ahead(asked: readonly Asked[]): void {
-    if (threadsToPlayOn() === 1) return;
-    const plays = new Map<RuleFight, ReturnType<typeof playsOf>>();
-    for (const one of asked) {
-      const fight = this.fightOf(one.scenario);
-      plays.set(fight, [...(plays.get(fight) ?? []), ...playsOf(fight, one)]);
-    }
-    for (const [fight, next] of plays) fight.ahead(next);
+    if (threadsToPlayOn() > 1) playAhead(asked.flatMap((one) => this.playsOf(one)));
   }
 
   rotationDamage(asked: TimelineScenario): number {

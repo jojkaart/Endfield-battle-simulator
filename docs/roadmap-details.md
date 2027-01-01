@@ -226,8 +226,9 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   (round 169), but no better than they do on the example teams in equal time (round 170): a list written from a plan's purposes is what
   made the difference. Open: a search that begins from such a list for any team. Lists scored on one Stagger bar and one reaction time were
   8 to 10% better there and worse everywhere else, so score over several.
-- A fight of 65 s with one Stagger, as datafield.cc plays it, as a goal of `efsim rules`: in 300 s [holding for the
-  Stagger](design/rules.md#concentrating-the-damage-in-the-stagger-round-170) brings nothing, there it might.
+- [A fight with one Stagger](design/rules.md#a-fight-with-one-stagger) (`--to-stagger`, round 171): open are other windows in which a
+  boss takes more (a stage's or a skill's own; the search knows the Stagger alone), weapons tuned along with the gear, and the same
+  question put to datafield.cc's builds under its conditions.
 - The search behind that number for any team: `scripts/probes/datafield/cycle.ts` changes a whole rotation step by step and only asks
   that it [pays for itself](design/search.md), but knows these four operators and the site's fight alone; `efsim search --loop` takes
   any team, but wants an exact repeat from one ultimate's cast to its next. Its `closingScore` also marks down a round that ends with

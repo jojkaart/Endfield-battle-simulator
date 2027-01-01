@@ -100,7 +100,7 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
     main = scenario.team.map((b) => b.operator).reduce((a, b) => (dealt(b) > dealt(a) ? b : a));
     const all = waitingLists(data, scenario, list, main);
     // The list search keeps no edit that fails the example checks more often than the list it is given: nor may that one.
-    const failing = (l: ResolvedRuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0).length;
+    const failing = (l: ResolvedRuleList) => exampleChecks(data, scenario, o.also?.scenario, l, { fight: settings }).filter((cuts) => cuts.length > 0).length;
     const given = all.lists.length ? failing(list) : 0;
     const sound = all.lists.filter((l) => failing(l.list) <= given);
     made = { ...all, lists: sound, left: [...all.left, ...all.lists.filter((l) => !sound.includes(l)).map((l) => `${l.text}: it cuts an operator's own ultimate short more often than the given list`)] };

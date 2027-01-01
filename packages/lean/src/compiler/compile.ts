@@ -75,9 +75,10 @@ export interface CompiledFight {
 /**
  * `watched`: a fight somebody saw, to be played by what they saw (core.ts Watched). Then teammates attack only when they
  * were seen to, a kit can ask for the enemy's HP and for what was picked up, and a stage's rules on the damage, which the
- * core doesn't play, are whoever's reads the landings.
+ * core doesn't play, are whoever's reads the landings. `toStagger`: one played by rules is over with the enemy's first
+ * Stagger, where that is sooner than the scenario's end.
  */
-export function compileFight(data: GameData, scenario: TimelineScenario, { watched = false }: { readonly watched?: boolean } = {}): CompiledFight {
+export function compileFight(data: GameData, scenario: TimelineScenario, { watched = false, toStagger = false }: { readonly watched?: boolean; readonly toStagger?: boolean } = {}): CompiledFight {
   const ctx = createContext(data, { ...scenario, rotation: [] });
   const gaps = new Gaps();
   checkFight(ctx, gaps, watched);
@@ -95,6 +96,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario, { watch
   const enemy = enemyRules(team, skills);
   const model = {
     fightFrames: scenario.durationFrames,
+    endsWithStagger: toStagger,
     controlled: team.controlled,
     chainPause: teammatePauseFrames(ctx),
     operators,

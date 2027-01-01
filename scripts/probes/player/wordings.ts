@@ -20,8 +20,8 @@ import { loadGameData } from "@efsim/data";
 import { POLICY_REACTION_SECONDS, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyStep, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
-import { RULES_SECONDS, readRuleList } from "../../../packages/cli/src/rules.ts";
-import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
+import { readRuleList } from "../../../packages/cli/src/rules.ts";
+import { RULES_SECONDS, SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
 import { printHelp } from "../../usage.ts";
 
 type Rule = RuleList["rules"][number];

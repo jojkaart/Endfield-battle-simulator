@@ -30,7 +30,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
-import { SearchRuns } from "./ruleruns.ts";
+import { SearchRuns, fightWords, usualSeconds } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, gainText, underAssume } from "./assume.ts";
 import { playerWords } from "./player.ts";
@@ -119,6 +119,7 @@ export function wearing(scenario: Omit<TimelineScenario, "rotation">, operator: 
 
 export interface PlaySettings {
   readonly seconds: number;
+  readonly toStagger?: boolean;
   readonly reaction: number;
   /** Instead of the one, several in turn, seed after seed: a list judged at one alone can be tuned to its rhythm. */
   readonly reactions?: readonly number[];
@@ -173,8 +174,10 @@ export interface Diagnosed {
  * option is a field here and a key of PLAY_OPTION_KEYS, nothing else.
  */
 export interface PlayOptions {
-  /** The fight's length (default DIAGNOSE_SECONDS). */
+  /** The fight's length (default ruleruns.ts usualSeconds). */
   readonly seconds?: number;
+  /** A fight is over with the first Stagger, `seconds` long where there is none. */
+  readonly toStagger?: boolean;
   /** The one uniform press delay (default the rule driver's POLICY_REACTION_SECONDS; `tight` only). */
   readonly reaction?: number;
   /** Several of them in turn (PlaySettings.reactions). */
@@ -184,7 +187,7 @@ export interface PlayOptions {
 }
 
 /** Every key of PlayOptions: playOptionsOf copies these (a key left out here fails the typecheck below). */
-export const PLAY_OPTION_KEYS = ["seconds", "reaction", "reactions", "player"] as const;
+export const PLAY_OPTION_KEYS = ["seconds", "toStagger", "reaction", "reactions", "player"] as const;
 const PLAY_OPTION_KEYS_COMPLETE: Exclude<keyof PlayOptions, (typeof PLAY_OPTION_KEYS)[number]> extends never ? true : false = true;
 void PLAY_OPTION_KEYS_COMPLETE;
 
@@ -209,13 +212,11 @@ export interface DiagnoseOptions extends PlayOptions {
   readonly progress?: (line: string) => void;
 }
 
-export const DIAGNOSE_SECONDS = 300;
-
 /** The play settings for a scenario; `o` is always `playOptionsOf(…)` (tests/play-options.test.ts). */
 export function playSettings(data: GameData, scenario: Omit<TimelineScenario, "rotation">, o: PlayOptions): { settings: PlaySettings; critNote?: string } {
   const triggers = distributionCritMode(data, scenario) === "distribution" ? critTriggers(data, scenario) : [];
   return {
-    settings: { seconds: o.seconds ?? DIAGNOSE_SECONDS, reaction: o.reaction ?? POLICY_REACTION_SECONDS, ...(o.reactions && { reactions: o.reactions }), ...(o.player ? { player: o.player } : {}) },
+    settings: { seconds: o.seconds ?? usualSeconds(o.toStagger), ...(o.toStagger && { toStagger: true }), reaction: o.reaction ?? POLICY_REACTION_SECONDS, ...(o.reactions && { reactions: o.reactions }), ...(o.player ? { player: o.player } : {}) },
     ...(triggers.length ? { critNote: `crit-triggered effects in the team (${triggers.join(", ")}): the crits they read are rolled (seeded with the delays' seed), so the crit spread mixes into the delays' and differences are less common` } : {}),
   };
 }
@@ -382,7 +383,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
   const s = d.distribution;
   const lines = [
     title,
-    `${d.code}; ${d.settings.seconds} s fight, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.critNote ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} fights on the lean core in ${d.secondsTaken.toFixed(0)} s.`,
+    `${d.code}; ${fightWords(d.settings)}, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.critNote ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} fights on the lean core in ${d.secondsTaken.toFixed(0)} s.`,
     ...(d.critNote ? [`Note: ${d.critNote}.`] : []),
     "",
     `DPS: ${n0(s.mean)} (sd ${n0(s.sd)}: reaction delays ${n0(s.sdDelays)}, crits ${n0(s.sdCrits)}; 5–95% ${n0(s.p5)}–${n0(s.p95)})`,

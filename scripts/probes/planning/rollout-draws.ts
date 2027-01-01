@@ -19,7 +19,7 @@ import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
 import { RuleFight, sampledShare } from "@efsim/lean";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
-import { FIGHTS, FIRST_SEED, MOST_EDITS } from "../../../packages/cli/src/rolloutedits.ts";
+import { FIRST_SEED, MOST_EDITS, fightsOf } from "../../../packages/cli/src/rolloutedits.ts";
 import { printHelp } from "../../usage.ts";
 
 const JUDGED_ON = 8;
@@ -57,7 +57,7 @@ class Case {
   edits(draw: number): { readonly rollouts: number; readonly edits: readonly { readonly list: RuleList; readonly text: string }[] } {
     const samples = this.starts.flatMap(({ scenario, fight }, s) => {
       const rollouts = fight.rollouts(this.list, scenario, this.player ?? null, POLICY_REACTION_SECONDS, this.cues);
-      const seeds = Array.from({ length: FIGHTS }, (_, i) => FIRST_SEED + draw * FIGHTS + i);
+      const seeds = Array.from({ length: fightsOf({}) }, (_, i) => FIRST_SEED + draw * fightsOf({}) + i);
       return rollouts.samples(seeds).flatMap((tried, i) => tried.map((sample): DeviationSample => ({ ...sample, fight: `${s}:${seeds[i]}` })));
     });
     const { durationFrames } = (this.starts[0] as Start).scenario;

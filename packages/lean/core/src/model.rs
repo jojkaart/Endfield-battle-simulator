@@ -23,6 +23,8 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Model {
     pub fight_frames: Frame,
+    /// The fight is over with the enemy's first Stagger, where that is sooner.
+    pub ends_with_stagger: bool,
     /// Whom the player controls at the start.
     pub controlled: OperatorId,
     /// Frames between two chains of a teammate's own attacks.

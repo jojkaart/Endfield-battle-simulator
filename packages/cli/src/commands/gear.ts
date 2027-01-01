@@ -78,6 +78,7 @@ export default command({
                                           diagnosis before and after (efsim diagnose)
                 [--seeds k] [--duration s] [--reaction s] [--marginal-seeds k]  With --rules (default 6 seeds,
                                           300 s, 0.3 s, 4)
+                [--to-stagger]            With --rules: as for rules
                 [--generated n] [--sets n]  With --rules: swaps per operator per pass (default 4), set builds kept after
                                           screening (default 2)
                 [--also <scenario.json> | none]  With --rules: a change is taken only if it isn't worse on this start (by
@@ -100,6 +101,7 @@ export default command({
     rules: { type: "string" },
     seeds: { type: "string" },
     duration: { type: "string" },
+    "to-stagger": { type: "boolean", default: false },
     reaction: { type: "string" },
     "marginal-seeds": { type: "string" },
     generated: { type: "string" },
@@ -120,6 +122,7 @@ export default command({
     const keep = keptOperators(data(), values.keep, scenario.team.map((b) => b.operator));
     if (values.also !== undefined && !values.rules) throw new Error("--also goes with --rules");
     if (values.player !== undefined && !values.rules) throw new Error("--player goes with --rules");
+    if (values["to-stagger"] && !values.rules) throw new Error("--to-stagger goes with --rules");
     const player = readPlayer(values.player);
     const also = values.rules ? alsoScenario(values.also, args[0] as string) : undefined;
     const minCount = whole(values["min-count"], "min-count", 1);
@@ -140,6 +143,7 @@ export default command({
         assumptions: values.assumptions,
         ...(player ? { player } : {}),
         ...opt("seconds", seconds),
+        toStagger: values["to-stagger"],
         ...opt("reaction", reaction),
         ...opt("seeds", whole(values.seeds, "seeds", 2)),
         ...opt("marginalSeeds", whole(values["marginal-seeds"], "marginal-seeds", 0)),

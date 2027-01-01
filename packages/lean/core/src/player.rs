@@ -107,6 +107,9 @@ impl Player {
     /// Plays on, up to and with a frame.
     pub fn play_to(&mut self, model: &Model, list: &RuleList, fight: &mut Fight, last: Frame) {
         for frame in self.next..=last {
+            if model.ends_with_stagger && fight.stagger.is_over(frame) {
+                break;
+            }
             if frame < self.settled {
                 pass_time(model, fight, frame);
                 debug_assert!(!self.noticing.sees_news(model, list, fight), "a cue changed before {}", self.settled);

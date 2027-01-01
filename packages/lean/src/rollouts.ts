@@ -17,8 +17,11 @@ const MOST_OF_A_RULE = 12;
 /** How long a press counts as just made: what a rule's sequence can go on from. */
 const RECENT = 5 * FPS;
 
-/** The share of a fight's frames whose decisions are tried: the last ones have no time left to show what they bring. */
-export const sampledShare = (frames: number): number => 1 - (HORIZONS.at(-1) as number) / frames;
+/**
+ * The share of a fight's frames whose decisions are tried: the last ones have no time left to show what they bring. In
+ * one that ends with the Stagger all are, each branch played to its own end.
+ */
+export const sampledShare = (frames: number, toStagger = false): number => (toStagger ? 1 : 1 - (HORIZONS.at(-1) as number) / frames);
 
 /** A frame of the list's own fight. */
 export interface Decision {
@@ -40,6 +43,7 @@ interface Instead {
 
 /** A fight of the list and what to try along it. */
 interface OwnFight {
+  readonly end: number;
   readonly statistics: Statistics;
   readonly run: Run;
   readonly decisions: readonly Decision[];
@@ -55,6 +59,8 @@ export class Rollouts {
   private readonly stepOf: ReadonlyMap<number, PolicyStep>;
   private readonly core: LeanCore;
   private readonly frames: number;
+  /** Whether the fights end with the first Stagger: then a decision can bring that forward, and what counts is the DPS up to it. */
+  private readonly toStagger: boolean;
   private readonly energy: readonly number[];
   private readonly list: RuleList;
   private readonly rules: object;
@@ -63,7 +69,7 @@ export class Rollouts {
   /** A rule for each cue, whose needs are looked at and which nobody follows. */
   private readonly cues: object;
 
-  constructor(core: LeanCore, { names, ctx }: CompiledFight, list: RuleList, start: Start, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]) {
+  constructor(core: LeanCore, { names, ctx }: CompiledFight, list: RuleList, start: Start, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[], toStagger = false) {
     const buttons = names.operators.flatMap((operator) => (["battle", "combo", "ultimate"] as const).map((cast) => ({ operator, cast, skills: buttonSkills(ctx, operator, cast) })));
     const labelOf = (skill: { readonly label?: string; readonly skillId: string }) => skill.label ?? skill.skillId;
     const shown = buttons.flatMap(({ operator, cast, skills }) => {
@@ -75,6 +81,7 @@ export class Rollouts {
     this.stepOf = new Map(shown.flatMap(({ step, ids }) => ids.map((id) => [placeOf(step.operator, id), step] as const)));
     this.core = core;
     this.frames = ctx.scenario.durationFrames;
+    this.toStagger = toStagger;
     this.energy = energyAtStart(names, start);
     this.list = list;
     const played = (rules: RuleList["rules"]) => compileRules(names, { ...list, rules }, player, reactionSeconds);
@@ -91,27 +98,27 @@ export class Rollouts {
     const own = [{ rules: this.rules }, { energy, record: true }] as const;
     this.core.ahead(seeds.map((seed) => toPlay([seed], ...own)));
     const fights = seeds.map((seed): OwnFight => {
-      const { statistics, run } = this.core.playOne(seed, ...own);
-      const decisions = decisionsOf(run as Run, this.frames);
+      const { end, statistics, run } = this.core.playOne(seed, ...own);
+      const decisions = decisionsOf(run as Run, this.toStagger ? end : this.frames - (HORIZONS.at(-1) as number));
       const insteads = decisions.map(({ rule }) => this.insteadOf(rule));
       const moments = decisions.map(({ frame }, i) => [frame, (insteads[i] as Instead[]).map(({ other }) => other)] as const);
-      const tries: Tries = { seed, energy, list: this.longer, cues: this.cues, moments, horizons: HORIZONS };
-      return { statistics, run: run as Run, decisions, insteads, tries };
+      const tries: Tries = { seed, energy, list: this.longer, cues: this.cues, moments, horizons: this.toStagger ? [this.frames] : HORIZONS };
+      return { end, statistics, run: run as Run, decisions, insteads, tries };
     });
     this.core.ahead(fights.map(({ tries }) => toBranch(tries)));
     return fights.map((fight) => this.comparedWith(fight, this.core.branch(fight.tries)));
   }
 
   /** What each other decision brought more than the list's own. */
-  private comparedWith({ statistics, run: { presses }, decisions, insteads }: Omit<OwnFight, "tries">, told: readonly Moment[]): Tried[] {
-    const { landings } = statistics.record as FightRecord;
+  private comparedWith(own: Omit<OwnFight, "tries">, told: readonly Moment[]): Tried[] {
+    const { run: { presses }, decisions, insteads } = own;
     return decisions.flatMap(({ frame, rule, weight }, i): Tried[] => {
       const { cues, damages } = told[i] as Moment;
       const recent = this.recentTo(presses, frame);
-      const undone = sum(HORIZONS.map((horizon) => sum(landings.filter((landing) => landing.frame <= frame + horizon).map(({ damage }) => damage))));
+      const gainOf = this.toStagger ? dpsAgainst(own) : damageAgainst(own, frame);
       return (insteads[i] as Instead[]).flatMap(({ said }, k) => {
         const done = damages[k];
-        return done ? [{ frame, rule, cues, recent, ...said, gain: (sum(done) - undone) / HORIZONS.length / statistics.damage, weight }] : [];
+        return done ? [{ frame, rule, cues, recent, ...said, gain: gainOf(done), weight }] : [];
       });
     });
   }
@@ -138,12 +145,11 @@ function refuseCounted(cues: object): void {
 }
 
 /**
- * The frames after the opener on which a rule was followed, by the first one there, each rule's evenly thinned; and
- * some between them. None whose last horizon is past the fight's end.
+ * The frames after the opener up to another on which a rule was followed, by the first one there, each rule's evenly
+ * thinned; and some between them.
  */
-export function decisionsOf({ openerEnd, presses }: Pick<Run, "openerEnd" | "presses">, frames: number): Decision[] {
-  const from = openerEnd ?? frames;
-  const to = frames - (HORIZONS.at(-1) as number);
+export function decisionsOf({ openerEnd, presses }: Pick<Run, "openerEnd" | "presses">, to: number): Decision[] {
+  const from = openerEnd ?? to;
   const isWithin = (frame: number) => frame > from && frame <= to;
   /** By frame, the first press that wasn't an attack in between or taking control back. */
   const first = new Map<number, readonly [rule: number, place: number]>();
@@ -156,6 +162,23 @@ export function decisionsOf({ openerEnd, presses }: Pick<Run, "openerEnd" | "pre
   });
   const between = Array.from({ length: Math.ceil((to - from) / EVERY) }, (_, i): Decision => ({ frame: from + 1 + i * EVERY, rule: null, weight: 1 }));
   return [...thinned, ...between.filter(({ frame }) => !first.has(frame))].sort((a, b) => a.frame - b.frame);
+}
+
+type Dealt = Exclude<Moment["damages"][number], null>;
+
+/** The DPS of a fight played to its own end, against the list's own. */
+function dpsAgainst({ statistics, end }: Pick<OwnFight, "statistics" | "end">): (dealt: Dealt) => number {
+  return (dealt) => {
+    const [[damage, its]] = dealt as [readonly [number, number]];
+    return (damage * end) / (its * statistics.damage) - 1;
+  };
+}
+
+/** What was dealt more by each horizon after a frame, as a share of the list's whole fight. */
+function damageAgainst({ statistics }: Pick<OwnFight, "statistics">, frame: number): (dealt: Dealt) => number {
+  const { landings } = statistics.record as FightRecord;
+  const own = sum(HORIZONS.map((horizon) => sum(landings.filter((landing) => landing.frame <= frame + horizon).map(({ damage }) => damage))));
+  return (dealt) => (sum(dealt.map(([damage]) => damage)) - own) / HORIZONS.length / statistics.damage;
 }
 
 const sum = (xs: readonly number[]): number => xs.reduce((a, x) => a + x, 0);

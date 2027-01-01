@@ -45,7 +45,7 @@ describe("rules runs: what a player of the list would do", () => {
       const [given, second] = [scenario, scenario.replace(/(?=\.scenario\.json$)/, "-zero")].map(readScenario) as [ReturnType<typeof readScenario>, ReturnType<typeof readScenario>];
       const list = resolveRuleList(data, given.team.map((b) => b.operator), readRuleList(rules));
       return [undefined, ...(precise ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
-        exampleChecks(data, given, second, list, player).flat().length > 0 ? [`${rules} (${player ? "casual" : "tight"})`] : []);
+        exampleChecks(data, given, second, list, { player }).flat().length > 0 ? [`${rules} (${player ? "casual" : "tight"})`] : []);
     });
     expect(failing).toEqual([]);
   }, testTimeout(60_000));

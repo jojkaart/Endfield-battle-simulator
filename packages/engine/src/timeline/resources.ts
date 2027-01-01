@@ -342,7 +342,7 @@ export const REVIVAL_SP_SOURCE = "the level on the boss's revival";
  * The fight's starting team SP: the stage's (TimelineScenario.stageSp start), else engine assumption sp-start (200, or
  * a full bar); drivers.ts initialState starts there (tests/stage-energy.test.ts holds the two together).
  */
-export function spStart(ctx: TimelineContext): number {
+export function spStart(ctx: { readonly scenario: Pick<TimelineContext["scenario"], "stageSp" | "options"> }): number {
   const stage = ctx.scenario.stageSp;
   const max = stage?.max ?? SP.max;
   return Math.min(max, stage?.start ?? (engineReading(ctx.scenario, "sp-start") === "full" ? max : SP.start));

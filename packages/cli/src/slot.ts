@@ -322,7 +322,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
 
   /** A slower player can cut short what the one without a profile doesn't. */
   const passes = ([first, other]: readonly TimelineScenario[], list: ResolvedRuleList) =>
-    [undefined, player].every((one) => exampleChecks(data, first as TimelineScenario, other, list, one).every((cuts) => cuts.length === 0));
+    [undefined, player].every((one) => exampleChecks(data, first as TimelineScenario, other, list, { player: one }).every((cuts) => cuts.length === 0));
 
   /** A row's starts for a search: every list there is, with the battle skill in each way; the simple ones; for the walk its own lists. */
   const startsOf = ({ who, name, fights }: Row, pass: Pass, lists: readonly Known[]): Start[] => {

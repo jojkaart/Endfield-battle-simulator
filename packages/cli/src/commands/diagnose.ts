@@ -19,7 +19,7 @@ export default command({
                                           damage shares, the DPS's spread (reaction delays vs crits);
                                           then marginal values: team DPS for one gear-line-sized step
                                           of each stat gear offers on each operator; findings in plain words
-                [--duration s] [--reaction s]  As for rules (default 300, 0.3)
+                [--duration s] [--to-stagger] [--reaction s]  As for rules (default 300, or 120 with --to-stagger; 0.3)
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  Who plays the list, as for rules (default tight)
                 [--seeds k]               Seeds of the diagnosis (default 5)
                 [--marginal-seeds k]      Seeds of each marginal value (default 4; 0: none)
@@ -29,6 +29,7 @@ export default command({
 `,
   options: {
     duration: { type: "string" },
+    "to-stagger": { type: "boolean", default: false },
     reaction: { type: "string" },
     player: { type: "string" },
     seeds: { type: "string" },
@@ -52,6 +53,7 @@ export default command({
     const ops = teamOperators(values.operator, team, (op) => data().operators[op]?.name);
     const d = await diagnose(data(), scenario, readRuleList(args[1] as string), {
       ...opt("seconds", seconds),
+      toStagger: values["to-stagger"],
       ...opt("reaction", reaction),
       ...(player ? { player } : {}),
       ...opt("seeds", count(values.seeds, "seeds", 1)),

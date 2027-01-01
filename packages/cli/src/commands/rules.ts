@@ -21,7 +21,7 @@ import { notAnExample } from "./gear-loop.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
 /** What the table of a forms file's cases takes. */
-const FORMS_OPTIONS = new Set([...Object.keys(FIGHT_OPTIONS), "forms", "out", "player", "duration", "reaction", "seeds", "first-seed", "assume", "json"]);
+const FORMS_OPTIONS = new Set([...Object.keys(FIGHT_OPTIONS), "forms", "out", "player", "duration", "to-stagger", "reaction", "seeds", "first-seed", "assume", "json"]);
 
 export default command({
   name: "rules",
@@ -73,6 +73,11 @@ export default command({
                                           delay for every cue; efsim player prints them): the report, --compare,
                                           several lists or cases, and --guided
                 [--duration s]            Fight length (default 300)
+                [--to-stagger]            A fight is over with the enemy's first Stagger (--duration s, default 120,
+                                          without one): DPS up to there, for lists, comparisons and --guided alike. A
+                                          search then lines the team's strongest moment up with the Stagger, and the
+                                          report says what falls in it (docs/design/rules.md "A fight with one
+                                          Stagger"); gear and list together: gear-loop --to-stagger
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot). With --guided
                                           several, as 0.2,0.3,0.4,0.5: every list is judged at each in turn, seed after
                                           seed, for at one alone a search finds lists tuned to its rhythm; after a
@@ -177,6 +182,7 @@ export default command({
   options: {
     ...FIGHT_OPTIONS,
     duration: { type: "string" },
+    "to-stagger": { type: "boolean", default: false },
     player: { type: "string" },
     reaction: { type: "string" },
     seeds: { type: "string" },
@@ -231,6 +237,7 @@ export default command({
     const playTable = (scenario: TimelineScenario, rows: readonly TableRow[], second?: { readonly scenario: TimelineScenario; readonly label: string }) =>
       rulesTable(data(), scenario, rows, {
         ...opt("seconds", positive(values.duration, "duration")),
+        toStagger: values["to-stagger"],
         ...opt("reactionSeconds", reaction),
         ...opt("seeds", positive(values.seeds, "seeds", true)),
         ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
@@ -354,6 +361,7 @@ export default command({
       for (const n of notes) process.stderr.write(`guided: ${n}\n`);
       const options: GuidedOptions = {
         ...opt("seconds", positive(values.duration, "duration")),
+        toStagger: values["to-stagger"],
         ...opt("reaction", reaction),
         ...(reactions.length > 1 && { reactions }),
         ...(player ? { player } : {}),
@@ -408,6 +416,7 @@ export default command({
     for (const o of ["out", "price"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
     return rulesCommand(data(), read(args[0] as string), readRuleList(args[1] as string), args[1] as string, {
       ...opt("seconds", positive(values.duration, "duration")),
+      toStagger: values["to-stagger"],
       ...opt("reactionSeconds", reaction),
       ...(player ? { player } : {}),
       ...opt("seeds", positive(values.seeds, "seeds", true)),

@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { learnability, PLAYER_PROFILES, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { FPS, learnability, PLAYER_PROFILES, resolveRuleList, rulesFight, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { builtCore } from "@efsim/lean";
+import { RuleFight, builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, mvText, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
 import { formatGearLoop, gearLoop, partsInTeam, type GearLoopResult, type LoopAlternative } from "../packages/cli/src/gearloop.ts";
 import { TAKE_SEED } from "../packages/cli/src/gearrace.ts";
@@ -17,7 +17,7 @@ import { gearParts, partForms, withPart, type GearPart, type PieceChange } from 
 import { gearOnRules, leastSeen, unseenWords } from "../packages/cli/src/gearrules.ts";
 import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts.ts";
 import { compareGuided, formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
-import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
+import { exampleChecks, SearchRuns, withReportCrits, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -134,6 +134,50 @@ describe("the guided search", () => {
     const g = guidedSearch(data, lateUltimate, ultimateAlone, search);
     expect([g.verify?.confirmed, g.screenChecks.final, g.checks?.verify?.final]).toEqual([true, 0, 0]);
     expect([g.checks?.example.input, g.checks?.example.final, g.checks?.pass]).toEqual([0, 3, false]);
+  });
+});
+
+describe("the guided search for a fight with one Stagger", () => {
+  const settingsOf = (played: { readonly mock: { readonly contexts: readonly unknown[] } }) => (played.mock.contexts as SearchRuns[]).map(({ settings }) => settings);
+
+  it("judges, checks and writes by the DPS up to its end", () => {
+    const played = vi.spyOn(SearchRuns.prototype, "play");
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, seconds: 90, toStagger: true });
+    const runs = new SearchRuns(data, { seconds: 90, toStagger: true, reaction: 0.3 });
+    expect(g.rounds[0]?.kept).not.toBeNull();
+    expect(g.final.dps).toEqual(runs.dps(given, g.final.list, 4, 1));
+    expect(runs.play(given, g.final.list, 1).map(({ frames }) => frames < 90 * FPS)).toEqual([true]);
+    // The example checks too.
+    expect(new Set(settingsOf(played).map(({ seconds, toStagger }) => `${seconds} ${toStagger}`))).toEqual(new Set(["90 true"]));
+    const words = "fight up to the end of the first Stagger (90 s without one; begun with 20 SP less, 20 more and as many as usual in turn), ";
+    const text = formatGuided(data, g, "t", "in");
+    expect([text.includes(`; ${words}`), text.includes(`(exampleChecks: ${words}seeds`)]).toEqual([true, true]);
+  });
+
+  it("begins each fight with its seed's SP, those with other decisions too, and plays the same on several threads", () => {
+    const runs = () => new SearchRuns(data, { seconds: 90, toStagger: true, reaction: 0.3 });
+    const spending = resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { sp: { atLeast: 210 } }, do: { operator: LIINO, cast: "battle" } }] });
+    const fightFrom = (start: number) => new RuleFight(data, withReportCrits(data, { ...rulesFight({ ...given, rotation: [] }, 90), stageSp: { start } }), { toStagger: true });
+    const begunWith = (start: number, seed: number) => {
+      const fight = fightFrom(start);
+      return fight.play(fight.list(spending, null, 0.3), given, seed).dps;
+    };
+    expect(runs().dps(given, spending, 3)).toEqual([begunWith(180, 1), begunWith(220, 2), begunWith(200, 3)]);
+    expect(begunWith(180, 1)).not.toBe(begunWith(200, 1));
+    const triedFrom = (start: number, seed: number) => fightFrom(start).rollouts(spending, given, null, 0.3, []).samples([seed]);
+    expect(runs().rollouts(given, spending, [], 3, 1)).toEqual([...triedFrom(180, 1), ...triedFrom(220, 2), ...triedFrom(200, 3)]);
+    const wanted = [1, 5].map((first) => ({ scenario: given, list: spending, seeds: 4, first }));
+    expect(runs().each(wanted)).toEqual(wanted.map(({ first }) => runs().play(given, spending, 4, first)));
+  });
+
+  it("is the gear loop's too, from waiting lists as well, and the report says so", async () => {
+    const played = vi.spyOn(SearchRuns.prototype, "play");
+    const fight = example("variants/si-gilberta-rossi-akekuri");
+    const operators = fight.team.map((build) => build.operator);
+    const list = resolveRuleList(data, operators, { opener: [], rules: operators.map((operator) => ({ when: { ultimate: operator }, do: { operator, cast: "ultimate" as const } })) });
+    const r = await gearLoopFromStarts(data, fight, list, new Map(), { ...short, toStagger: true, keep: new Set(operators), rounds: 1, gear: ascent, guided: { rounds: 0 }, finalSeeds: 2, ties: 0, waiting: 1, startSeeds: 2, choiceSeeds: 2 });
+    expect(settingsOf(played).filter(({ toStagger }) => !toStagger)).toEqual([]);
+    expect(formatGearLoop(data, r.result, "t")).toContain("; fight up to the end of the first Stagger (20 s without one; begun with 20 SP less, 20 more and as many as usual in turn); ");
   });
 });
 
@@ -383,7 +427,7 @@ describe("what the guided search keeps", () => {
     const fight = example("variants/si-mimino-rossi-akekuri-new-gear");
     const list = resolveRuleList(data, fight.team.map((build) => build.operator), fixedRules("akekuri-casual"));
     const player = PLAYER_PROFILES.casual as PlayerProfile;
-    const failing = (l: ResolvedRuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
+    const failing = (l: ResolvedRuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, { player: by }).filter((cuts) => cuts.length > 0).length;
     /** Her combo, whether or not she is in her ultimate. */
     const combo = { combo: "chr_0019_karin" };
     const without = { ...list, rules: list.rules.map((rule) => (JSON.stringify(rule.when).includes(JSON.stringify(combo)) ? { ...rule, when: combo } : rule)) };
@@ -608,7 +652,7 @@ describe("the gear loop", () => {
   it("says of a runner-up whether it is better, tied or worse", () => {
     const runnerUp = (gain: number, tied: boolean): LoopAlternative => ({ operator: TYPHOEUS, gear: herGear, sources: ["test"], gain, se: 0.001, tied });
     const made = (alternatives: readonly LoopAlternative[], starts = ["given", "zero"]) =>
-      ({ rounds: [], stop: "settled", startTeam: liinos.team, startList: ultimateAlone, team: liinos.team, list: ultimateAlone, gain: { gain: 0, se: 0, start: 1, final: 1, seeds: 3, perStart: [] }, alternatives, tieSeeds: 3, parts: { each: [], all: { gain: 0, se: 0 } }, starts, reaction: 0.3, runs: 0, secondsTaken: 0, code: "x" }) satisfies GearLoopResult;
+      ({ rounds: [], stop: "settled", startTeam: liinos.team, startList: ultimateAlone, team: liinos.team, list: ultimateAlone, gain: { gain: 0, se: 0, start: 1, final: 1, seeds: 3, perStart: [] }, alternatives, tieSeeds: 3, parts: { each: [], all: { gain: 0, se: 0 } }, starts, reaction: 0.3, fight: "20 s fight", runs: 0, secondsTaken: 0, code: "x" }) satisfies GearLoopResult;
     const words = (...result: Parameters<typeof made>) => formatGearLoop(data, made(...result), "t");
     const [better, tied, worse] = [runnerUp(0.02, false), runnerUp(0.001, true), runnerUp(-0.02, false)];
     const all = words([better, tied, worse]);

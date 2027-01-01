@@ -10,6 +10,7 @@ use crate::play::{Planned, play_presses};
 use crate::player::{Run, play_rules};
 use crate::rules::RuleList;
 use crate::statistics::{Record, Statistics};
+use crate::time::Frame;
 use crate::tries::{Tries, play_tries};
 use crate::watched::{Watched, play_watched};
 use serde::de::DeserializeOwned;
@@ -52,6 +53,8 @@ enum Player {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Report {
+    /// The fight's last frame.
+    end: Frame,
     statistics: Statistics,
     /// How a rule list was followed.
     run: Option<Run>,
@@ -133,5 +136,6 @@ fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
     };
     // Who reads the end state wants what regenerated in it.
     fight.sp.regenerate(&model.sp, fight.now);
-    Report { statistics: mem::take(&mut fight.statistics), run, buffs, end_state: order.end_state.then_some(fight) }
+    let (end, statistics) = (fight.now, mem::take(&mut fight.statistics));
+    Report { end, statistics, run, buffs, end_state: order.end_state.then_some(fight) }
 }

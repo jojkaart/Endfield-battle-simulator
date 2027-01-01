@@ -72,7 +72,8 @@ describe("what the kits use of it", () => {
     // Only a fight somebody watched says how much HP the enemy has left, which Chen's first potential asks for.
     const { enemyHp: _hp, ...chenAlone } = rulesScenario(fight.data, readScenario("examples/chen-solo.scenario.json"));
     const watched = compileFight(fight.data, { ...chenAlone, team: chenAlone.team.map((build) => ({ ...build, potential: 5 })) }, { watched: true });
-    [...supportedFights(fight), compileFight(fight.data, together), watched].forEach(({ model }) => note(model));
+    const short = compileFight(fight.data, fight.scenario, { toStagger: true });
+    [...supportedFights(fight), compileFight(fight.data, together), watched, short].forEach(({ model }) => note(model));
   }, testTimeout(120_000));
 
   it("has a kit for each kind of condition, value, action and application", () => {

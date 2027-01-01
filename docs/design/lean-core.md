@@ -411,7 +411,11 @@ place, the options seen, the enemy's HP and who ends a Stagger. Less was tried: 
 seen hit had brought it to loses what its triggers do before that hit, and a second player that places hits by itself would
 have needed a copy of the cast. They were 5496 and 137 until a status's own crit could be heard (round 142): fourteen lines
 and the crit an event carries. Tried instead: the crit as an event of its own, one kind and as many lines more, and in
-another order than the old engine's wherever another trigger hears the same status.
+another order than the old engine's wherever another trigger hears the same status. They were 5510 until a fight could end
+with its first Stagger (round 171, [what for](rules.md#a-fight-with-one-stagger)): eight lines, for the flag (`ends_with_stagger`, one of the
+compiled fight, since it is the same all fight long), the frame the Stagger is over, and a try's damage with the frame it was told at, for a branch whose
+Stagger came sooner. Tried instead: cutting the fight's damage at the Stagger's end in TypeScript, which needs every landing told and plays
+the rest of each fight for nothing.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -511,6 +515,7 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
 | tests/slow/lean-same.test.ts | that `same --against` notices a rule taken out of the core in a copy |
+| tests/lean-stagger-fight.test.ts | a fight that ends with its first Stagger, on made-up kits counted by hand: its last frame, its damage, a branch's own end |
 | tests/lean-tries.test.ts | other decisions tried along a fight, on made-up kits counted by hand; on two example fights, a branch with nothing else done is the fight itself, and a try alone the same as among others |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random (scripts/lean-random.ts), as far as the core knows what is in them, followed by both; what the hits of made-up kits do to the enemy |
 | tests/lean-made-up-fights.test.ts | 600 fights of made-up kits (scripts/lean-made-up.ts): who acts when, jumps, stops and channels among it, and whom the player controls. `npm run lint:changed` runs it for a changed timing rule |

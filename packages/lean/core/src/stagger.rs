@@ -43,6 +43,11 @@ impl Stagger {
         self.staggered_until.is_some_and(|end| end > now)
     }
 
+    /// There was one, and it ended by this frame, before anything of the frame.
+    pub fn is_over(&self, frame: Frame) -> bool {
+        self.staggered_until.is_some_and(|end| end <= frame)
+    }
+
     pub fn next_end(&self, now: Frame) -> Frame {
         next_after(now, self.staggered_until)
     }

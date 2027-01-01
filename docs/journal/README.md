@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2027-01
 
+- [2027-01-01: Round 171: a search for a fight with one Stagger](2027-01-01-02-round-171-a-search-for-a-fight-with-one-stagger.md)
 - [2027-01-01: Round 170: the searches play on all the machine's threads](2027-01-01-01-round-170-the-searches-play-on-all-the-machine-s-threads.md)
 
 ## 2026-12

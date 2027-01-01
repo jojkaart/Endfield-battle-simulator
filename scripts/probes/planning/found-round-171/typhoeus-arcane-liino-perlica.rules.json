@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Round 171: found by efsim rules --guided and gear-loop with --to-stagger (player tight), for the gear of typhoeus-arcane-liino-perlica.scenario.json beside it: docs/design/rules.md \"A fight with one Stagger\". Made for that short fight alone.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Liino"}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"combo": "Perlica"}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"all": [{"since": {"operator": "Arcane", "cast": "battle", "atLeast": 15}}, {"sp": {"atLeast": 100}}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": [{"operator": "Liino", "cast": "battle", "shows": "Battle skill"}, {"operator": "Perlica", "cast": "battle"}]},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"stagger": {"atLeast": 70}}, {"not": {"comboCooldown": "Liino"}}]}]}, "do": {"operator": "Typhoeus", "cast": "battle"}}
+  ]
+}

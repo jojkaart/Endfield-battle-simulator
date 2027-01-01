@@ -14,7 +14,8 @@ import { loadGameData } from "@efsim/data";
 import { FPS, Noticing, playRules, resolveRuleList, rulesFight, type PolicyStep } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
-import { RULES_SECONDS, readRuleList } from "../../../packages/cli/src/rules.ts";
+import { RULES_SECONDS } from "../../../packages/cli/src/ruleruns.ts";
+import { readRuleList } from "../../../packages/cli/src/rules.ts";
 import { printHelp } from "../../usage.ts";
 
 const LISTS = ["examples/typhoeus-arcane-liino-perlica", "examples/si-mimino-rossi-akekuri", "examples/estella-si-akekuri-arcane", "examples/variants/si-gilberta-rossi-akekuri", "examples/ink-melt"];

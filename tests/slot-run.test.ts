@@ -70,7 +70,7 @@ describe("the run", () => {
   const isWeak = (list: RuleList) => JSON.stringify(list.rules).includes('{"sp":{"atLeast":300}}');
   /** The example checks, fights of 300 s, find a cut where this says so. */
   const checks = (fails: (list: RuleList, second: boolean, player: PlayerProfile | undefined) => boolean) =>
-    vi.spyOn(ruleruns, "exampleChecks").mockImplementation((_data, _given, second, list, player) => (fails(list, second !== undefined, player) ? [[{} as CutUltimate]] : [[]]));
+    vi.spyOn(ruleruns, "exampleChecks").mockImplementation((_data, _given, second, list, { player } = {}) => (fails(list, second !== undefined, player) ? [[{} as CutUltimate]] : [[]]));
   /** What a seed deals beside a team with whoever is named, in their teams' thousands; the empty slot 0.8. Another list deals something else (its length), or the slot takes it for the same. */
   const deals = (share: Readonly<Record<string, number>>) =>
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {

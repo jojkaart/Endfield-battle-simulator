@@ -45,6 +45,8 @@ export interface RuleRun {
   /** By operator, what it started with. */
   readonly energy: readonly number[];
   readonly total: number;
+  /** How long it took: the scenario's length, or up to the end of the first Stagger (RuleFight's `toStagger`). */
+  readonly frames: number;
   readonly dps: number;
   /** When the opener's last press was made or given up; 0 where the opener never came to its end. */
   readonly openerEnd: number;
@@ -54,9 +56,16 @@ export interface RuleRun {
   readonly byKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly presses: readonly MadePress[];
   /** From the record: the damage of the first 60 s and of each minute, and the DPS's spread by crits. */
-  readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments };
+  readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments; readonly stagger: InStagger | null };
   readonly diagnosis?: PolicyDiagnosis;
   readonly contribution?: ContributionReport;
+}
+
+/** The first Stagger of a fight: the frame of the landing that broke the bar, and the damage after it, in all and by operator, up to the fight's end. */
+export interface InStagger {
+  readonly from: number;
+  readonly damage: number;
+  readonly perOperator: Readonly<Record<string, number>>;
 }
 
 /** What a report asks of a fight besides its numbers. */
@@ -69,21 +78,24 @@ export interface AlsoTold {
   readonly contribution?: boolean;
 }
 
+/** Where a press's effect in a run is looked for. */
+const horizonIn = ({ frames }: Again, frame: number): number => Math.min(frames, frame + CUT_HORIZON);
+
 /** What it takes to play a run's fight once more. */
-type Again = Pick<RuleRun, "seed" | "energy" | "presses">;
+type Again = Pick<RuleRun, "seed" | "energy" | "presses" | "frames">;
 
 /** A team's fight, compiled once for whatever energy its runs start with. */
 export class RuleFight {
   readonly names: Names;
   private readonly fight: CompiledFight;
-  private readonly frames: number;
+  private readonly toStagger: boolean;
   private readonly core: LeanCore;
 
-  /** Throws Unsupported where the core can't play the team's fight. */
-  constructor(data: GameData, scenario: Omit<TimelineScenario, "rotation" | "startEnergy">) {
-    this.fight = compileFight(data, { ...scenario, rotation: [] });
+  /** Throws Unsupported where the core can't play the team's fight. `toStagger`: a fight is over with the first Stagger, where that is sooner. */
+  constructor(data: GameData, scenario: Omit<TimelineScenario, "rotation" | "startEnergy">, { toStagger = false }: { readonly toStagger?: boolean } = {}) {
+    this.fight = compileFight(data, { ...scenario, rotation: [] }, { toStagger });
     this.names = this.fight.names;
-    this.frames = scenario.durationFrames;
+    this.toStagger = toStagger;
     this.core = new LeanCore(this.fight.model);
   }
 
@@ -94,7 +106,7 @@ export class RuleFight {
 
   /** The list's fights with other decisions tried along them, and which of these cues held there. */
   rollouts(list: RuleList, start: Start, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]): Rollouts {
-    return new Rollouts(this.core, this.fight, list, start, player, reactionSeconds, cues);
+    return new Rollouts(this.core, this.fight, list, start, player, reactionSeconds, cues, this.toStagger);
   }
 
   /** What `play` will be asked next, played on the machine's other threads (LeanCore.ahead). */
@@ -112,22 +124,23 @@ export class RuleFight {
     const how = this.how(start, also);
     const { energy } = how;
     const report = this.core.playOne(seed, { rules }, how);
-    const { statistics, run } = report;
+    const { end: frames, statistics, run } = report;
     const { openerEnd, givenUp, presses } = run as Run;
     const steps = [list.opener, ...list.rules.map(stepsOf)];
     return {
       seed,
       energy,
       total: statistics.damage,
-      dps: (statistics.damage * FPS) / this.frames,
+      frames,
+      dps: (statistics.damage * FPS) / frames,
       openerEnd: openerEnd ?? 0,
       fired: list.rules.map((_, rule) => presses.filter((press) => begins(press, rule)).length),
       givenUp: givenUp.map(({ frame, rule, step }) => ({ frame, rule, step: steps[rule === null ? 0 : rule + 1]?.[step] as PolicyStep })),
       ...this.sources(statistics),
       presses,
-      ...(statistics.record && record ? { recorded: this.recorded(statistics.record.landings) } : {}),
-      ...(diagnose ? { diagnosis: diagnosisOf({ fight: this.fight, list, energy, report, end: this.frames }) } : {}),
-      ...(contribution ? { contribution: contributionOf({ fight: this.fight, energy, report, frames: this.frames }) } : {}),
+      ...(statistics.record && record ? { recorded: this.recorded(statistics.record, frames) } : {}),
+      ...(diagnose ? { diagnosis: diagnosisOf({ fight: this.fight, list, energy, report, end: frames }) } : {}),
+      ...(contribution ? { contribution: contributionOf({ fight: this.fight, energy, report, frames }) } : {}),
     };
   }
 
@@ -154,15 +167,35 @@ export class RuleFight {
     return { perOperator, byKind };
   }
 
-  private recorded(landings: readonly Landing[]): NonNullable<RuleRun["recorded"]> {
-    const byMinute = new Array<number>(Math.max(1, Math.ceil(this.frames / MINUTE))).fill(0);
+  private recorded({ landings, suffered }: FightRecord, frames: number): NonNullable<RuleRun["recorded"]> {
+    const byMinute = new Array<number>(Math.max(1, Math.ceil(frames / MINUTE))).fill(0);
     let first60 = 0;
     for (const { frame, damage } of landings) {
       const minute = Math.min(byMinute.length - 1, Math.floor(frame / MINUTE));
       byMinute[minute] = (byMinute[minute] as number) + damage;
       if (frame <= MINUTE) first60 += damage;
     }
-    return { first60, byMinute, moments: scaleMoments(hitsMoments(landings.map((landing) => this.spread(landing))), FPS / this.frames) };
+    const moments = scaleMoments(hitsMoments(landings.map((landing) => this.spread(landing))), FPS / frames);
+    return { first60, byMinute, moments, stagger: this.toStagger ? this.inStagger(landings, suffered) : null };
+  }
+
+  /** In a fight that ends with the first Stagger, what came after the bar broke; null: it never did. */
+  private inStagger(landings: readonly Landing[], suffered: FightRecord["suffered"]): InStagger | null {
+    const [before] = suffered.find(([, what]) => "stagger" in what && what.stagger.broke) ?? [];
+    if (before === undefined) return null;
+    const perOperator: Record<string, number> = {};
+    let damage = 0;
+    for (const landing of landings.slice(before)) {
+      const operator = this.dealerOf(landing);
+      perOperator[operator] = (perOperator[operator] ?? 0) + landing.damage;
+      damage += landing.damage;
+    }
+    return { from: landings[before - 1]?.frame ?? 0, damage, perOperator };
+  }
+
+  private dealerOf({ source }: Landing): string {
+    if ("hit" in source) return (this.names.hits[source.hit] as Names["hits"][number]).operator;
+    return this.names.operators[(this.names.classes[source.status] as Names["classes"][number]).operator] as string;
   }
 
   /** What a landing's damage could have been, for engine moments.ts. */
@@ -187,17 +220,18 @@ export class RuleFight {
   cutsOwnUltimate(run: Again): CutUltimate[] {
     const { seed, energy, presses } = run;
     const judged = this.afterOwnUltimate(presses);
-    const frames = [...new Set(judged.flatMap(({ frame }) => [frame - 1, this.horizon(frame)]))].sort((a, b) => a - b);
+    const horizonOf = (frame: number) => horizonIn(run, frame);
+    const frames = [...new Set(judged.flatMap(({ frame }) => [frame - 1, horizonOf(frame)]))].sort((a, b) => a - b);
     const { buffs } = this.core.playOne(seed, { presses, buffsAt: frames }, { energy });
     const buffsAt = (frame: number) => buffs[frames.indexOf(frame)] as readonly BuffOn[];
     return judged.flatMap((press, i) => {
       const { frame, skill, ultimate, given } = press;
       const kit = this.kitOf(skill);
       const idOf = (buff: number) => this.names.buffs[buff]?.id as string;
-      const next = judged.slice(i + 1).filter((x) => x.frame <= this.horizon(frame) && this.isSameOperatorsSkill(skill, x.skill));
+      const next = judged.slice(i + 1).filter((x) => x.frame <= horizonOf(frame) && this.isSameOperatorsSkill(skill, x.skill));
       const spentNext = (buff: number) => next.some((x) => spentByPress(kit, this.skillId(x.skill), idOf(buff)) && buffsAt(x.frame - 1).some((on) => on.buff === buff && isOn(on, x.frame)));
-      const later = buffsAt(this.horizon(frame));
-      const isOver = (buff: number) => !later.some((x) => x.buff === buff && isOn(x, this.horizon(frame)));
+      const later = buffsAt(horizonOf(frame));
+      const isOver = (buff: number) => !later.some((x) => x.buff === buff && isOn(x, horizonOf(frame)));
       const had = buffsAt(frame - 1).filter((x) => given.includes(x.buff) && x.given >= ultimate && isOn(x, frame));
       const gone = [...new Set(had.map((x) => x.buff))].filter((buff) => isOver(buff) && !spentByPress(kit, this.skillId(skill), idOf(buff)) && !spentNext(buff));
       return gone.length === 0 ? [] : this.lostBy(press, gone, run);
@@ -205,12 +239,13 @@ export class RuleFight {
   }
 
   /** Of buffs that are gone after a press, those that would be on without it. */
-  private lostBy({ index, frame, skill, rule, ultimate }: JudgedPress, gone: readonly number[], { seed, energy, presses }: Again): CutUltimate[] {
+  private lostBy({ index, frame, skill, rule, ultimate }: JudgedPress, gone: readonly number[], run: Again): CutUltimate[] {
+    const { seed, energy, presses } = run;
     // Nor with the operator's own next ones: a battle skill right after the combo would have ended the buff as well.
     const without = presses.filter(([, other], i) => i < index || (i > index && !this.isSameOperatorsSkill(skill, other)));
     /** Up to a frame; nobody asks what comes later. */
     const othersTo = (last: number) => ({ presses: without.filter(([at]) => at <= last), onlyWhatStarts: true });
-    const horizon = this.horizon(frame);
+    const horizon = horizonIn(run, frame);
     const [later = []] = this.core.playOne(seed, { ...othersTo(horizon), buffsAt: [horizon] }, { energy }).buffs;
     const kit = this.kitOf(skill);
     return gone.flatMap((buff) => {
@@ -222,7 +257,7 @@ export class RuleFight {
       const raises = () => {
         const others = othersTo(ends);
         const { landings } = this.core.playOne(seed, others, { energy, record: true }).statistics.record as FightRecord;
-        const raised = landings.filter((x) => x.frame > frame && x.frame <= ends && this.isRaised(x, buff));
+        const raised = landings.filter((x) => x.frame > frame && x.frame <= Math.min(ends, run.frames) && this.isRaised(x, buff));
         const frames = [...new Set(raised.map((x) => x.frame))];
         const before = this.core.playOne(seed, { ...others, buffsAt: frames.map((x) => x - 1) }, { energy }).buffs;
         return frames.some((at, i) => before[i]?.some((x) => x.buff === buff && isOn(x, at)));
@@ -265,10 +300,6 @@ export class RuleFight {
 
   private kindOf(skill: number): string | undefined {
     return this.kitOf(skill)?.skills.find((x) => x.skillId === this.skillId(skill))?.kind;
-  }
-
-  private horizon(frame: number): number {
-    return Math.min(this.frames, frame + CUT_HORIZON);
   }
 
   private skillId(skill: number): string {

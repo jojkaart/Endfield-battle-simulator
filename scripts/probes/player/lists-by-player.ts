@@ -13,8 +13,8 @@ import { loadGameData } from "@efsim/data";
 import { POLICY_REACTION_SECONDS, resolveRuleList, startsObjective } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
-import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
-import { RULES_SECONDS, readRuleList } from "../../../packages/cli/src/rules.ts";
+import { RULES_SECONDS, SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
+import { readRuleList } from "../../../packages/cli/src/rules.ts";
 import { printHelp } from "../../usage.ts";
 
 /** Seeds no search or its check has played (theirs start at 1001, 2001 and 3001). */

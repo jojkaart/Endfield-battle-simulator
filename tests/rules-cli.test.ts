@@ -16,7 +16,7 @@ import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { buildVariant, caseGrid, controlledVariant, foundText, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, slot1Variant, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import rulesModule from "../packages/cli/src/commands/rules.ts";
-import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
+import { CorePlayer, SearchRuns } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, rungPath, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
@@ -248,6 +248,50 @@ describe("what a report plays", () => {
     expect(text).toMatch(/^Robustness: delay 0 \(a bot\) [\d,]+; player casual [\d,]+ \(.*%\); 0\.6 s for every cue, without the profile: [\d,]+ \(/m);
   });
 
+});
+
+// Round 171 (docs/design/rules.md "A fight with one Stagger"). The fight itself: tests/lean-stagger-fight.test.ts.
+describe("rules --to-stagger", () => {
+  const l = fixedRules("estella-flat");
+  const o = { seeds: 3, toStagger: true };
+  const record = (options: RulesOptions) => JSON.parse(rulesCommand(data, owner, l, "owner", { ...options, json: true })) as RulesRecord;
+
+  it("tells the DPS up to the first Stagger's end, when that is, and what falls in it", () => {
+    const r = record(o);
+    const { from = 0, to = 0, fights, share = 0, perOperator = {}, inFightsOf, startingWith } = r.stagger ?? {};
+    expect([r.seconds, fights]).toEqual([120, 3]);
+    expect(r.whole.seconds).toBeCloseTo(to / FPS, 9);
+    expect(r.dps.mean).toBeCloseTo(r.whole.total / r.whole.seconds, -3);
+    expect([from > 0, to > from, share > 0, share < 1]).toEqual([true, true, true, true]);
+    expect(Object.values(perOperator).reduce((a, b) => a + b, 0)).toBeCloseTo(share, 9);
+    expect(inFightsOf).toEqual([65, 300].map((seconds) => ({ seconds, dps: record({ seeds: 3, seconds }).dps.mean })));
+    // Seed 1 begins with 20 SP less than usual, 2 with 20 more and 3 as usual: a search's fights.
+    expect(startingWith).toEqual([[0, 2], [-20, 0], [20, 1]].map(([sp, i]) => ({ sp, dps: r.perSeed[i as number] })));
+    expect(r.perSeed).toEqual(new SearchRuns(data, { seconds: 120, toStagger: true, reaction: 0.3 }).dps(owner, resolveRuleList(data, owner.team.map(({ operator }) => operator), l), 3));
+    const text = rulesCommand(data, owner, l, "owner", { ...o, byKind: true });
+    expect(text).toMatch(/controlled; fight up to the end of the first Stagger \(120 s without one; begun with 20 SP less, 20 more and as many as usual in turn\); /);
+    expect(text).toMatch(/^ {2}by the SP the fight begins with: as usual [\d,]+, 20 less [\d,]+, 20 more [\d,]+ /m);
+    expect(text).toMatch(/^DPS over the whole fight \(up to the end of the first Stagger, expected crits, 3 seeds/m);
+    expect(text).toMatch(/^The first Stagger: from [\d.]+ s \(sd [\d.]+ s\) to [\d.]+ s: [\d.]+% of the time and [\d.]+% of the damage \(/m);
+    expect(text).toMatch(/^ {2}the fights take [\d.]+ s; the same list in a 65 s fight: [\d,]+, in a 300 s fight: [\d,]+ /m);
+    expect(text).toMatch(/^By operator and skill kind \(the damage up to the first Stagger's end, [\d.]+ s, mean over 3 seeds/m);
+    // The rules' first 60 s would be more than the whole fight.
+    expect(text).toMatch(/^Reference: the scenario's own rotation .* DPS over its \d+ s\)$/m);
+  }, testTimeout(60_000));
+
+  it("says so where there is none, and nothing of it in another fight", () => {
+    const none = rulesCommand(data, owner, l, "owner", { ...o, seconds: 5 });
+    expect(none).toMatch(/^The first Stagger: none in any of these fights/m);
+    expect(record({ ...o, seconds: 5 })).toMatchObject({ stagger: null, whole: { seconds: 5 } });
+    expect(record({ seeds: 3, seconds: 5 }).stagger).toBeUndefined();
+  });
+
+  it("is every list's in a table", () => {
+    const rows = [{ label: "a", list: l }, { label: "b", list: l }];
+    const table = rulesTable(data, owner, rows, { ...o, firstSeed: 1, json: true }).split("\n").map((line) => JSON.parse(line) as { toStagger?: boolean; perSeed?: number[][] });
+    expect(table[0]?.toStagger).toBe(true);
+    expect(table.slice(1).map(({ perSeed }) => perSeed)).toEqual([[record(o).perSeed], [record(o).perSeed]]);
+  });
 });
 
 // Round 116 (docs/design/rules.md "What can't be played"). Which things the core lacks: tests/lean-border.test.ts.
@@ -644,7 +688,7 @@ describe("the guided search's effective change", () => {
       expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true }, ladder: { of: "final", seeds: 96, top: { complexity: 9, dps: 100 }, rungs: [rung], play: 1, ends: null } } as unknown as GuidedResult, out, "in")).toBe(out);
       expect([1, 2, 3].map((n) => existsSync(rungPath(out, n)))).toEqual([true, false, false]);
       const written = readRuleList(rungPath(out, 1));
-      expect([written.rules.length, written.description]).toEqual([list.rules.length - 1, expect.stringMatching(/^Rung 1 .* complexity 7, 98 DPS \(-1\.20% ± 0\.30 against the search's list on 96 seeds from 7001\), the version to play\. Without x\.$/)]);
+      expect([written.rules.length, written.description]).toEqual([list.rules.length - 1, expect.stringMatching(/^Rung 1 .* complexity 7, 98 DPS in a 20 s fight \(-1\.20% ± 0\.30 against the search's list on 96 seeds from 7001\), the version to play\. Without x\.$/)]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

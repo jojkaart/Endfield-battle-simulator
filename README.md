@@ -224,6 +224,7 @@ npm run efsim -- rules examples/typhoeus-arcane-liino-kay.scenario.json examples
 npm run efsim -- slot examples/ink-melt.scenario.json examples/ink-melt.rules.json --slot Wulfgard --with Liino --with Akekuri   # who fits his slot? (without --with the whole roster)
 npm run efsim -- gear examples/typhoeus-arcane-liino-kay.scenario.json    # gear from logged loadouts
 npm run efsim -- gear-loop examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json --out scratch/kay.rules.json   # gear and rules in turn, a casual player (minutes)
+npm run efsim -- rules examples/typhoeus-arcane-liino-kay-zero.scenario.json --guided --to-stagger --also none --out scratch/kay-stagger.rules.json   # a rotation for a short fight: everything lined up with the first Stagger (minutes)
 npm run efsim -- zmdlogs check fixtures/zmdlogs-40d9a3c1da37.json         # a logged fight against the engine
 npm run efsim -- --help                                                   # every command and option
 ```

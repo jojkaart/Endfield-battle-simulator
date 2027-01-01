@@ -300,7 +300,7 @@ function foundLines(data: GameData, rows: readonly FoundRow[], cases: readonly C
     const cells = others.map(({ list: found, whose }) => {
       const it = played(resolveRuleList(data, given.team.map(({ operator }) => operator), found));
       // As the ladder's: the examples' own player, and the one the list is for.
-      const failing = [undefined, ...(player ? [player] : [])].flatMap((by) => exampleChecks(data, ...starts, it.list, by)).filter((cuts) => cuts.length > 0).length;
+      const failing = [undefined, ...(player ? [player] : [])].flatMap((by) => exampleChecks(data, ...starts, it.list, { player: by })).filter((cuts) => cuts.length > 0).length;
       const gain = pairedGain(base.dps, it.dps);
       const better = gain.gain > 2 * gain.se;
       const path = join(folder ?? "", `${name}-${playerName.replace(/\.json$/, "").replace(/\W+/g, "-")}-${whose.split(",")[0]?.replace(/\W+/g, "-")}${RULES}`);

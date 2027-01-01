@@ -617,6 +617,9 @@ a list under the player who will play it (`--player casual`), a finished
 one with several lucks (`--luck 0,1,2`; round 155); a list reworded is
 worth the same (noticing.ts), which a change to the player model checks
 with `node scripts/probes/player/wordings.ts`; round 93);
+`--to-stagger` (`rules`, `diagnose`, `gear --rules`, `gear-loop`): a fight that ends with the enemy's
+first Stagger, for a short rotation around one strong moment, never for a
+300 s list or the teams' order (docs/design/rules.md "A fight with one Stagger"; round 171);
 `efsim gear-loop <scenario> <rules.json>` plays gear and list in turn
 under a profile (docs/design/gear.md "The gear loop"); `rules --format` (and the
 searches' `--out`) writes a list in the examples' form (a guided run

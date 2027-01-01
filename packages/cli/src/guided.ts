@@ -69,9 +69,9 @@ import {
 import { num, table } from "./format.ts";
 import { DROP_Z, dropped, playOptionsOf, playSettings, type PlayOptions, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, foundText, writeRuleList, type ScenarioVariant } from "./rules.ts";
-import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, cutsOf, exampleChecks, type ListRun } from "./ruleruns.ts";
+import { EXAMPLE_CHECK_RUNS, SearchRuns, checksFight, cutsOf, exampleChecks, fightWords, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
-import { FIGHTS, FIRST_SEED, rolloutEdits } from "./rolloutedits.ts";
+import { FIRST_SEED, fightsOf, rolloutEdits } from "./rolloutedits.ts";
 import { ladderFrom, LADDER_SEED, MOST_LOST, PLAY_PRICE, type Ladder } from "./ladder.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";
@@ -511,7 +511,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       else leftOut.add(k);
     };
     listEdits(data, cur).forEach((edit) => add(edit));
-    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, luckSeeds(o.luck) + FIRST_SEED + FIGHTS * (round - 1), price);
+    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, luckSeeds(o.luck) + FIRST_SEED + fightsOf(settings) * (round - 1), price);
     o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
     e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
     for (const { list, text } of near?.edits ?? []) {
@@ -712,7 +712,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   }
   if (rounds.some((r) => r.kept)) {
     o.progress?.(`checks: the example checks' runs (exampleChecks) of the input list and the list --out writes (${elapsed()})`);
-    const failing = (l: ResolvedRuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0);
+    const failing = (l: ResolvedRuleList) => exampleChecks(data, scenario, o.also?.scenario, l, { fight: settings }).filter((cuts) => cuts.length > 0);
     const [input, final] = [failing(start.list), failing(outList)];
     const example = { runs: EXAMPLE_CHECK_RUNS.length, input: input.length, final: final.length, problems: checkProblems(data, final) };
     checks = { example, verify: verifyChecks, pass: example.final <= example.input && (verifyChecks === null || verifyChecks.final <= verifyChecks.input) };
@@ -726,7 +726,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
      * runs of 96 passed the three (round 135). A slower player can cut one short that the 0.3 s one doesn't (Akekuri's, by
      * her combo in it).
      */
-    const failing = (l: ResolvedRuleList) => verifiedChecks(l).fails + [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
+    const failing = (l: ResolvedRuleList) => verifiedChecks(l).fails + [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, { player, fight: settings })).filter((cuts) => cuts.length > 0).length;
     const fights = { dps: (l: ResolvedRuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing, playable };
     ladder = { ...ladderFrom(data, team, of === "final" ? outList : given, o.ladder ?? 0, fights), of };
   }
@@ -790,7 +790,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   const perStart = r.starts.length > 1;
   const lines = [
     title,
-    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${reactionsOf(r)} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain, with ${num(100 * r.price, 1)}% for each point of complexity saved or less that for each added, is over twice its standard error (and a point's worth) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights in ${r.secondsTaken.toFixed(0)} s.`,
+    `${r.code}; ${fightWords(r.settings)}, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${reactionsOf(r)} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain, with ${num(100 * r.price, 1)}% for each point of complexity saved or less that for each added, is over twice its standard error (and a point's worth) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights in ${r.secondsTaken.toFixed(0)} s.`,
     ...(r.lacks.features.length > 0 ? [`Not tried, for the lean core lacks it: ${r.lacks.features.join("; ")}${r.lacks.lists.length > 0 ? ` (${r.lacks.lists.length} edit${r.lacks.lists.length === 1 ? "" : "s"} left out)` : ""}.`] : []),
     r.objective === "mean"
       ? `Objective: the mean DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
@@ -846,7 +846,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     lines.push(`The same lists and seeds at other delays than the ${r.settings.reaction} s it was searched at (it decides nothing; a gain that goes there is tuned to that rhythm: --reaction 0.2,0.3,0.4,0.5 searches at each):`);
     for (const at of r.delays) lines.push(`  ${at.delay} s: ${n0(at.start)} → ${n0(at.final)}: ${pm(at)}`);
   }
-  if (r.checks) lines.push(...checksLines(r.checks));
+  if (r.checks) lines.push(...checksLines(r.checks, r.settings));
   if (r.screenChecks.final > 0) lines.push(`The final list still fails the example checks on ${r.screenChecks.final} of the ${r.screenChecks.runs} screening runs (the input list on ${r.screenChecks.input}): ${r.screenChecks.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}.`);
   if (r.assumptions) {
     lines.push(r.assumptions.length ? "The check under the kits' open assumptions (each other reading of an in-game test; the same fresh seeds):" : "The kits' open assumptions: none for this team (or no change to check).");
@@ -893,12 +893,12 @@ export function ladderLines({ of, seeds, top, rungs, play, ends }: NonNullable<G
 }
 
 /** The example checks' lines (GuidedResult.checks): each set of runs, input against final, and the final list's problems. */
-export function checksLines(c: NonNullable<GuidedResult["checks"]>): string[] {
+export function checksLines(c: NonNullable<GuidedResult["checks"]>, fight?: Parameters<typeof checksFight>[0]): string[] {
   const part = (what: string, x: { runs: number; input: number; final: number; problems: readonly CheckProblem[] }) =>
     `  ${what}: the list --out writes fails ${x.final} of ${x.runs} runs, the input list ${x.input}${x.problems.length ? `: ${x.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}` : ""}`;
   return [
     `Example checks (docs/design/rules.md "Checks on a run", which every example list passes on exampleChecks' runs): ${c.pass ? "the list --out writes fails them no more often than the input list" : "the list --out writes fails them more often than the input list, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`,
-    part(`the example lists' runs (exampleChecks: ${EXAMPLE_CHECK_SECONDS} s, seeds 1 and 2 on the given start, 3 on the second)`, c.example),
+    part(`the example lists' runs (exampleChecks: ${fightWords(checksFight(fight))}, seeds 1 and 2 on the given start, 3 on the second)`, c.example),
     ...(c.verify ? [part("the verify runs", c.verify)] : []),
   ];
 }
@@ -999,10 +999,10 @@ export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
 export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): string {
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
   const v = r.verify;
-  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${reactionsOf(r)} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)} against ${givenWords(r)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS ${r.settings.toStagger ? `in a ${fightWords(r.settings)}` : `over ${r.settings.seconds} s`} ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${reactionsOf(r)} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)} against ${givenWords(r)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
   const path = isRefused(r) ? unconfirmedPath(out) : out;
   writeRuleList(data, path, guidedOutList(r), foundText(r.start.list.description, found));
-  r.ladder?.rungs.forEach((rung, i) => writeRuleList(data, rungPath(out, i + 1), rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : givenWords(r)} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`));
+  r.ladder?.rungs.forEach((rung, i) => writeRuleList(data, rungPath(out, i + 1), rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS in a ${fightWords(r.settings)} (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : givenWords(r)} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`));
   for (let rung = (r.ladder?.rungs.length ?? 0) + 1; existsSync(rungPath(out, rung)); rung++) rmSync(rungPath(out, rung));
   rmSync(partialPath(out), { force: true });
   return path;

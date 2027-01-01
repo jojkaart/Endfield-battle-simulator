@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Round 171: found by efsim rules --guided and gear-loop with --to-stagger (player tight), for the gear of estella-si-akekuri-rossi.scenario.json beside it: docs/design/rules.md \"A fight with one Stagger\". Made for that short fight alone.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Akekuri"}, "do": [{"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"stagger": {"below": 85}}, "do": {"operator": "Si", "cast": "battle", "shows": "Initial Stroke"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Estella"}, "do": [{"operator": "Estella", "cast": "combo"}, {"operator": "Si", "cast": "battle"}]},
+    {"when": {"sp": {"atLeast": 150}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"combo": "Rossi"}]}, "do": {"operator": "Estella", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

@@ -166,6 +166,8 @@ export interface Statistics {
 
 /** One fight. */
 export interface Report {
+  /** The fight's last frame. */
+  readonly end: number;
   readonly statistics: Statistics;
   /** How a rule list was followed; null: it was played by presses. */
   readonly run: Run | null;
@@ -188,7 +190,7 @@ export interface Tries {
   /** Another, whose rules' needs are looked at on each moment. */
   readonly cues: object;
   readonly moments: readonly (readonly [frame: number, others: readonly Other[]])[];
-  /** So many frames after a moment its damage is told. */
+  /** So many frames after a moment its damage is told, or at the fight's end where that comes first. */
   readonly horizons: readonly number[];
 }
 
@@ -196,8 +198,8 @@ export interface Tries {
 export interface Moment {
   /** By rule of `Tries.cues`, whether what it needs was there. */
   readonly cues: readonly boolean[];
-  /** By what was done instead, the fight's damage up to each horizon; null: it couldn't be begun on that frame. */
-  readonly damages: readonly (readonly number[] | null)[];
+  /** By what was done instead, the fight's damage up to each horizon and the frame that was; null: it couldn't be begun on that frame. */
+  readonly damages: readonly (readonly (readonly [damage: number, frame: number])[] | null)[];
 }
 
 /** What a fight starts with, and what to tell of it besides its statistics. */

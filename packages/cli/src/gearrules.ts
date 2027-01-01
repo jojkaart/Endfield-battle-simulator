@@ -10,7 +10,7 @@ import { modePair } from "./edge.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { freshSeeds, race, screen } from "./gearrace.ts";
 import { num, pct, table } from "./format.ts";
-import { SearchRuns, type ListRun } from "./ruleruns.ts";
+import { SearchRuns, fightWords, type ListRun } from "./ruleruns.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, holds, underAssume } from "./assume.ts";
 
@@ -498,7 +498,7 @@ export function formatRuleGear(data: GameData, r: RuleGearResult, title: string)
   const lines = [
     formatDiagnosis(data, r.before, `${title}\n\nBefore (the scenario's gear):`),
     "",
-    `Gear on rules (${playerWords(r.settings.player, r.settings.reaction)}): ${r.passes} pass${r.passes === 1 ? "" : "es"}, ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s; DPS ${num(Math.round(mean(r.start)), 0)} → ${num(Math.round(mean(r.final)), 0)} (${mvText(total)} on ${r.start.length} common seeds${beyondNoise(total) ? "" : "; within the noise"}). A change is taken only when its gain is over twice its standard error (paired on common seeds), on seeds it wasn't chosen by too.`,
+    `Gear on rules (${fightWords(r.settings)}; ${playerWords(r.settings.player, r.settings.reaction)}): ${r.passes} pass${r.passes === 1 ? "" : "es"}, ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s; DPS ${num(Math.round(mean(r.start)), 0)} → ${num(Math.round(mean(r.final)), 0)} (${mvText(total)} on ${r.start.length} common seeds${beyondNoise(total) ? "" : "; within the noise"}). A change is taken only when its gain is over twice its standard error (paired on common seeds), on seeds it wasn't chosen by too.`,
   ];
   if (r.lacks.length > 0) lines.push(`Not tried, for the lean core lacks something for them: ${r.lacks.map((x) => `${name(x.operator)}'s ${describeGear(data, x.gear)} (${x.features.join(", ")})`).join("; ")}.`);
   lines.push(...formatShortlists(data, r));

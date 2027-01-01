@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Round 171: found by efsim rules --guided and gear-loop with --to-stagger (player tight), for the gear of ink-melt-arcane.scenario.json beside it: docs/design/rules.md \"A fight with one Stagger\". Made for that short fight alone.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Ardelia"}, {"buff": {"operator": "Si", "buff": "artful_intent"}}]}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"not": {"comboCooldown": "Ardelia"}}, {"sp": {"atLeast": 150}}]}]}, "do": {"operator": "Laevatain", "cast": "battle"}}
+  ]
+}

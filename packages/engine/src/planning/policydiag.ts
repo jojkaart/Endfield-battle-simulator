@@ -161,7 +161,7 @@ export function averageDiagnoses(list: readonly PolicyDiagnosis[]): PolicyDiagno
     return { label, uptime: avg(es.map((e) => e?.uptime ?? 0)), onMain: avg(es.map((e) => e?.onMain ?? 0)), onMainUltimate: avg(es.map((e) => e?.onMainUltimate ?? 0)) };
   }).sort((a, b) => b.onMain - a.onMain);
   return {
-    seconds: first.seconds,
+    seconds: avg(list.map((d) => d.seconds)),
     operators,
     sp: { atCapSeconds: avg(list.map((d) => d.sp.atCapSeconds)), wastedRegen: avg(list.map((d) => d.sp.wastedRegen)), wastedGrants: avg(list.map((d) => d.sp.wastedGrants)) },
     main,

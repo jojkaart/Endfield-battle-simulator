@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Round 171: found by efsim rules --guided and gear-loop with --to-stagger (player tight), for the gear of lastrite-si-arcane-liino.scenario.json beside it: docs/design/rules.md \"A fight with one Stagger\". Made for that short fight alone.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Last Rite"}, "do": {"operator": "Last Rite", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"since": {"operator": "Last Rite", "cast": "battle", "atLeast": 15}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Last Rite", "cast": "battle"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Liino", "buff": "vocalist_stance"}}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Liino", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}

@@ -1291,7 +1291,60 @@ enemy takes more. What came of each way to ask for it, on the five example teams
 
 Why a fight of 300 s differs from the site's of 65: that one has one Stagger and full bars before
 it, this one five or six Staggers (one every 42 to 56 s) and ultimates to spend between them. A single strong window is the
-right goal for a short fight, where it was not tried here beyond [the site's own team](../explained-rotations.md).
+right goal for a short fight: the next section.
+
+### A fight with one Stagger
+
+`--to-stagger` (round 171; the owner's wish, 2027-01-01) ends a fight with the enemy's first Stagger. It goes with `efsim rules`
+(one list, several, `--guided`), `diagnose`, `gear --rules` and `gear-loop`:
+
+`efsim rules <scenario> --guided --to-stagger --also none --out <list>.rules.json`, then
+`efsim gear-loop <scenario> <list>.rules.json --to-stagger --player tight --out … --gear-out …`
+
+**Why the DPS up to there is the whole goal.** What a team deals before the Stagger counts little and the time until it counts
+in full, so the DPS is highest when the bar fills just as the team's strongest moment is ready: neither sooner (the
+ultimates aren't there) nor later (time lost). Nothing is said about what to hold, so a search stays free to find out. With Si, Gilberta, Rossi and Akekuri
+it found by itself what datafield.cc's rotations are built around: all four ultimates and three of Rossi's battle skills in the Stagger,
+37% of the time and 87% of the damage.
+
+What the fight is:
+
+- Over with the last frame of the first Stagger; without one after `--duration` seconds (default 120), and the report says how many were.
+- Begun with the usual SP, 20 less and 20 more in turn, seed after seed (ruleruns.ts `STAGGER_STARTS`). **A list judged on one start is
+  tuned to that start's frames**: at the worst start from 178 to 222 SP such lists dealt 4 to 29% less than at the one they were made for. Searched on the three in turn they deal 7.8 ± 2.1% more
+  on starts that no search played (178 to 222 SP), and the searches look at nine fights of their own for what else to do, not three.
+- From empty ultimate bars with a `-zero` scenario. With full bars the ultimates are spent at once and nothing is left to line up, hence `--also none`.
+- The report adds when the Stagger comes and ends, its share of the time and of the damage by operator, the same list's DPS in
+  65 s and 300 s, and the DPS by the SP begun with.
+
+**What it finds** (`scripts/probes/planning/short-fight.ts`: a quick search by each of three goals from the two best simple lists, two lucks,
+`tight`, 0 energy; DPS up to the Stagger's end on 32 seeds no search played; best of the two lucks):
+
+| team | by this goal | by DPS in 65 s | by DPS in 300 s | then gear and list together |
+|---|---|---|---|---|
+| Si, Gilberta, Rossi, Akekuri | 87,300 | 81,600 | 55,100 | +10.3% |
+| Typhoeus, Arcane, Liino, Perlica | 76,100 | 69,200 | 63,300 | +13.4% |
+| Si, Mimino, Rossi, Akekuri | 74,700 | 66,000 | 66,400 | +5.3% |
+| Last Rite, Si, Arcane, Liino | 71,400 | 71,400 | 68,900 | +3.2% |
+| Estella, Si, Akekuri, Rossi | 71,200 | 56,000 | 58,600 | +14.6% |
+| Typhoeus, Arcane, Liino, Kay | 68,100 | 64,900 | 68,100 | +11.4% |
+| Laevatain, Si, Arcane, Ardelia | 67,300 | 52,100 | 59,900 | +7.4% |
+
+- Against a search by DPS in 65 s: +11.6 ± 2.5% (12 pairs of 14 better, none worse); judged by DPS in 65 s itself still +7.3 ± 1.9%.
+- Against one by DPS in 300 s: +18.6 ± 5.2% (13 of 14), for a third of the CPU (32 s against 102).
+- **In a 300 s fight such a list loses 13.2 ± 2.0%** (14 of 14) to one searched there. It is for this fight alone.
+- One quick search is partly luck: Gilberta's team ended between 82,000 and 99,800. Ask with `--luck 0,1,2`.
+- The last column is `gear-loop --to-stagger` from a list found so (one to four minutes a team on four threads), on 128 seeds of its own; the ends are in
+  `scripts/probes/planning/found-round-171/`. The gear moves the moment of the Stagger as well as the damage in it, which the loop judges by the same DPS.
+  What recurs: Bonekrusha Mask as Rossi's fourth piece (+4 to +5% in all three of her teams), a second Deep Rampart Comms and Rift Trekker HVY
+  Gauntlets on Typhoeus (+2.5%). Weapons are left as they are.
+
+**What it isn't for**: a team's order by this number alone. It rewards one burst, and the teams' order differs from that in 300 s. Nor for learning a list by
+heart at `tight` if one plays slower: search with `--player casual`.
+
+Tried and left out: the best simple lists also with their ultimates held until the bar is 50, 75 or 100% full, as more starts of a search
+(−1.1 ± 0.8%, 16 pairs: the search finds the holding where it pays). Every list judged on three starts or on five, all of them on every seed instead of in turn, holds as well for as much CPU (three) or half as much again (five);
+in turn, one rule serves the reports, the tables, the searches and the gear loop alike.
 
 ### Who is controlled, and who is in slot 1 (round 158)
 

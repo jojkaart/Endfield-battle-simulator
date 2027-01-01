@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Round 171: found by efsim rules --guided and gear-loop with --to-stagger (player tight), for the gear of si-mimino-rossi-akekuri.scenario.json beside it: docs/design/rules.md \"A fight with one Stagger\". Made for that short fight alone.",
+  "opener": [],
+  "rules": [
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"all": [{"energy": {"operator": "Rossi", "atLeast": 75}}, {"not": {"combo": "Akekuri"}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"ultimate": "Akekuri"}, "do": [{"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"since": {"operator": "Mimino", "cast": "battle", "atLeast": 15}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Mimino", "cast": "battle"}},
+    {"when": {"all": [{"since": {"operator": "Rossi", "cast": "battle", "atLeast": 15}}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}
