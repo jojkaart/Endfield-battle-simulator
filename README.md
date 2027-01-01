@@ -280,5 +280,7 @@ node scripts/premerge.ts      # before merging a branch
   - [packages/cli](packages/cli): the `efsim` command.
 - **Design:** [docs/design.md](docs/design.md). Working rules, mostly for
   the AI agents that do much of the work: [CLAUDE.md](CLAUDE.md).
+- **Lessons** from building it with AI agents, for other projects:
+  [docs/lessons-learned.md](docs/lessons-learned.md).
 - **Tech:** TypeScript, and Rust for the core that plays rule lists
   ([docs/design/lean-core.md](docs/design/lean-core.md)).

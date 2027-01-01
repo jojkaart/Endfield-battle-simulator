@@ -3,6 +3,7 @@
 Reports by agents on what in the code design, the repository, the docs or the
 tools made their task harder than it should have been, and how to fix it.
 They feed periodic improvement rounds (the owner, 2026-11-16).
+What they taught that holds for other projects too: [docs/lessons-learned.md](../lessons-learned.md).
 
 ## The process
 
