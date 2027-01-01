@@ -13,7 +13,7 @@ import { PARTIAL } from "../scripts/done-line.ts";
 import { eachCommands, runEach } from "../scripts/lock-each.ts";
 import { expectedMs, type Past } from "../scripts/lockqueue.ts";
 import { holdLock, keptPlaces, queueDir } from "../scripts/testlock.ts";
-import { optionWords, parseOptions } from "../scripts/with-lock.ts";
+import { optionWords, parseOptions, threadsOf } from "../scripts/with-lock.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 const MIN = 60_000;
@@ -60,6 +60,13 @@ describe("premerge's budget", () => {
       { step: logs, done: { step: "logs", ok: true, seconds: 0, note: "passed already" } },
     ];
     expect(holdLabel(plans)).toBe("suites test");
+  });
+});
+
+describe("the threads a locked search plays on", () => {
+  it("are the job's own in a lane it shares, and all there are for one that has the machine", () => {
+    expect([threadsOf("single", undefined), threadsOf("short", undefined), threadsOf("short", 2)]).toEqual([{ EFSIM_THREADS: "1" }, { EFSIM_THREADS: "1" }, { EFSIM_THREADS: "2" }]);
+    expect(threadsOf("job", undefined)).toEqual({});
   });
 });
 

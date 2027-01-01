@@ -4,12 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { LeanCore } from "@efsim/lean";
-import { readScenario } from "@efsim/cli";
+import { readScenario } from "../packages/cli/src/simulate.ts";
 import { CorePlayer, SearchRuns } from "../packages/cli/src/ruleruns.ts";
 import { LoadedCore } from "../packages/lean/src/loaded.ts";
 import { MOST_FIGHTS, threadsToPlayOn, type Batch } from "../packages/lean/src/pool.ts";
 import { guidedSearch } from "../packages/cli/src/guided.ts";
-import { threadsOf } from "../scripts/with-lock.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -116,10 +115,5 @@ describe("EFSIM_THREADS", () => {
       on(wrong);
       expect(threadsToPlayOn).toThrow(`EFSIM_THREADS is ${wrong}`);
     }
-  });
-
-  it("is a locked job's own in a lane it shares, and not set for one that has the machine", () => {
-    expect([threadsOf("single", undefined), threadsOf("short", undefined), threadsOf("short", 2)]).toEqual([{ EFSIM_THREADS: "1" }, { EFSIM_THREADS: "1" }, { EFSIM_THREADS: "2" }]);
-    expect(threadsOf("job", undefined)).toEqual({});
   });
 });
