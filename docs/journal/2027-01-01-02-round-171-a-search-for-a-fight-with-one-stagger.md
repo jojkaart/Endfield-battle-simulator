@@ -8,7 +8,7 @@ into the one Stagger.
   ([what it is, what it finds](../design/rules.md#a-fight-with-one-stagger)). In the core one flag of the compiled fight; the DPS up to there is the whole goal, nothing says what to hold.
 - On seven teams a quick search by it finds +11.6 ± 2.5% over one by DPS in 65 s and +18.6 ± 5.2% over one in 300 s, judged up to the Stagger's end;
   gear and list together add 3 to 15%. In a 300 s fight such a list loses 13%.
-- With Gilberta's team all four ultimates and three of Rossi's battle skills end up in the Stagger: 37% of the time, 87% of the damage.
+- With Gilberta's team her ultimate ends up 2 s before the Stagger and the other three in its first 6.5 s: 37% of the time, 87% of the damage.
 - The lists and the gear found: scripts/probes/planning/found-round-171/. Ordinary fights play as before (`lean.ts same`).
 
 **Decisions**

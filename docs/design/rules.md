@@ -1304,8 +1304,8 @@ right goal for a short fight: the next section.
 **Why the DPS up to there is the whole goal.** What a team deals before the Stagger counts little and the time until it counts
 in full, so the DPS is highest when the bar fills just as the team's strongest moment is ready: neither sooner (the
 ultimates aren't there) nor later (time lost). Nothing is said about what to hold, so a search stays free to find out. With Si, Gilberta, Rossi and Akekuri
-it found by itself what datafield.cc's rotations are built around: all four ultimates and three of Rossi's battle skills in the Stagger,
-37% of the time and 87% of the damage.
+it found by itself what datafield.cc's rotations are built around: Gilberta's ultimate 2 s before the Stagger, those of Si, Akekuri and Rossi (in
+that order) in its first 2 to 6.5 s, then the battle skills of Si (three) and Rossi (two or three): 37% of the time and 87% of the damage.
 
 What the fight is:
 
