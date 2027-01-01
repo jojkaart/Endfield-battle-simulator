@@ -27,7 +27,7 @@ import { compileRules } from "./compiler/rules.ts";
 import { contributionOf, type ContributionReport } from "./contribution.ts";
 import { diagnosisOf } from "./diagnosis.ts";
 import { Rollouts } from "./rollouts.ts";
-import { LeanCore, NEVER, begins, type BuffOn, type FightRecord, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
+import { LeanCore, NEVER, begins, toPlay, type How, type Question, type BuffOn, type FightRecord, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
 
 /** How long after a press its effect on the presser's ultimate is looked for. */
 const CUT_HORIZON = 2 * FPS;
@@ -97,10 +97,21 @@ export class RuleFight {
     return new Rollouts(this.core, this.fight, list, start, player, reactionSeconds, cues);
   }
 
-  play({ list, rules }: PlayedList, start: Start, seed: number, { record = false, diagnose = false, contribution = false }: AlsoTold = {}): RuleRun {
+  /** What `play` will be asked next, played on the machine's other threads (LeanCore.ahead). */
+  ahead(next: readonly { readonly list: PlayedList; readonly start: Start; readonly seed: number; readonly also?: AlsoTold }[]): void {
+    this.core.ahead(next.map(({ list: { rules }, start, seed, also }): Question => toPlay([seed], { rules }, this.how(start, also))));
+  }
+
+  private how(start: Start, { record = false, diagnose = false, contribution = false }: AlsoTold = {}): How {
     const all = diagnose || contribution;
-    const energy = energyAtStart(this.names, start);
-    const report = this.core.playOne(seed, { rules }, { energy, record: record || all, looks: all, endState: all });
+    return { energy: energyAtStart(this.names, start), record: record || all, looks: all, endState: all };
+  }
+
+  play({ list, rules }: PlayedList, start: Start, seed: number, also: AlsoTold = {}): RuleRun {
+    const { record = false, diagnose = false, contribution = false } = also;
+    const how = this.how(start, also);
+    const { energy } = how;
+    const report = this.core.playOne(seed, { rules }, how);
     const { statistics, run } = report;
     const { openerEnd, givenUp, presses } = run as Run;
     const steps = [list.opener, ...list.rules.map(stepsOf)];

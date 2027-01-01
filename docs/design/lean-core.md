@@ -177,7 +177,8 @@ above that the exception is written down.
     nor in a command that plays on it. The one wait: a core whose files changed is built once in a checkout, and whoever
     needs it there meanwhile waits for that build (cargo's own lock, some 35 s), since two builds of the same thing would
     each take longer. Other checkouts build theirs beside it, or find it built. *(Test: four processes at once, and no lock
-    in the package.)*
+    in the package.)* A search's own threads (src/pool.ts, round 170) share two counters with the thread that asked and
+    with nobody else; it waits for them as it would for its own core.
 
 A round that must break one of these writes down which, why, and what would let it be undone, here under "Exceptions".
 

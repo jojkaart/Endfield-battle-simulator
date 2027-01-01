@@ -190,7 +190,7 @@ describe("the samples of a list's fight", () => {
   const kits = { a: { skills: { strike } }, b: { skills: { strike: doubled } } };
   const sampled = (rules: Rules, seconds: number, cues: readonly PolicyCue[] = [{ staggered: true }]) => {
     const { data, scenario } = fightOf(kits, { durationFrames: seconds * FPS });
-    return new RuleFight(data, scenario).rollouts(listOf(rules), scenario, STEADY, 0.3, cues).sample(1);
+    return new RuleFight(data, scenario).rollouts(listOf(rules), scenario, STEADY, 0.3, cues).samples([1]).flat();
   };
 
   it("say what each button brings, as a share of the whole fight", () => {
@@ -220,7 +220,7 @@ describe("the samples of a list's fight", () => {
     const { data, scenario, list } = readFight("examples/ink-melt");
     const fight = new RuleFight(data, scenario);
     const cues = rolloutCues(data, scenario.team.map(({ operator }) => operator));
-    const samples = fight.rollouts(list, scenario, CASUAL, 0.3, cues).sample(2);
+    const samples = fight.rollouts(list, scenario, CASUAL, 0.3, cues).samples([2]).flat();
     expect(samples.length).toBeGreaterThan(200);
     expect(samples.every((sample) => sample.cues.length === cues.length)).toBe(true);
   });

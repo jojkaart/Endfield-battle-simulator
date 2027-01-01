@@ -2,17 +2,10 @@
 // text each way (packages/lean/core/src/border.rs), and nothing crosses while a fight plays.
 import { readFileSync } from "node:fs";
 import { builtCore, type Build } from "./build.ts";
+import { LoadedCore } from "./loaded.ts";
+import { playedByPool, type Question } from "./pool.ts";
 
-/** What the core lets Node call; border.rs says what each does. */
-interface Exports {
-  readonly memory: WebAssembly.Memory;
-  readonly reserve: (bytes: number) => number;
-  readonly address: () => number;
-  readonly length: () => number;
-  readonly load: () => void;
-  readonly play: () => void;
-  readonly branch: () => void;
-}
+export type { Question } from "./pool.ts";
 
 /**
  * A press's frame and skill (null: the player takes back whom they control), and the rule it was made for with the place of
@@ -208,7 +201,7 @@ export interface Moment {
 }
 
 /** What a fight starts with, and what to tell of it besides its statistics. */
-interface How {
+export interface How {
   /** By operator (compile.ts `energyAtStart`). */
   readonly energy: readonly number[];
   readonly record?: boolean;
@@ -238,53 +231,60 @@ function refuseHoles(field: string, value: unknown): unknown {
   return value;
 }
 
+/** To play a fight with each seed. */
+export const toPlay = (seeds: readonly number[], by: Player, how: How): Question => ({ what: "play", text: JSON.stringify(orderOf(seeds, by, how), refuseHoles) });
+/** To play a fight with other decisions tried along it. */
+export const toBranch = (tries: Tries): Question => ({ what: "branch", text: JSON.stringify(tries, refuseHoles) });
+
+/** By fight, so that the threads know it again. */
+let fights = 0;
+
 export class LeanCore {
-  private exports: Exports | undefined;
+  private readonly fight = fights++;
   private readonly model: string;
-  private readonly build: Build;
+  private readonly module: WebAssembly.Module;
+  private readonly core: LoadedCore;
+  /** By question, its answer from another thread. */
+  private readonly answered = new Map<string, string>();
 
   constructor(model: object, build: Build = "release") {
     this.model = JSON.stringify(model, refuseHoles);
-    this.build = build;
+    this.module = compiledCore(build);
+    this.core = new LoadedCore(this.module, this.model);
   }
 
-  /** Plays a fight with each seed. */
   play(seeds: readonly number[], by: Player, how: How): Report[] {
-    return JSON.parse(this.ask("play", JSON.stringify(orderOf(seeds, by, how), refuseHoles))) as Report[];
+    return JSON.parse(this.ask(toPlay(seeds, by, how))) as Report[];
   }
 
   playOne(seed: number, by: Player, how: How): Report {
     return this.play([seed], by, how)[0] as Report;
   }
 
-  /** Plays a fight with other decisions tried along it. */
   branch(tries: Tries): Moment[] {
-    return JSON.parse(this.ask("branch", JSON.stringify(tries, refuseHoles))) as Moment[];
+    return JSON.parse(this.ask(toBranch(tries))) as Moment[];
+  }
+
+  /**
+   * What will be asked next, answered on the machine's other threads (pool.ts). The answers are kept until others are
+   * wanted that aren't among them. With one thread it does nothing.
+   */
+  ahead(questions: readonly Question[]): void {
+    const once = [...new Map(questions.map((question) => [question.text, question])).values()];
+    if (once.length < 2 || once.every(({ text }) => this.answered.has(text))) return;
+    this.answered.clear();
+    playedByPool(this.module, this.fight, this.model, once).forEach((answer, i) => {
+      if (answer !== undefined) this.answered.set((once[i] as Question).text, answer);
+    });
   }
 
   /** What the core's memory has grown to. */
   memoryBytes(): number {
-    return this.loaded().memory.buffer.byteLength;
+    return this.core.memoryBytes();
   }
 
-  /** The core with its fight loaded: one is made for the first call, and after an error. */
-  private loaded(): Exports {
-    if (this.exports) return this.exports;
-    const exports = new WebAssembly.Instance(compiledCore(this.build)).exports as unknown as Exports;
-    call(exports, "load", this.model);
-    this.exports = exports;
-    return exports;
-  }
-
-  private ask(what: "play" | "branch", text: string): string {
-    const core = this.loaded();
-    try {
-      return call(core, what, text);
-    } catch (error) {
-      // What stopped in the middle of a fight can't play another.
-      this.exports = undefined;
-      throw error;
-    }
+  private ask({ what, text }: Question): string {
+    return this.answered.get(text) ?? this.core.ask(what, text);
   }
 }
 
@@ -303,18 +303,4 @@ function withPath(what: Seen): object | string {
   const { jumps } = what.cast;
   if (jumps.length > MOST_JUMPS) throw new Error(`a cast with ${jumps.length} jumps: the core keeps ${MOST_JUMPS}`);
   return { cast: { ...what.cast, jumps: Array.from({ length: MOST_JUMPS }, (_, i) => jumps[i] ?? null) } };
-}
-
-/** Calls the core with a text; its answer. The core's memory moves when it grows, so each look at it is a new one. */
-function call(core: Exports, what: "load" | "play" | "branch", text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  const at = core.reserve(bytes.length);
-  new Uint8Array(core.memory.buffer, at, bytes.length).set(bytes);
-  const answer = () => new TextDecoder().decode(new Uint8Array(core.memory.buffer, core.address(), core.length()));
-  try {
-    core[what]();
-  } catch (error) {
-    throw new Error(`the lean core stopped: ${answer()}`, { cause: error });
-  }
-  return answer();
 }

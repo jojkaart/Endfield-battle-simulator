@@ -21,6 +21,7 @@ export default defineConfig({
     setupFiles: ["tests/setup-shared-data.ts"],
     // The forks' young generation (packages/data/src/heap.ts).
     execArgv: [YOUNG_GENERATION_FLAG],
+    env: { EFSIM_THREADS: "1" },
     testTimeout: 1_800_000,
     hookTimeout: 1_800_000,
   },

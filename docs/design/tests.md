@@ -738,7 +738,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   while the cores cover both (lockqueue.ts coresCover). A plain job whose
   record is under 10 min says that `--workers <n>` would send it there.
   `efsim rules` without `--guided`, and `diagnose`, play on the lean core
-  in the command's own thread since round 103: seconds to a minute, no
+  since round 103, on all the machine's threads since round 170: seconds, no
   lock (`rules` says so in its first line where it plays on the old
   engine for a team or list the core refuses: that needs it). Declared as 3 workers they held all of the single slots: of the
   first 37 locked rule jobs after it, 10 ran under 2 min and waited 99

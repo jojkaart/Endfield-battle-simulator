@@ -115,9 +115,11 @@ export default command({
                                           its gain, with --price for each point of complexity saved or less that for
                                           each added, over twice its standard error. Where a round finds nothing the
                                           next one tries every list a step away (1,000 and more), until that finds
-                                          nothing either: 1 to 10 minutes. The final list goes to --out.
+                                          nothing either: 1 to 10 minutes of one thread, and a third of that on
+                                          four: it plays on all the machine has (EFSIM_THREADS=<n>: on so many),
+                                          and finds the same with any number. The final list goes to --out.
                                           Without a rules file it begins with the best simple lists of the team
-                                          (docs/design/rules.md "Where a search begins"): 5 to 25 minutes
+                                          (docs/design/rules.md "Where a search begins"): 5 to 25 minutes of one thread
                 [--settle]                Without a rules file: first who is controlled and who is in slot 1, which a
                                           search takes as given and a finished list can't be asked. A quick search
                                           for each operator controlled, then for each in slot 1 where a kit reads

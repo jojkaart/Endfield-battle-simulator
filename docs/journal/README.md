@@ -6,6 +6,10 @@ Every journal entry, newest first; [../journal.md](../journal.md) shows the
 last 10 in full. One file per entry: `YYYY-MM-DD-NN-slug.md`, its first line
 the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
+## 2027-01
+
+- [2027-01-01: Round 170: the searches play on all the machine's threads](2027-01-01-01-round-170-the-searches-play-on-all-the-machine-s-threads.md)
+
 ## 2026-12
 
 - [2026-12-31: Round 169: the rules a fixed order's lead comes from](2026-12-31-02-round-169-the-rules-a-fixed-order-s-lead-comes-from.md)

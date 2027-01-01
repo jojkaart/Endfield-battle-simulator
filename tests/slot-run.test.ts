@@ -376,7 +376,7 @@ describe("the run", () => {
       expect(rows(again)).toEqual(rows(whole));
       const { si, perlica, "empty-slot": empty } = minutes;
       expect(Math.min(si, perlica, empty)).toBeGreaterThan(0);
-      expect(again).toContain(`\nThe searches took ${(si + perlica + empty).toFixed(1)} min of one thread: Si ${si.toFixed(1)}, Perlica ${perlica.toFixed(1)}, empty slot ${empty.toFixed(1)}.\n`);
+      expect(again).toContain(`\nThe searches took ${(si + perlica + empty).toFixed(1)} min: Si ${si.toFixed(1)}, Perlica ${perlica.toFixed(1)}, empty slot ${empty.toFixed(1)}.\n`);
     });
   });
 

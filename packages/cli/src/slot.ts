@@ -444,7 +444,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     "",
     table,
     "",
-    `The searches took ${minutes(rows)} min of one thread: ${played.map(({ row }) => `${row.name} ${minutes([row])}`).join(", ")}.`,
+    `The searches took ${minutes(rows)} min: ${played.map(({ row }) => `${row.name} ${minutes([row])}`).join(", ")}.`,
     `Each one's list and fight: ${out}/<who>.rules.json, <who>.scenario.json. Before playing one, efsim rules <who>.scenario.json <who>.rules.json --guided --rounds 0 --ladder with the same --player and --duration says it in words and finds its plainer versions.`,
   ].join("\n");
 }

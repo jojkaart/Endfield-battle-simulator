@@ -185,8 +185,8 @@ took 47 min before the cuts, so it is off by default.
 
 Cost before: each round was a gear ascent (about 1,000–1,500 runs) and a guided
 search (about 1,500), the end 32 seeds × 2 starts per setup. Since round
-113 all of it plays on the lean core in one thread, so run it under `node
-scripts/with-lock.ts --kind single` in background mode. Two rounds for
+113 all of it plays on the lean core, since round 170 on all the machine's threads, so run it under `node
+scripts/with-lock.ts --workers 3` in background mode. Two rounds for
 the Gilberta team (casual) took 147 s of CPU before that round and take 81 s
 now, with the same end (+6.8 ± 0.6% over the start).
 

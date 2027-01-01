@@ -13,7 +13,7 @@ import {
   type ResolvedRuleList,
   type TimelineScenario,
 } from "@efsim/engine";
-import { LeanCore, RuleFight, Unsupported, compileFight, energyAtStart, pressesOf, type Gap, type RuleRun, type Tried } from "@efsim/lean";
+import { LeanCore, RuleFight, Unsupported, compileFight, energyAtStart, pressesOf, threadsToPlayOn, type AlsoTold, type Gap, type PlayedList, type RuleRun, type Tried } from "@efsim/lean";
 
 /** Fights of a list, one a seed. */
 export interface Asked {
@@ -38,6 +38,42 @@ export interface Asked {
 export interface ListRun extends Omit<RuleRun, "seed" | "energy" | "presses"> {
   /** The example checks of a run that was looked through: what its presses cut short (docs/design/rules.md "Checks on a run"). */
   readonly cuts?: readonly CutUltimate[];
+}
+
+type Told = Pick<Asked, "record" | "diagnose" | "contribution">;
+
+/** How many fights are played before the first is looked at; fewer where each tells of every landing, up to 1 MB: they all wait in memory. */
+const atOnce = ({ record, diagnose, contribution }: Told): number => (record || diagnose || contribution ? 16 : 256);
+
+/** In order, what is played at once; of no more compiled fights than a CorePlayer keeps. A list with more seeds than that is alone. */
+function batches<T extends Told & Pick<Asked, "seeds">>(asked: readonly T[], fightOf: (one: T) => string): T[][] {
+  const all: T[][] = [];
+  let left = 0;
+  let fights = new Set<string>();
+  for (const one of asked) {
+    const share = one.seeds / atOnce(one);
+    const fight = fightOf(one);
+    if (all.length === 0 || share > left || (fights.size === MOST_FIGHTS && !fights.has(fight))) {
+      all.push([]);
+      left = 1;
+      fights = new Set();
+    }
+    (all.at(-1) as T[]).push(one);
+    left -= share;
+    fights.add(fight);
+  }
+  return all;
+}
+
+/** What a scenario says but for its start: one compiled fight's. */
+function fightKey({ startEnergy: _start, ...scenario }: TimelineScenario): string {
+  return JSON.stringify(scenario);
+}
+
+/** A list's fights, as its compiled fight is asked for them. */
+function playsOf(fight: RuleFight, { scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, contribution = false }: Asked): { readonly list: PlayedList; readonly start: TimelineScenario; readonly seed: number; readonly also: AlsoTold }[] {
+  const played = fight.list(list, player ?? null, reactionSeconds);
+  return Array.from({ length: seeds }, (_, i) => ({ list: played, start: scenario, seed: firstSeed + i, also: { record, diagnose, contribution } }));
 }
 
 /** A list that will be played on a scenario. */
@@ -97,7 +133,15 @@ export interface SearchSettings {
   readonly player?: PlayerProfile | undefined;
 }
 
-/** Lists played for a search, in the command's own thread. */
+/** A list's fights a search asks for: seeds first, first + 1, … */
+export interface Wanted extends Pick<Asked, "record" | "diagnose" | "checked"> {
+  readonly scenario: Fight;
+  readonly list: ResolvedRuleList;
+  readonly seeds: number;
+  readonly first: number;
+}
+
+/** Lists played for a search. */
 export class SearchRuns {
   /** Fights so far. */
   count = 0;
@@ -123,11 +167,25 @@ export class SearchRuns {
 
   /** Seeds first, first + 1, … */
   play(scenario: Fight, list: ResolvedRuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "diagnose" | "checked"> = {}): ListRun[] {
-    const { player, reaction, reactions } = this.settings;
     this.count += seeds;
-    const asked = { scenario: this.fightFrom(scenario), list, player, ...also };
-    if (reactions === undefined) return this.core.runs({ ...asked, seeds, firstSeed: first, reactionSeconds: reaction });
-    return Array.from({ length: seeds }, (_, i) => this.core.runs({ ...asked, seeds: 1, firstSeed: first + i, reactionSeconds: this.reactionAt(first + i), checked: (also.checked ?? 0) - i })).flat();
+    return this.askedFor({ scenario, list, seeds, first, ...also }).flatMap((one) => this.core.runs(one));
+  }
+
+  /** What `play` says of each, on all the machine's threads: many lists' few seeds at once take a fraction of the time. */
+  each(wanted: readonly Wanted[]): ListRun[][] {
+    return batches(wanted, ({ scenario }) => fightKey(this.fightFrom(scenario))).flatMap((batch) => {
+      const asked = batch.flatMap((one) => this.askedFor(one));
+      if (asked.length > 1) this.core.ahead(asked);
+      return batch.map(({ scenario, list, seeds, first, ...also }) => this.play(scenario, list, seeds, first, also));
+    });
+  }
+
+  /** At several reactions, one a seed. */
+  private askedFor({ scenario, list, seeds, first, ...also }: Wanted): Asked[] {
+    const { player, reaction, reactions } = this.settings;
+    const one = { scenario: this.fightFrom(scenario), list, player, ...also };
+    if (reactions === undefined) return [{ ...one, seeds, firstSeed: first, reactionSeconds: reaction }];
+    return Array.from({ length: seeds }, (_, i) => ({ ...one, seeds: 1, firstSeed: first + i, reactionSeconds: this.reactionAt(first + i), checked: (also.checked ?? 0) - i }));
   }
 
   /** The reaction delay a seed is played at. */
@@ -145,8 +203,8 @@ export class SearchRuns {
     const fight = this.core.fightOf(this.fightFrom(scenario));
     this.count += seeds;
     const at = (reaction: number) => fight.rollouts(list, scenario, this.settings.player ?? null, reaction, cues);
-    const one = this.settings.reactions === undefined ? at(this.settings.reaction) : null;
-    return Array.from({ length: seeds }, (_, i) => (one ?? at(this.reactionAt(first + i))).sample(first + i));
+    const all = Array.from({ length: seeds }, (_, i) => first + i);
+    return this.settings.reactions === undefined ? at(this.settings.reaction).samples(all) : all.flatMap((seed) => at(this.reactionAt(seed)).samples([seed]));
   }
 
   private fightFrom(scenario: Fight): TimelineScenario {
@@ -198,8 +256,9 @@ export class CorePlayer {
     this.data = data;
   }
 
-  fightOf({ startEnergy: _start, ...scenario }: TimelineScenario): RuleFight {
-    const key = JSON.stringify(scenario);
+  fightOf(asked: TimelineScenario): RuleFight {
+    const { startEnergy: _start, ...scenario } = asked;
+    const key = fightKey(asked);
     const fight = this.fights.get(key) ?? new RuleFight(this.data, withReportCrits(this.data, scenario));
     this.fights.delete(key);
     this.fights.set(key, fight);
@@ -243,13 +302,34 @@ export class CorePlayer {
     throw new Error(`a rule list can't be played ${each.join("; nor ")}`);
   }
 
-  runs({ scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, contribution = false, checked = 0 }: Asked): ListRun[] {
-    const fight = this.fightOf(scenario);
-    const played = fight.list(list, player ?? null, reactionSeconds);
-    return Array.from({ length: seeds }, (_, i): ListRun => {
-      const run = fight.play(played, scenario, firstSeed + i, { record, diagnose, contribution });
+  runs({ checked = 0, ...asked }: Asked): ListRun[] {
+    const fight = this.fightOf(asked.scenario);
+    const plays = playsOf(fight, asked);
+    const most = atOnce(asked);
+    return plays.map((play, i): ListRun => {
+      if (i % most === 0 && threadsToPlayOn() > 1) fight.ahead(plays.slice(i, i + most));
+      const run = fight.play(play.list, play.start, play.seed, play.also);
       return i < checked ? { ...run, cuts: fight.cutsOwnUltimate(run) } : run;
     });
+  }
+
+  /** What `runs` says of each, on all the machine's threads. */
+  each(asked: readonly Asked[]): ListRun[][] {
+    return batches(asked, ({ scenario }) => fightKey(scenario)).flatMap((batch) => {
+      if (batch.length > 1) this.ahead(batch);
+      return batch.map((one) => this.runs(one));
+    });
+  }
+
+  /** Plays what `runs` will be asked for next on the machine's other threads (packages/lean pool.ts); where a search has but one it does nothing. */
+  ahead(asked: readonly Asked[]): void {
+    if (threadsToPlayOn() === 1) return;
+    const plays = new Map<RuleFight, ReturnType<typeof playsOf>>();
+    for (const one of asked) {
+      const fight = this.fightOf(one.scenario);
+      plays.set(fight, [...(plays.get(fight) ?? []), ...playsOf(fight, one)]);
+    }
+    for (const [fight, next] of plays) fight.ahead(next);
   }
 
   rotationDamage(asked: TimelineScenario): number {

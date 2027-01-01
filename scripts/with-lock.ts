@@ -270,6 +270,11 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
 /** The most a git-ignored folder commandFiles copies into the copy may hold (bytes). */
 export const COPY_DIR_MAX_BYTES = 64 * 2 ** 20;
 
+/** A search plays on all the machine's threads (packages/lean pool.ts): in a lane beside others, on those the job has there. `kind`: the lane's. */
+export function threadsOf(kind: LockKind, workers: number | undefined): Record<string, string> {
+  return kind === "job" && workers === undefined ? {} : { EFSIM_THREADS: String(workers ?? 1) };
+}
+
 /** A folder's files' bytes, every level. */
 function dirBytes(dir: string): number {
   let n = 0;
@@ -593,7 +598,8 @@ async function main(argv: string[]): Promise<number> {
   let started = queued;
   let cpu = 0;
   const before = load();
-  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), env: youngGenerationEnv(process.env), exclusive, onStart, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
+  const env = { ...youngGenerationEnv(process.env), ...threadsOf(lockKind, workers) };
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), env, exclusive, onStart, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
   const cost = `${((performance.now() - started) / 1000).toFixed(0)} s, ${(childCpu() - cpu).toFixed(0)} s of CPU`;
   outputsBack();
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} at ${code} after a wait of ${((started - queued) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);

@@ -410,7 +410,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   /** The first of the search's own seeds (GuidedOptions.luck). */
   const own = 1 + luckSeeds(o.luck);
   /** A list on every start, seeds first…first + n − 1; `checked`: with the example checks. */
-  const play = (list: ResolvedRuleList, n: number, first = own, checked = false): ListRun[][] => starts.map((st) => core.play(st.scenario, list, n, first, checked ? { checked: n } : {}));
+  const play = (list: ResolvedRuleList, n: number, first = own, checked = false): ListRun[][] => core.each(starts.map(({ scenario }) => ({ scenario, list, seeds: n, first, ...(checked && { checked: n }) })));
   /** A list's example checks on the screening seeds' runs (every start), kept per list. */
   const checked = new Map<string, ListChecks>();
   const checksOf = (list: ResolvedRuleList): ListChecks => {
@@ -521,12 +521,16 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     if (isWide) nearbyEdits(data, team, cur, seenCues, e.samples).forEach((edit) => add({ ...edit, kind: "near" }));
     const wide = isWide ? cands.length : 0;
     o.progress?.(`round ${round}: ${cands.length} candidates × ${isWide ? `${WALK_SCREEN[0].seeds} seeds, the best on more` : `${S} seeds`}${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
-    /** More seeds of a list, after those it has. */
-    const playOn = (list: ResolvedRuleList, have: Played, to: number): Played => {
-      const from = (have[0] as readonly ListRun[]).length;
-      const more = play(list, to - from, seed + from);
-      return have.map((rs, s) => [...rs, ...(more[s] as ListRun[])]);
+    /** Lists' runs on so many seeds: those they have, and the rest played. */
+    const playEachOn = (ts: readonly { readonly list: ResolvedRuleList; readonly runs?: Played | undefined }[], to: number): Played[] => {
+      const wanted = ts.flatMap(({ list, runs }) => {
+        const from = runs?.[0]?.length ?? 0;
+        return starts.map(({ scenario }) => ({ scenario, list, seeds: to - from, first: seed + from }));
+      });
+      const more = core.each(wanted);
+      return ts.map(({ runs }) => more.splice(0, starts.length).map((rs, s) => [...(runs?.[s] ?? []), ...rs]));
     };
+    const playOn = (list: ResolvedRuleList, runs: Played, to: number): Played => playEachOn([{ list, runs }], to)[0] as Played;
     // An edit that asks more of a player is weighed by its gain alone until the confirm seeds judge it, price and all: its
     // price is certain and its gain known to ± 2%, so by worth the edits that take away had every place (docs/design/rules.md
     // "What a point is worth").
@@ -543,15 +547,16 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       const screened = (runs[0] as readonly ListRun[]).length;
       return { ...c, learn: learnability(c.list), credit: plainerBy(cur, c.list, price), screen: pairedGain(curDps.slice(0, screened), objectiveOf(runs)), screened, runs };
     };
-    const screen = (cs: readonly Candidate[]): Tried[] =>
-      cs.map((c) => {
-        const first = screenedAs(c, play(c.list, isWide ? picked : F, seed));
-        return !isWide && F < S && !dropped(promise(first.screen, first.credit)) ? screenedAs(c, playOn(c.list, first.runs as Played, S)) : first;
-      });
+    const screen = (cs: readonly Candidate[]): Tried[] => {
+      const glanced = playEachOn(cs, isWide ? picked : F).map((runs, i) => screenedAs(cs[i] as Candidate, runs));
+      const left = isWide || F === S ? [] : glanced.filter(({ screen: gain, credit }) => !dropped(promise(gain, credit)));
+      const whole = new Map(playEachOn(left, S).map((runs, i) => [left[i] as Tried, runs]));
+      return glanced.map((t, i) => (whole.has(t) ? screenedAs(cs[i] as Candidate, whole.get(t) as Played) : t));
+    };
     const screenWide = (cs: readonly Candidate[]): Tried[] =>
       WALK_SCREEN.reduce<readonly Tried[]>((left, { seeds, most }) => {
         const few = [...left].sort((a, b) => promised(b) - promised(a)).slice(0, most);
-        return few.map((t) => screenedAs(t, t.runs ? playOn(t.list, t.runs, seeds) : play(t.list, seeds, seed)));
+        return playEachOn(few, seeds).map((runs, i) => screenedAs(few[i] as Tried, runs));
       }, cs.map((c): Tried => ({ ...c, learn: learnability(c.list), credit: 0, screen: { gain: 0, se: Infinity }, screened: 0 }))) as Tried[];
     const triedRound: Tried[] = isWide ? screenWide(cands) : screen(cands);
     if (isWide) near = { of: cur, round, edits: triedRound.filter((t) => promised(t) > 0) };
@@ -568,8 +573,9 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     triedRound.push(...screen(merges));
     const top = best(triedRound, 0).flat();
     const extendTo = (ts: readonly Tried[], to: number) => {
-      ts.forEach((t) => {
-        const all = playOn(t.list, t.runs as Played, to);
+      const played = playEachOn(ts, to);
+      ts.forEach((t, i) => {
+        const all = played[i] as Played;
         const idx = triedRound.indexOf(t);
         triedRound[idx] = { ...t, judged: judgeEdit(curDps, objectiveOf(all), picked, t.credit, price), ...(starts.length > 1 ? { perStart: perStartGains(curRuns, all) } : {}), runs: all };
       });

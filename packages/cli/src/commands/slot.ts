@@ -20,9 +20,10 @@ export default command({
                                           from the best list they have. Each is played on fresh seeds; who is ahead, who is
                                           behind, and where that can't be told (docs/design/rules.md "Who fits this
                                           slot"), and where a list deals more with another controlled, told of the
-                                          given one before the first search. A minute or two per operator, and two to ten more for those, in one
-                                          thread, without the lock: the whole roster takes most of an hour, more where many
-                                          are close. A run that was stopped goes on where it was
+                                          given one before the first search. A minute or two of one thread per operator, and two to
+                                          ten more for those, on all the machine has (EFSIM_THREADS=<n>: on so many), without the
+                                          lock: the whole roster takes most of an hour of one, more where many are close. A run
+                                          that was stopped goes on where it was
                 [--with <operator>]       Only this one (repeatable), beside the operator as they are and nobody
                 [--lists <rules.json>]    Another list to start from, for the team with anyone in the slot (repeatable)
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  As for rules (default tight)

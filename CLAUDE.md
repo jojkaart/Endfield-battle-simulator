@@ -582,7 +582,7 @@ a rule, a form another one with a rule changed; round 130); `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
 team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
 operator and skill kind; every report prints the example checks'
-verdict; seconds in one thread, so no lock): 32 common seeds from 1001 and both starts in
+verdict; seconds, so no lock): 32 common seeds from 1001 and both starts in
 one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
@@ -1460,8 +1460,10 @@ complex to verify"):
   and readings is computing waits for it, then reads the answer cache
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). `efsim rules` without `--guided`, and
-  `diagnose`, take seconds to a minute of one thread: no lock; `rules --guided`
-  1 to 10 minutes (it walks, round 133). Minutes of
+  `diagnose`, take seconds: no lock; `rules --guided` 1 to 10 minutes of one
+  thread (it walks, round 133), a third of that on four. All searches play on
+  every thread the machine has: beside other jobs `EFSIM_THREADS=<n>` or
+  `with-lock --workers <n>` (rules.md "On all the machine's threads", round 170). Minutes of
   CPU (`gear-loop`, a searches' batch: `--kind single`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs

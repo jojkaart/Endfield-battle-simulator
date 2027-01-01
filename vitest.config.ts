@@ -15,6 +15,8 @@ export default defineConfig({
     setupFiles: ["tests/setup-shared-data.ts"],
     // The forks' young generation (packages/data/src/heap.ts: four replay-heavy files' CPU ×0.76).
     execArgv: [YOUNG_GENERATION_FLAG],
+    // The test files already play side by side: a search in one keeps to its own thread (packages/lean pool.ts).
+    env: { EFSIM_THREADS: "1" },
     testTimeout: 60_000,
   },
 });

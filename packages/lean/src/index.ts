@@ -8,5 +8,6 @@ export { SHIELD_BROKEN } from "./compiler/team.ts";
 export { compileRules } from "./compiler/rules.ts";
 export * from "./core.ts";
 export { contributionOf, spIncomeTotal, type ContributionCredit, type ContributionReport, type SpGrant, type SpIncome } from "./contribution.ts";
+export { threadsToPlayOn } from "./pool.ts";
 export { decisionsOf, sampledShare, type Decision, type Tried } from "./rollouts.ts";
-export { RuleFight, controlledAttackSp, type PlayedList, type RuleRun } from "./rulefight.ts";
+export { RuleFight, controlledAttackSp, type AlsoTold, type PlayedList, type RuleRun } from "./rulefight.ts";

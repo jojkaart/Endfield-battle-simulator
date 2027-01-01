@@ -58,7 +58,7 @@ class Case {
     const samples = this.starts.flatMap(({ scenario, fight }, s) => {
       const rollouts = fight.rollouts(this.list, scenario, this.player ?? null, POLICY_REACTION_SECONDS, this.cues);
       const seeds = Array.from({ length: FIGHTS }, (_, i) => FIRST_SEED + draw * FIGHTS + i);
-      return seeds.flatMap((seed) => rollouts.sample(seed).map((sample): DeviationSample => ({ ...sample, fight: `${s}:${seed}` })));
+      return rollouts.samples(seeds).flatMap((tried, i) => tried.map((sample): DeviationSample => ({ ...sample, fight: `${s}:${seeds[i]}` })));
     });
     const { durationFrames } = (this.starts[0] as Start).scenario;
     return { rollouts: samples.length, edits: proposeRules(this.data, this.list, this.cues, samples, { weight: 1 / sampledShare(durationFrames), most: MOST_EDITS }) };

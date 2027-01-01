@@ -605,8 +605,8 @@ measured before.
 **What can't be played** (cli ruleruns.ts): the report, `--compare`,
 `--assumptions`, `--contribution`, the table of several lists and the
 searches (the guided one, `gear --rules`, `gear-loop`, `diagnose`) play on
-[the lean core](lean-core.md), in the command's own thread: no workers, no
-lock. Everything a command will play is compiled before its first fight.
+[the lean core](lean-core.md), [on all the machine's threads](#on-all-the-machines-threads-round-170)
+and without a lock. Everything a command will play is compiled before its first fight.
 What the core can't play ([the table](lean-core.md), "What is refused") is
 refused in one line that names it and says what to do instead:
 
@@ -1240,6 +1240,56 @@ Melt, Mimino and Last Rite teams, 0 to 3% to the other four.
 - **Dropped, worth nothing here**: the attacker's battle skill when their own gauge is full (0.0 to 0.6 points), the supporters'
   ultimates at once with the attacker's inside the Stagger or up to 12 s after a supporter's.
 - **What the habits leave to the search** are the Typhoeus teams (72 to 90%) and Liino's Ink Melt (81%).
+
+### On all the machine's threads (round 170)
+
+A search plays its candidates in batches: what it will ask next goes to threads that each
+have a core of their own (packages/lean pool.ts), and it waits for the answers, then
+reads them in the order it always did. So **a search finds the same list on any
+number of threads**, and only the time differs (the same search to the last digit on 1, 2 and 4):
+
+| | One thread | Two | Four |
+|---|---|---|---|
+| A short guided search, Typhoeus with Perlica | 58.4 s | 32.5 s | 18.8 s |
+| ... Si and Mimino | 55.2 s | 32.9 s | 19.3 s |
+| One pass of `gear --rules`, Ink Melt | 35.5 s | – | 17.7 s |
+
+It takes as many as the machine has; `EFSIM_THREADS=<n>` says otherwise. A job in a lane that
+shares the machine (`with-lock --kind single` or `short`) gets one, with `--workers <n>` n, and a test one. The batches are in `SearchRuns.each` and `CorePlayer.each`
+(cli ruleruns.ts): a new loop over lists or teams hands them over at once,
+because threads that get one list's few seeds at a time mostly wait. Beside a premerge or another
+long job, say how many: `with-lock --workers 2`, or `EFSIM_THREADS=2`.
+
+**What else was tried for speed.** A changed list parts from the one it was made of after
+about a tenth of the fight, and setting one up costs 0.3 ms against 8 to 16 ms of playing:
+neither going on from a saved state nor working more out beforehand would
+save much. Random changes to whole lists for two minutes end no better than the guided search does in the same time.
+
+### Concentrating the damage in the Stagger (round 170)
+
+The owner's idea (2027-01-01), after datafield.cc's rotations, which are built around one
+strong window: first gather the damage in a short window, then place the window where the
+enemy takes more. What came of each way to ask for it, on the five example teams of then
+(tight; DPS over the whole 300 s, both starts):
+
+- **Alignment is worth something in a finished rotation**: with a Stagger bar that fills 10% faster
+  or slower, and nothing else changed, Si and Mimino's best list loses 9%. Searches that
+  only look at the whole fight found that alignment themselves.
+- **Everything held for the Stagger loses**: battle skills and ultimates kept for it cost more
+  outside it than they bring inside, on average and by up to 17% (Si). Extra
+  credit for damage dealt in it is no better (0 to −12%).
+- **The ultimates alone held for it** (any set of them, until the bar is 40 to 100%
+  full) bring 2 to 6% to the best simple list of four teams of five, and **nothing to any finished
+  list**. A search begun from such a list starts 2.8% higher and ends 1.6% lower by what the list is worth
+  (22 pairs, 8 of them better): round 164's answer again ("... or the ultimates as a block at the Stagger", above).
+- **Gear and holding add up, and no more**: two lines of Ultimate Gain Efficiency for any set of
+  operators, every set of ultimates held, apart and together: +11.8% and +6.2% apart are +17.0%
+  together on Typhoeus with Perlica's simple list; of the finished ones none gains from holding with any of the lines. So
+  `efsim gear-loop`, which takes gear and list in turn, misses no pair of this kind.
+
+Why a fight of 300 s differs from the site's of 65: that one has one Stagger and full bars before
+it, this one five or six Staggers (one every 42 to 56 s) and ultimates to spend between them. A single strong window is the
+right goal for a short fight, where it was not tried here beyond [the site's own team](../explained-rotations.md).
 
 ### Who is controlled, and who is in slot 1 (round 158)
 
@@ -2204,8 +2254,9 @@ comparison of the engines (packages/lean comparison.ts, `match`), `efsim
 repair` (an example's timeline from its list's runs), seven
 probes (rule-runs, allocations, press-value,
 twilights, kay-weapons, pickup-value, alloc-census) and some fifteen test
-files. No other command plays a list there since round 116, so the pool of
-worker threads is gone too.
+files. No other command plays a list there since round 116, so its pool of
+worker threads is gone too (the lean core has one of its own:
+["On all the machine's threads"](#on-all-the-machines-threads-round-170)).
 
 **A player who anticipates, a failed dodge that costs time**: neither is
 built (the second [isn't worth it](failed-dodge.md), round 137). Both would be

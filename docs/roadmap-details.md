@@ -222,10 +222,12 @@ Every owned weapon was tried on every operator of the pages' teams with the list
   datafield.cc's builds [fifteen rules](explained-rotations.md#is-the-corrosion-worth-it) that save arrows and SP for the Stagger
   reach 89,500 of the fixed order's 99,980 DPS. Open: the same for a team of the owner's whose fixed order beats its list (none is
   known: only this team's was searched).
-- A plan's thresholds as a search of `efsim rules`: fifteen rules written from the fixed order's purposes, their numbers changed at random on the lean core
-  for 9 min (some 5 lists a second, each on several Stagger bars and reaction times), then cut down (`node
-  scripts/probes/planning/prune-list.ts`), reached 89,500 DPS where guided searches from that order's rules ended at 81,200 (round 169). Lists
-  scored on one bar and one reaction time were 8 to 10% better there and worse everywhere else, so score over several.
+- Random changes to a whole list found 89,500 DPS for datafield.cc's Typhoeus team where guided searches from the same rules ended at 81,200
+  (round 169), but no better than they do on the example teams in equal time (round 170): a list written from a plan's purposes is what
+  made the difference. Open: a search that begins from such a list for any team. Lists scored on one Stagger bar and one reaction time were
+  8 to 10% better there and worse everywhere else, so score over several.
+- A fight of 65 s with one Stagger, as datafield.cc plays it, as a goal of `efsim rules`: in 300 s [holding for the
+  Stagger](design/rules.md#concentrating-the-damage-in-the-stagger-round-170) brings nothing, there it might.
 - The search behind that number for any team: `scripts/probes/datafield/cycle.ts` changes a whole rotation step by step and only asks
   that it [pays for itself](design/search.md), but knows these four operators and the site's fight alone; `efsim search --loop` takes
   any team, but wants an exact repeat from one ultimate's cast to its next. Its `closingScore` also marks down a round that ends with

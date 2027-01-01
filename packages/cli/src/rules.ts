@@ -1124,7 +1124,7 @@ export function rulesTable(data: GameData, scenario: TimelineScenario, rows: rea
   const core = new CorePlayer(data);
   core.refuse(asked, options.player);
   options.progress?.(`rules: ${rows.length} ${rows.some((r) => r.parts) ? "cases" : "lists"} × ${starts.length} start${starts.length === 1 ? "" : "s"} × ${seeds} seeds = ${asked.length * seeds} runs`);
-  const all = asked.map((one) => core.runs(one));
+  const all = core.each(asked);
   // Per row, per start, its runs by seed.
   const runs = resolved.map((_, i) => all.slice(i * starts.length, (i + 1) * starts.length));
   const dps = runs.map((per) => per.map((xs) => xs.map((x) => x.dps)));

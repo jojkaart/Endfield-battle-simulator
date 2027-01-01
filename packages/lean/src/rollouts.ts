@@ -4,7 +4,7 @@
 import { FPS, buttonSkills, stepsOf, type DeviationSample, type PlayerProfile, type PolicyCue, type PolicyStep, type RuleList } from "@efsim/engine";
 import { energyAtStart, type CompiledFight, type Start } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
-import type { FightRecord, LeanCore, MadePress, Moment, Other, Run } from "./core.ts";
+import { toBranch, toPlay, type FightRecord, type LeanCore, type MadePress, type Moment, type Other, type Run, type Statistics, type Tries } from "./core.ts";
 
 /** A gain is the mean over these: a taper, less of the last seconds' noise. */
 const HORIZONS = [20, 30, 45].map((seconds) => seconds * FPS);
@@ -36,6 +36,16 @@ export type Tried = Omit<DeviationSample, "fight">;
 interface Instead {
   readonly other: Other;
   readonly said: Pick<DeviationSample, "hold" | "press">;
+}
+
+/** A fight of the list and what to try along it. */
+interface OwnFight {
+  readonly statistics: Statistics;
+  readonly run: Run;
+  readonly decisions: readonly Decision[];
+  /** By decision. */
+  readonly insteads: readonly (readonly Instead[])[];
+  readonly tries: Tries;
 }
 
 export class Rollouts {
@@ -75,16 +85,26 @@ export class Rollouts {
     refuseCounted(this.cues);
   }
 
-  /** What came of each other decision of one fight. */
-  sample(seed: number): Tried[] {
+  /** By seed, what came of each other decision of its fight. */
+  samples(seeds: readonly number[]): Tried[][] {
     const { energy } = this;
-    const { statistics, run } = this.core.playOne(seed, { rules: this.rules }, { energy, record: true });
+    const own = [{ rules: this.rules }, { energy, record: true }] as const;
+    this.core.ahead(seeds.map((seed) => toPlay([seed], ...own)));
+    const fights = seeds.map((seed): OwnFight => {
+      const { statistics, run } = this.core.playOne(seed, ...own);
+      const decisions = decisionsOf(run as Run, this.frames);
+      const insteads = decisions.map(({ rule }) => this.insteadOf(rule));
+      const moments = decisions.map(({ frame }, i) => [frame, (insteads[i] as Instead[]).map(({ other }) => other)] as const);
+      const tries: Tries = { seed, energy, list: this.longer, cues: this.cues, moments, horizons: HORIZONS };
+      return { statistics, run: run as Run, decisions, insteads, tries };
+    });
+    this.core.ahead(fights.map(({ tries }) => toBranch(tries)));
+    return fights.map((fight) => this.comparedWith(fight, this.core.branch(fight.tries)));
+  }
+
+  /** What each other decision brought more than the list's own. */
+  private comparedWith({ statistics, run: { presses }, decisions, insteads }: Omit<OwnFight, "tries">, told: readonly Moment[]): Tried[] {
     const { landings } = statistics.record as FightRecord;
-    const { presses } = run as Run;
-    const decisions = decisionsOf(run as Run, this.frames);
-    const insteads = decisions.map(({ rule }) => this.insteadOf(rule));
-    const moments = decisions.map(({ frame }, i) => [frame, (insteads[i] as Instead[]).map(({ other }) => other)] as const);
-    const told = this.core.branch({ seed, energy, list: this.longer, cues: this.cues, moments, horizons: HORIZONS });
     return decisions.flatMap(({ frame, rule, weight }, i): Tried[] => {
       const { cues, damages } = told[i] as Moment;
       const recent = this.recentTo(presses, frame);

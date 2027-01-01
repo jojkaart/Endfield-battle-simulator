@@ -4,9 +4,37 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 531 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 532 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2027-01-01: Round 170: the searches play on all the machine's threads
+
+**Goal** (the owner): "Speed up rule search"; on the way, the owner's idea for searches with more effort: first
+concentrate the damage in a small window, then make gear and rotation place it where the boss takes more.
+
+**Done**
+- A search hands the fights it will ask for to a pool of threads and reads the answers in its own order
+  (packages/lean `pool.ts`, `poolthread.ts`, `loaded.ts`; cli `SearchRuns.each`, `CorePlayer.each`): `rules --guided`, `slot`, the gear
+  search and the tables of `rules`. The same result to the last digit on 1, 2 and 4 threads; a guided search 58 s → 19 s, a pass
+  of the gear search 35 s → 18 s on four. `EFSIM_THREADS` limits it; `with-lock` and the tests do.
+- The Stagger idea measured in five ways, [with the numbers](design/rules.md#concentrating-the-damage-in-the-stagger-round-170): alignment
+  is worth about 9% in a finished rotation, and searches on the whole fight's damage find it without being told. Holding
+  for the Stagger, as a rule, a start or a goal, ends no better; gear and holding only add up.
+- [Lessons from the friction reports](lessons-learned.md) for other projects, by an agent (the owner's wish).
+
+**Decisions**
+- Threads, not a cleverer calculation: a changed list parts from its parent after a tenth of the fight, and compiling is 0.3 ms of some
+  10, so there is little to work out beforehand.
+- A tally of damage to a Staggered enemy was built into the core and taken out again: nothing that was kept reads it.
+
+**Review** (a fresh agent): no wrong result; four things mended: a short locked job still took every thread, a list twice in a batch undid the batch, a list with
+hundreds of seeds kept all its records in memory, and a dead thread left answers for the next batch.
+
+**Dead ends**: random changes to whole lists (no better than today's search in the same time), a fixed repeating order (worse),
+every ultimate and battle skill held for the Stagger (worse), a window searched alone with full bars (its ceiling is never reached in a fight).
+
+**Open**: a goal for a short fight with a single Stagger, as datafield.cc plays it (roadmap-details).
 
 ## 2026-12-31: Round 169: the rules a fixed order's lead comes from
 
@@ -340,26 +368,3 @@ three lucks, from nothing (`--guided --settle`) and from what those found:
 lists are round 159's simple ones). No build changed: Perlica keeps Stanza of Memorials, Chen Eminent Repute.
 
 **Open.** Her gear (Pulser Labs, for the supporter) wasn't searched for the damage dealer; a fast player wasn't measured.
-
-## 2026-12-28: Chen Qianyu's and the Endministrator's swords: Sundering Steel and Grand Vision
-
-**Goal.** The owner asked how Chen Qianyu came to wear Eminent Repute, whose third skill she can't trigger. Meanwhile the owner told us that every
-4★ and 5★ weapon is theirs at full dupes, and that their Endministrator wears Grand Vision (9/9/4).
-
-**Done**
-- **Chen Qianyu wore Sundering Steel for an hour, then Eminent Repute again, now by the owner's choice**: nobody they play has a better
-  use for it. Round 158 took the sword that dealt most in teams that hardly use her, where Eminent Repute's
-  plain stats were 0.7% ahead. In Physical teams with the Endministrator (two of round 159's simple lists, scratch) Sundering Steel is
-  0.7 to 2.7% ahead of it.
-- **The Endministrator wears Grand Vision**, in the roster and in every scenario. Our files had said Prominent Edge since 2026-12-19, and
-  `confirmed` called that the owner's word: the owner had said of that one team that everyone in it used their signature weapon, and we
-  wrote down the wrong sword. In general only the limited 6★ operators are known to have theirs (the owner, 2026-12-28).
-- **4★ weapons count as owned at full dupes** (scripts/roster.ts, tests/slot.test.ts); examples/owned-weapons.json lists the 6★ ones
-  alone. Tried on the ten others whose weapon we chose: no 4★ one is better than what they wear (Industry 0.1 on Ember +0.4%, noise).
-- **Estella's team with the Endministrator** ([page](teams/estella.md#the-most-of-estella-with-the-endministrator)) is a good one as
-  it is: level with today's team for a casual player, ahead at 0.3 s. A new guided search from each of the two lists kept nothing better.
-
-**Decisions.** Eminent Repute costs Chen up to 3% of a Physical team's damage against Sundering Steel, and the owner chose it knowing that. The question whether the Endministrator gets Eminent Repute is gone: it is no better than Grand Vision (−1.1% to +0.6% in four lists).
-
-**For next time.** A weapon picked by a comparison needs a look at whether its skill can trigger at all, and a team that uses the operator.
-A `confirmed` weapon should quote what the owner said.

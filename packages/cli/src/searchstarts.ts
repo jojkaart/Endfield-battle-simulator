@@ -43,7 +43,10 @@ export function bestStarts(runs: SearchRuns, starts: readonly Start[], count: nu
     named.add(one);
     return runs.lacks(fight as TimelineScenario, list).length === 0;
   });
-  const played = (few: readonly Start[], seeds: number): PlayedStart[] => few.map((start) => ({ ...start, dps: startDps(runs, start.fights, start.list, luck, seeds) })).sort((a, b) => mean(b.dps) - mean(a.dps));
+  const played = (few: readonly Start[], seeds: number): PlayedStart[] => {
+    const all = runs.each(few.flatMap(({ fights, list }) => fights.map((scenario) => ({ scenario, list, seeds, first: 1 + luckSeeds(luck) }))));
+    return few.map((start) => ({ ...start, dps: objectiveOf(all.splice(0, start.fights.length)) })).sort((a, b) => mean(b.dps) - mean(a.dps));
+  };
   const best: PlayedStart[] = [];
   const seen = new Set(searched);
   for (let left: readonly Start[] = playable.length > FEW ? played(playable, GLANCE_SEEDS) : playable; left.length > 0 && best.length < count; left = left.slice(FEW))
